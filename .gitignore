@@ -19,3 +19,8 @@ ios/Flutter/flutter_export_environment.sh
 *.iml
 .idea/
 .vscode/
+
+# Firebase emulator logs
+firestore-debug.log
+storage-debug.log
+ui-debug.log

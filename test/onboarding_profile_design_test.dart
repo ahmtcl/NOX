@@ -33,7 +33,7 @@ class _Draft implements ProfileSetupDraftStore {
   ProfileSetupDraft value = ProfileSetupDraft(selections: {
     for (final q in profileQuestions)
       q.question: q.choices.take(q.minimum).map((c) => c.id).toSet(),
-  });
+  }, birthDate: DateTime.utc(1995, 6, 15));
   int clears = 0;
   @override
   Future<ProfileSetupDraft> load() async => value;

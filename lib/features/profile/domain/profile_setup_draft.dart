@@ -18,14 +18,33 @@ class ProfileChoice {
   final String emoji;
 }
 
+/// NOX is adults-only. Keep in sync with `isAdultBirthDate` in firestore.rules.
+const minimumUserAge = 18;
+
+/// Full years between [birthDate] and [now], counted on calendar dates.
+int ageOn(DateTime birthDate, DateTime now) {
+  var age = now.year - birthDate.year;
+  if (now.month < birthDate.month ||
+      (now.month == birthDate.month && now.day < birthDate.day)) {
+    age--;
+  }
+  return age;
+}
+
+bool isAdultBirthDate(DateTime? birthDate, {DateTime? now}) =>
+    birthDate != null &&
+    ageOn(birthDate, now ?? DateTime.now()) >= minimumUserAge;
+
 class ProfileSetupDraft {
   const ProfileSetupDraft({
     this.selections = const {},
     this.personalAnswer = '',
+    this.birthDate,
   });
 
   final Map<ProfileQuestion, Set<String>> selections;
   final String personalAnswer;
+  final DateTime? birthDate;
 
   Set<String> choicesFor(ProfileQuestion question) =>
       selections[question] ?? const <String>{};
@@ -33,10 +52,12 @@ class ProfileSetupDraft {
   ProfileSetupDraft copyWith({
     Map<ProfileQuestion, Set<String>>? selections,
     String? personalAnswer,
+    DateTime? birthDate,
   }) =>
       ProfileSetupDraft(
         selections: selections ?? this.selections,
         personalAnswer: personalAnswer ?? this.personalAnswer,
+        birthDate: birthDate ?? this.birthDate,
       );
 
   Map<String, dynamic> toJson() => {
@@ -45,6 +66,9 @@ class ProfileSetupDraft {
             entry.key.name: entry.value.toList(),
         },
         'personalAnswer': personalAnswer,
+        if (birthDate != null)
+          'birthDate':
+              '${birthDate!.year.toString().padLeft(4, '0')}-${birthDate!.month.toString().padLeft(2, '0')}-${birthDate!.day.toString().padLeft(2, '0')}',
       };
 
   factory ProfileSetupDraft.fromJson(Map<String, dynamic> json) {
@@ -60,9 +84,16 @@ class ProfileSetupDraft {
         }
       }
     }
+    final rawBirthDate = json['birthDate'];
+    final parsedBirthDate =
+        rawBirthDate is String ? DateTime.tryParse(rawBirthDate) : null;
     return ProfileSetupDraft(
       selections: selections,
       personalAnswer: json['personalAnswer'] as String? ?? '',
+      birthDate: parsedBirthDate == null
+          ? null
+          : DateTime.utc(parsedBirthDate.year, parsedBirthDate.month,
+              parsedBirthDate.day),
     );
   }
 }

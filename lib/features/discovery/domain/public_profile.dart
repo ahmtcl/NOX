@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../profile/domain/profile_setup_draft.dart';
 import '../../profile/domain/user_profile.dart';
 
 class PublicProfile {
@@ -95,13 +96,7 @@ class PublicProfile {
               : null);
 }
 
-int _age(DateTime birthDate) {
-  final now = DateTime.now();
-  var age = now.year - birthDate.year;
-  if (now.month < birthDate.month ||
-      (now.month == birthDate.month && now.day < birthDate.day)) age--;
-  return age;
-}
+int _age(DateTime birthDate) => ageOn(birthDate, DateTime.now());
 
 List<String>? _strings(Object? value) =>
     value is List ? value.whereType<String>().toList() : null;

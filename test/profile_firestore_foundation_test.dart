@@ -11,9 +11,12 @@ import 'package:nox/features/profile/domain/user_profile.dart';
 void main() {
   const user =
       AuthUser(id: 'user-1', email: 'nox@example.com', emailVerified: true);
-  const draft = ProfileSetupDraft(selections: {
-    ProfileQuestion.personality: {'curious', 'kind', 'bold'}
-  }, personalAnswer: 'Hello NOX');
+  final draft = ProfileSetupDraft(
+      selections: {
+        ProfileQuestion.personality: {'curious', 'kind', 'bold'}
+      },
+      personalAnswer: 'Hello NOX',
+      birthDate: DateTime.utc(1995, 6, 15));
 
   group('Profile models', () {
     test('serializes setup answers with stable Firestore keys', () {
@@ -69,6 +72,25 @@ void main() {
       expect(store.value.personalAnswer, 'Hello NOX');
       expect(container.read(profileSetupSaveControllerProvider).errorCode,
           'networkError');
+    });
+
+    test('refuses to save a profile without an adult birth date', () async {
+      for (final birthDate in [null, DateTime.now()]) {
+        final store = _FakeStore(ProfileSetupDraft(
+            selections: draft.selections, birthDate: birthDate));
+        final repository = _FakeRepository();
+        final container = _container(store, repository);
+        addTearDown(container.dispose);
+        await container.read(profileSetupControllerProvider.future);
+        expect(
+            await container
+                .read(profileSetupSaveControllerProvider.notifier)
+                .complete(user),
+            isFalse);
+        expect(repository.saveCalls, 0);
+        expect(container.read(profileSetupSaveControllerProvider).errorCode,
+            'underage');
+      }
     });
   });
 }

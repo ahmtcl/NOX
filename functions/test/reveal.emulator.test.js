@@ -116,12 +116,20 @@ test('all new gateways require Auth and anonymous pagination remains bounded',as
   for(const name of ['requestProfileReveal','getProfileRevealState','getRevealedProfile','getRevealedPhoto','getAnonymousProfiles']) {
     assert.equal((await call(name,null)).status,401);
   }
-  for(const id of ['c','d']) await db.doc(`publicProfiles/${id}`).set({uid:id,discoveryEnabled:true,displayName:'protected',photoUrls:['private']});
+  for(const id of ['c','d']) await db.doc(`publicProfiles/${id}`).set({uid:id,discoveryEnabled:true,age:30,displayName:'protected',photoUrls:['private']});
   const first=ok(await call('getAnonymousProfiles','a',{limit:1}));assert.equal(first.profiles.length,1);assert.equal(first.nextCursor,'b');
   const second=ok(await call('getAnonymousProfiles','a',{limit:1,cursor:first.nextCursor}));assert.equal(second.profiles[0].uid,'c');
   assert.ok(!('displayName' in second.profiles[0]));
   assert.equal((await call('getAnonymousProfiles','a',{limit:31})).status,400);
   assert.equal((await call('getAnonymousProfiles','a',{userUid:'b'})).status,400);
+});
+test('anonymous discovery listing hides profiles without an adult age',async()=>{
+  await db.doc('publicProfiles/c').set({uid:'c',discoveryEnabled:true});
+  await db.doc('publicProfiles/d').set({uid:'d',discoveryEnabled:true,age:16});
+  const listed=ok(await call('getAnonymousProfiles','a',{limit:30})).profiles.map(p=>p.uid);
+  assert.ok(listed.includes('b'));
+  assert.ok(!listed.includes('c'));
+  assert.ok(!listed.includes('d'));
 });
 test('closure after mutual reveal denies all protected data and keeps history',async()=>{
   ok(await call('requestProfileReveal','a'));ok(await call('requestProfileReveal','b'));

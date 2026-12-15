@@ -40,7 +40,8 @@ class Auth extends AuthController {
 class Draft implements ProfileSetupDraftStore {
   bool cleared = false;
   @override
-  Future<ProfileSetupDraft> load() async => const ProfileSetupDraft();
+  Future<ProfileSetupDraft> load() async =>
+      ProfileSetupDraft(birthDate: DateTime.utc(1995, 6, 15));
   @override
   Future<void> save(ProfileSetupDraft value) async {}
   @override

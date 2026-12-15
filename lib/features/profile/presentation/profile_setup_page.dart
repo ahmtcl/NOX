@@ -126,12 +126,31 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       return _PersonalStep(
         controller: _answerController,
         limit: _personalAnswerLimit,
+        birthDate: draft.birthDate,
+        onPickBirthDate: () => _pickBirthDate(draft.birthDate),
         onChanged: (value) => ref
             .read(profileSetupControllerProvider.notifier)
             .setPersonalAnswer(value),
       );
     }
     return _SummaryStep(draft: draft);
+  }
+
+  Future<void> _pickBirthDate(DateTime? current) async {
+    final now = DateTime.now();
+    final latest = DateTime(now.year - minimumUserAge, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current == null
+          ? latest
+          : DateTime(current.year, current.month, current.day),
+      firstDate: DateTime(now.year - 100),
+      lastDate: latest,
+      initialDatePickerMode: DatePickerMode.year,
+      helpText: AppLocalizations.of(context).profileBirthDatePick,
+    );
+    if (picked == null || !mounted) return;
+    await ref.read(profileSetupControllerProvider.notifier).setBirthDate(picked);
   }
 
   Future<void> _next(ProfileSetupDraft draft) async {
@@ -143,7 +162,15 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       return;
     }
     if (_step == profileQuestions.length) {
+      if (!isAdultBirthDate(draft.birthDate)) return;
       _moveTo(_step + 1);
+      return;
+    }
+    if (!isAdultBirthDate(draft.birthDate)) {
+      _moveTo(profileQuestions.length);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).profileUnderage)),
+      );
       return;
     }
     final didSave = await ref
@@ -299,10 +326,16 @@ class _ChoiceCard extends StatelessWidget {
 
 class _PersonalStep extends StatelessWidget {
   const _PersonalStep(
-      {required this.controller, required this.limit, required this.onChanged});
+      {required this.controller,
+      required this.limit,
+      required this.onChanged,
+      required this.birthDate,
+      required this.onPickBirthDate});
   final TextEditingController controller;
   final int limit;
   final ValueChanged<String> onChanged;
+  final DateTime? birthDate;
+  final VoidCallback onPickBirthDate;
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -325,6 +358,24 @@ class _PersonalStep extends StatelessWidget {
               .bodyMedium
               ?.copyWith(color: WelcomePage.navy)),
       const SizedBox(height: 24),
+      Text(l10n.profileBirthDateLabel,
+          style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+          key: const Key('profileBirthDateButton'),
+          onPressed: onPickBirthDate,
+          icon: const Icon(Icons.cake_outlined),
+          label: Text(birthDate == null
+              ? l10n.profileBirthDatePick
+              : MaterialLocalizations.of(context).formatMediumDate(
+                  DateTime(birthDate!.year, birthDate!.month, birthDate!.day)))),
+      const SizedBox(height: 6),
+      Text(l10n.profileBirthDateHelp,
+          style: Theme.of(context)
+              .textTheme
+              .labelMedium
+              ?.copyWith(color: WelcomePage.navy)),
+      const SizedBox(height: 20),
       TextField(
           controller: controller,
           maxLength: limit,
@@ -429,8 +480,11 @@ class _Actions extends StatelessWidget {
     final isSummary = step > profileQuestions.length;
     final definition =
         step < profileQuestions.length ? profileQuestions[step] : null;
-    final canContinue = definition == null ||
-        draft.choicesFor(definition.question).length >= definition.minimum;
+    final needsBirthDate = step >= profileQuestions.length;
+    final canContinue = needsBirthDate
+        ? isAdultBirthDate(draft.birthDate)
+        : definition == null ||
+            draft.choicesFor(definition.question).length >= definition.minimum;
     return Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -439,7 +493,7 @@ class _Actions extends StatelessWidget {
         children: [
           if (onBack != null)
             TextButton(onPressed: onBack, child: Text(l10n.profileBack)),
-          if (!isSummary && onSkip != null)
+          if (step < profileQuestions.length && onSkip != null)
             TextButton(onPressed: onSkip, child: Text(l10n.profileSkip)),
           const SizedBox(width: 8),
           FilledButton(

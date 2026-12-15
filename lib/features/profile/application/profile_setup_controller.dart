@@ -49,6 +49,11 @@ class ProfileSetupSaveController extends Notifier<ProfileSetupSaveState> {
     }
     final draft = ref.read(profileSetupControllerProvider).valueOrNull;
     if (draft == null) return false;
+    if (!isAdultBirthDate(draft.birthDate)) {
+      state = const ProfileSetupSaveState(ProfileSaveStatus.error,
+          errorCode: 'underage');
+      return false;
+    }
     final auth = ref.read(authControllerProvider);
     if (auth.status != AuthStatus.authenticated || auth.user?.id != user.id) {
       state = const ProfileSetupSaveState(ProfileSaveStatus.error,
@@ -112,6 +117,12 @@ class ProfileSetupController extends AsyncNotifier<ProfileSetupDraft> {
   Future<void> setPersonalAnswer(String answer) => _save(
         (state.valueOrNull ?? const ProfileSetupDraft())
             .copyWith(personalAnswer: answer),
+      );
+
+  Future<void> setBirthDate(DateTime birthDate) => _save(
+        (state.valueOrNull ?? const ProfileSetupDraft()).copyWith(
+            birthDate:
+                DateTime.utc(birthDate.year, birthDate.month, birthDate.day)),
       );
 
   Future<void> _save(ProfileSetupDraft next) async {

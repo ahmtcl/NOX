@@ -5,6 +5,28 @@ service cloud.firestore {
     function self(uid) { return signedIn() && request.auth.uid == uid; }
     function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
     function immutableCreated() { return request.resource.data.createdAt == resource.data.createdAt; }
+    // NOX is adults-only. Compared on UTC calendar dates; the app stores
+    // birth dates at UTC midnight. Keep in sync with minimumUserAge in Dart.
+    function isAdultBirthDate(d) {
+      let now = request.time;
+      return d is timestamp
+        && (d.year() + 18 < now.year()
+          || (d.year() + 18 == now.year()
+            && (d.month() < now.month()
+              || (d.month() == now.month() && d.day() <= now.day()))));
+    }
+    function validAgeFields(data) {
+      return (!('birthDate' in data) || isAdultBirthDate(data.birthDate))
+        && (!('age' in data) || (data.age is int && data.age >= 18 && data.age <= 120));
+    }
+    // A client may record emailVerified only as false or as the value its own
+    // ID token proves; it can never self-assert a verified address.
+    function honestEmailVerified(data) {
+      return !('emailVerified' in data)
+        || data.emailVerified == false
+        || (data.emailVerified == true
+          && request.auth.token.get('email_verified', false) == true);
+    }
     function discoveryUnblocked(a, b) {
       return !exists(/databases/$(database)/documents/blocks/$(a + '_' + b))
         && !exists(/databases/$(database)/documents/blocks/$(b + '_' + a));
@@ -32,10 +54,12 @@ service cloud.firestore {
       allow create: if self(uid)
         && onlyKeys(['uid', 'email', 'createdAt', 'updatedAt', 'onboardingCompleted', 'profileCompleted', 'emailVerified'])
         && request.resource.data.uid == uid
+        && honestEmailVerified(request.resource.data)
         && request.resource.data.createdAt == request.time;
       allow update: if self(uid)
         && onlyKeys(['uid', 'email', 'createdAt', 'updatedAt', 'onboardingCompleted', 'profileCompleted', 'emailVerified'])
         && request.resource.data.uid == uid && resource.data.uid == uid
+        && honestEmailVerified(request.resource.data)
         && immutableCreated();
       allow delete: if false;
     }
@@ -44,8 +68,14 @@ service cloud.firestore {
       allow create: if self(uid)
         && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == uid
+        && 'birthDate' in request.resource.data
+        && validAgeFields(request.resource.data)
         && request.resource.data.createdAt == request.time;
       allow update: if self(uid)
+        && validAgeFields(request.resource.data)
+        // Once recorded, a birth date cannot be changed by the client.
+        && (!('birthDate' in resource.data)
+          || request.resource.data.birthDate == resource.data.birthDate)
         && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == uid && resource.data.uid == uid
         && immutableCreated();
@@ -64,7 +94,12 @@ service cloud.firestore {
       allow read: if self(uid);
       allow create, update: if self(uid)
         && onlyKeys(['uid', 'displayName', 'age', 'city', 'bio', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'musicPreferences', 'travelStyles', 'connectionValues', 'discoveryEnabled', 'updatedAt'])
-        && request.resource.data.uid == uid;
+        && request.resource.data.uid == uid
+        && validAgeFields(request.resource.data)
+        // Only a profile with a recorded adult birth date may be discoverable.
+        && (request.resource.data.get('discoveryEnabled', false) != true
+          || ('age' in request.resource.data
+            && isAdultBirthDate(getAfter(/databases/$(database)/documents/profiles/$(uid)).data.get('birthDate', null))));
       allow delete: if false;
     }
     match /private_profiles/{uid} { allow read, write: if self(uid); }
@@ -93,20 +128,19 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
     match /interactions/{interactionId} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['fromUid', 'toUid', 'type', 'specialInterestReason', 'createdAt', 'updatedAt'])
-        && request.resource.data.fromUid == request.auth.uid
-        && request.resource.data.toUid is string
-        && request.resource.data.toUid != request.auth.uid
-        && request.resource.data.type in ['pass', 'like', 'specialInterest']
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time
-        && ((request.resource.data.type == 'specialInterest' && request.resource.data.specialInterestReason in ['personality','humor','music','lifestyle','profileEnergy','overall']) || (request.resource.data.type != 'specialInterest' && !('specialInterestReason' in request.resource.data)));
+      // Interactions are created by the submitDiscoveryInteraction callable,
+      // which owns the canonical `fromUid_toUid` id and match creation.
+      allow create: if false;
       allow read: if signedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      // A sender may only withdraw their own interest by turning it into a pass.
       allow update: if signedIn() && resource.data.fromUid == request.auth.uid
-        && request.resource.data.fromUid == resource.data.fromUid
-        && request.resource.data.toUid == resource.data.toUid
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && interactionId == resource.data.fromUid + '_' + resource.data.toUid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['type', 'updatedAt', 'specialInterestReason'])
+        && request.resource.data.type == 'pass'
+        && !('specialInterestReason' in request.resource.data.diff(resource.data).addedKeys())
+        && (!('updatedAt' in request.resource.data.diff(resource.data).affectedKeys())
+          || request.resource.data.updatedAt == request.time);
       allow delete: if false;
     }
     match /matches/{matchId} {

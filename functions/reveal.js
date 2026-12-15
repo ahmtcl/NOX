@@ -117,6 +117,8 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       const blocks=await tx.getAll(db().doc(`blocks/${user}_${doc.id}`),db().doc(`blocks/${doc.id}_${user}`));
       if(blocks.some(b=>b.exists)) continue;
       const p=doc.data();
+      // Adults-only discovery: legacy profiles without a verified-at-write age stay hidden.
+      if(ids===undefined && !(Number.isInteger(p.age) && p.age>=18)) continue;
       profiles.push({...Object.fromEntries(anonymous.filter(k=>p[k]!==undefined).map(k=>[k,p[k]])),uid:doc.id});
     }
     return {profiles,nextCursor:ids===undefined && docs.length>limit ? docs[limit-1].id : null};

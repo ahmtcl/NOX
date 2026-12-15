@@ -32,6 +32,15 @@ class AppLocalizations {
   String get skip => isTurkish ? 'Atla' : 'Skip';
   String get back => isTurkish ? 'Geri' : 'Back';
   String get next => isTurkish ? 'Devam et' : 'Continue';
+  String get profileBirthDateLabel => isTurkish ? 'Doğum tarihin' : 'Your birth date';
+  String get profileBirthDatePick =>
+      isTurkish ? 'Doğum tarihini seç' : 'Choose your birth date';
+  String get profileBirthDateHelp => isTurkish
+      ? "NOX'u yalnızca 18 yaş ve üzeri kişiler kullanabilir. Doğum tarihin gizli kalır; diğerleri yalnızca yaşını görür."
+      : 'NOX is for people aged 18 and over. Your birth date stays private; others only see your age.';
+  String get profileUnderage => isTurkish
+      ? "NOX'u kullanmak için 18 yaşında veya daha büyük olmalısın."
+      : 'You must be 18 or older to use NOX.';
   String get startNox => isTurkish ? "NOX'a Başla" : 'Start NOX';
   String get authPlaceholderTitle =>
       isTurkish ? 'Devam etmek için hazırız.' : 'You are ready to continue.';

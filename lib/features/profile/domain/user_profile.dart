@@ -84,6 +84,10 @@ class UserProfile {
   factory UserProfile.fromSetupDraft(String uid, ProfileSetupDraft draft) =>
       UserProfile(
         uid: uid,
+        birthDate: draft.birthDate,
+        age: draft.birthDate == null
+            ? null
+            : ageOn(draft.birthDate!, DateTime.now()),
         personalityTraits: _choices(draft, ProfileQuestion.personality),
         freeTimePreferences: _choices(draft, ProfileQuestion.freeEvening),
         attractionPreferences: _choices(draft, ProfileQuestion.attraction),

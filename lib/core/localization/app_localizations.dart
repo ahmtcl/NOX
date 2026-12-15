@@ -27,10 +27,8 @@ class AppLocalizations {
   String get splashOrbit => 'DISCOVER • CONNECT • MATCH';
   String get splashDescriptor => 'SOCIAL DISCOVERY';
   String get splashEstablished => 'EST. 2026';
-  String get authEditorialFirst =>
-      isTurkish ? 'Tanışmanın' : 'A new way';
-  String get authEditorialSecond =>
-      isTurkish ? 'yeni hali.' : 'to connect.';
+  String get authEditorialFirst => isTurkish ? 'Tanışmanın' : 'A new way';
+  String get authEditorialSecond => isTurkish ? 'yeni hali.' : 'to connect.';
   String get skip => isTurkish ? 'Atla' : 'Skip';
   String get back => isTurkish ? 'Geri' : 'Back';
   String get next => isTurkish ? 'Devam et' : 'Continue';
@@ -90,9 +88,8 @@ class AppLocalizations {
       : 'Continue with phone number';
   String get registerHeadline =>
       isTurkish ? 'Hesabını oluştur' : 'Create your account';
-  String get registerSubheadline => isTurkish
-      ? 'Aramıza katılmak çok kolay.'
-      : 'Joining us is easy.';
+  String get registerSubheadline =>
+      isTurkish ? 'Aramıza katılmak çok kolay.' : 'Joining us is easy.';
   String get phoneRegistrationSoon => isTurkish
       ? 'Telefon numarası ile kayıt yakında.'
       : 'Phone number registration is coming soon.';

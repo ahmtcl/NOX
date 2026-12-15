@@ -1,0 +1,114 @@
+# Stage 7: private consent and mutual profile access
+
+## Authoritative state
+
+`discoverySessions/{pairId}/serverPrivate/reveal` contains the existing
+`userAWantsReveal` / `userBWantsReveal` flags. This is the sole source of
+independent consent. All client reads, queries, snapshots and writes of that
+subcollection are denied, including the caller's own document access.
+
+The public session retains these fields solely as compatibility projections:
+both false before mutual reveal, both true when status is `revealed`.
+No public document, timestamp, notification or session-list response changes
+when only one participant requests reveal. Legacy documents exposing a true
+individual flag fail closed on direct session reads and request operations.
+The session serializer projects only the shared result; it never copies private
+consent. No second reveal state machine, new profile field or chat is introduced.
+
+`requestProfileReveal` derives the actor from Auth, checks real participants,
+canonical session ID, hiddenChat/revealed state and both canonical block
+directions inside the same transaction. It only sets the caller's flag. The
+second consent atomically changes the existing session to revealed; repeated
+requests perform no writes. `getProfileRevealState` returns only `requested`
+(own consent) and `revealed` (shared result), never counterpart flags or dates.
+There is no withdrawal, timer, countdown or single-sided notification.
+
+## Profile and photo authorization
+
+Firestore cannot restrict individual fields in a readable document. Therefore
+`publicProfiles` is now owner-readable only. `getAnonymousProfiles` provides
+a bounded, authenticated anonymous allowlist for the existing Discovery/Match/
+incoming-interests repository: UID, age/city and existing preference/trait data.
+The existing profile-detail entry also requires server mutual-consent state;
+passed or cached PublicProfile identity is never rendered there. Safety options
+remain available, and authorized detail opens the protected Photo Reveal route.
+It checks both block directions and excludes displayName, bio and all photo URLs.
+This required security change affects the shared data source, not screen design,
+normal Match creation, normal Chat repository or /chat navigation. Match lists
+receive anonymous identity; real identity is available via authorized Photo Reveal.
+Discovery pagination uses a bounded document-ID cursor instead of updatedAt;
+blocked rows advance the cursor. It never exposes raw public document data.
+
+`getRevealedProfile` checks session access and revealed state and reads the other
+participant's existing `profiles` document. Its allowlist excludes birthDate,
+personalAnswer, email, private attraction preferences and photo URLs. photoCount
+is a response-only derived count, not a new stored user profile field.
+
+`getRevealedPhoto` repeats authorization, accepts only sessionId and index,
+resolves an existing photoUrls entry to a same-project Storage object under
+`users/{otherUid}/`, and returns photo bytes. It never returns a download URL,
+token or signed URL. Authorization is rechecked after Storage I/O. Only JPEG,
+PNG and WebP up to 2 MiB are supported; at most six existing photos are loaded.
+External URLs, foreign buckets and another owner's object paths fail closed.
+Storage rules remain owner-only, including after reveal; the backend supplies
+authorized bytes rather than broadening direct Storage access.
+
+## UI lifecycle
+
+Hidden Chat adds the independent request action and own saved choice. A mutual
+session snapshot or mutual request response opens Photo Reveal. The photo page
+uses the approved existing cream/peach/lavender background, navy serif headings,
+rounded portrait card and capsule CTA. Missing photos use an explicit empty
+state, never a generated avatar or a pre-reveal blur. Live closure or session
+permission failure removes loaded identity. Returning pops to the same mounted
+Hidden Chat; direct entry returns to the same deterministic conversation route.
+The existing message history is not moved, copied or replaced.
+
+## Verification
+
+From the root, with Node 22 and Java 21+:
+
+```
+$env:FUNCTIONS_DISCOVERY_TIMEOUT = '60'
+firebase emulators:exec --only 'auth,firestore,functions,storage' --project demo-nox "npm --prefix functions run test:emulator"
+firebase emulators:exec --only firestore --project demo-nox "node test/discovery_block_rules_test.cjs"
+```
+
+The combined suite uses real Auth emulator ID tokens, callable HTTP requests,
+actual transactions, Firestore rules REST requests and a real Storage emulator
+object for byte retrieval and forbidden direct reads. Flutter fixtures verify
+UI behavior only; they are not production security evidence. App Check is
+enforced in production and disabled only in the Functions emulator, so live
+App Check, IAM and target bucket configuration require separate validation.
+
+## Mandatory pre-release audit and coordinated migration
+
+No live deployment, migration or token revocation was performed in this task.
+
+1. Inventory legacy session documents with individual reveal flags. In a trusted
+   Admin transaction move consent into the serverPrivate document, preserving
+   only valid participant consent; normalize public projection to false/false
+   until both consents are valid, then revealed/true/true. Review closed and
+   historical revealed records individually. Do not infer consent from client
+   UI or overwrite closed state. Back up and audit before changing live data.
+2. Audit canonical block IDs as required by Stage 5.1/6.1. Noncanonical legacy
+   blocks require trusted migration; otherwise exists checks cannot see them.
+3. Audit public/private profile copies, existing photo URLs and bucket object
+   ownership. Remove unnecessary identity/URL copies from publicProfiles after
+   confirming the canonical private profile contains the legitimate data.
+4. **Revoke legacy Firebase download tokens / existing signed links.** Changing
+   Firestore or Storage rules does not make a previously distributed bearer URL
+   secret. Third-party/public photo hosts cannot satisfy access control here;
+   migrate those photos to protected same-project owner paths, or leave them
+   unsupported. Do not claim live photo privacy until this audit and revocation
+   are complete. Previously downloaded copies cannot be remotely recalled.
+5. Publish the new callable endpoints, corresponding Firestore rules and the new
+   app together. Old clients' direct public profile reads will intentionally fail
+   closed after the rule change; no permissive backward-compatibility fallback.
+   Verify release App Check registration, region europe-west1, Admin Storage IAM,
+   actual storage bucket suffix and valid profile/photo types in the target project.
+6. Regenerate the existing question ID deployment manifest as before. No new
+   question bank, new chat collection or profile schema field is required.
+
+Security verified locally is not equivalent to a live rollout. Legacy exposed
+requests and already distributed photo URLs are release blockers until audited.

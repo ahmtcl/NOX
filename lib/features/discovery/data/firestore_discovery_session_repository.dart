@@ -1,26 +1,48 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/discovery_answer.dart';
-import '../domain/discovery_question_pool.dart';
-import '../domain/discovery_question_selector.dart';
 import '../domain/discovery_session.dart';
 import '../domain/discovery_session_repository.dart';
+import 'discovery_session_server_api.dart';
 
 class FirestoreDiscoverySessionRepository
     implements DiscoverySessionRepository {
   FirestoreDiscoverySessionRepository({
     FirebaseFirestore? firestore,
-    DiscoveryQuestionPool? questionPool,
-    DiscoveryQuestionSelector? questionSelector,
+    DiscoverySessionServerApi? serverApi,
   })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _questionPool = questionPool ?? discoveryQuestionPool,
-        _questionSelector = questionSelector ?? DiscoveryQuestionSelector();
+        _serverApi = serverApi ?? CallableDiscoverySessionServerApi();
 
   static const _collection = 'discoverySessions';
 
   final FirebaseFirestore _firestore;
-  final DiscoveryQuestionPool _questionPool;
-  final DiscoveryQuestionSelector _questionSelector;
+  final DiscoverySessionServerApi _serverApi;
+  @override
+  Stream<DiscoverySession?> watchSession(
+      String userAUid, String userBUid) async* {
+    final id = _sessionIdFor(userAUid, userBUid);
+    try {
+      await for (final doc
+          in _firestore.collection(_collection).doc(id).snapshots()) {
+        yield doc.exists ? _sessionFromDocument(id, doc.data()) : null;
+      }
+    } on FirebaseException catch (error) {
+      throw DiscoverySessionFailure(
+          error.code == 'unavailable' ? 'networkError' : 'sessionLoadFailed');
+    }
+  }
+
+  @override
+  Future<List<DiscoverySession>> getSessionsForUser(String userUid) async {
+    if (userUid.trim().isEmpty)
+      throw const DiscoverySessionFailure('notParticipant');
+    final result = await _serverApi.list(userUid);
+    if (result.any((s) => s.userAUid != userUid && s.userBUid != userUid))
+      throw const DiscoverySessionFailure('notParticipant');
+    final unique = {for (final session in result) session.id: session};
+    return unique.values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
 
   @override
   Future<DiscoverySession?> getSession(String userAUid, String userBUid) async {
@@ -42,46 +64,14 @@ class FirestoreDiscoverySessionRepository
     String userBUid, {
     Set<String> recentlyUsedQuestionIds = const {},
   }) async {
-    final id = _sessionIdFor(userAUid, userBUid);
-    final existing = await getSession(userAUid, userBUid);
-    if (existing != null) return existing;
-
-    final questionIds = _questionSelector
-        .select(
-          pool: _questionPool,
-          recentlyUsedQuestionIds: recentlyUsedQuestionIds,
-        )
-        .map((question) => question.id)
-        .toList();
-    final users = [userAUid, userBUid]..sort();
-    final now = DateTime.now().toUtc();
-    final candidate = DiscoverySession(
-      id: id,
-      userAUid: users[0],
-      userBUid: users[1],
-      status: DiscoverySessionStatus.questions,
-      questionIds: questionIds,
-      currentQuestionIndex: 0,
-      userAWantsReveal: false,
-      userBWantsReveal: false,
-      createdAt: now,
-      updatedAt: now,
-    );
-    final reference = _firestore.collection(_collection).doc(id);
-    try {
-      return await _firestore.runTransaction((transaction) async {
-        final document = await transaction.get(reference);
-        if (document.exists) {
-          return _sessionFromDocument(id, document.data());
-        }
-        transaction.set(reference, _sessionToFirestore(candidate));
-        return candidate;
-      });
-    } on FirebaseException catch (error) {
-      throw DiscoverySessionFailure(
-        error.code == 'unavailable' ? 'networkError' : 'sessionSaveFailed',
-      );
-    }
+    _sessionIdFor(userAUid, userBUid);
+    final session =
+        await _serverApi.create(userAUid, userBUid, recentlyUsedQuestionIds);
+    if (session.id != DiscoverySession.idFor(userAUid, userBUid) ||
+        {session.userAUid, session.userBUid}
+            .difference({userAUid, userBUid}).isNotEmpty)
+      throw const DiscoverySessionFailure('notParticipant');
+    return session;
   }
 
   @override
@@ -121,8 +111,10 @@ class FirestoreDiscoverySessionRepository
 
         final questionId = current.questionIds[current.currentQuestionIndex];
         final answers = reference.collection('answers');
-        final userAAnswer = answers.doc(DiscoveryAnswer.idFor(questionId, current.userAUid));
-        final userBAnswer = answers.doc(DiscoveryAnswer.idFor(questionId, current.userBUid));
+        final userAAnswer =
+            answers.doc(DiscoveryAnswer.idFor(questionId, current.userAUid));
+        final userBAnswer =
+            answers.doc(DiscoveryAnswer.idFor(questionId, current.userBUid));
         final answerSnapshots = await Future.wait([
           transaction.get(userAAnswer),
           transaction.get(userBAnswer),
@@ -182,7 +174,8 @@ class FirestoreDiscoverySessionRepository
     try {
       if (data == null) throw const FormatException('missing session data');
       final questionIds = data['questionIds'];
-      if (questionIds is! List || !questionIds.every((value) => value is String)) {
+      if (questionIds is! List ||
+          !questionIds.every((value) => value is String)) {
         throw const FormatException('invalid question IDs');
       }
       final createdAt = data['createdAt'];
@@ -221,16 +214,4 @@ class FirestoreDiscoverySessionRepository
       throw const DiscoverySessionFailure('invalidSession');
     }
   }
-
-  Map<String, Object?> _sessionToFirestore(DiscoverySession session) => {
-        'userAUid': session.userAUid,
-        'userBUid': session.userBUid,
-        'status': session.status.name,
-        'questionIds': session.questionIds,
-        'currentQuestionIndex': session.currentQuestionIndex,
-        'userAWantsReveal': session.userAWantsReveal,
-        'userBWantsReveal': session.userBWantsReveal,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
 }

@@ -5,6 +5,10 @@ import '../../auth/application/auth_controller.dart';
 import '../../safety/application/safety_controller.dart';
 import '../../safety/domain/safety_models.dart';
 import '../domain/public_profile.dart';
+import 'package:go_router/go_router.dart';
+import '../application/profile_reveal_controller.dart';
+import '../application/three_questions_controller.dart';
+import '../domain/discovery_session.dart';
 
 class PublicProfileDetailPage extends ConsumerStatefulWidget {
   const PublicProfileDetailPage({super.key, required this.profile});
@@ -80,6 +84,21 @@ class _DetailState extends ConsumerState<PublicProfileDetailPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final uid = ref.watch(authControllerProvider).user?.id ?? '';
+    final other = widget.profile.uid;
+    if (uid.isEmpty || uid == other) {
+      return Scaffold(
+          appBar: AppBar(title: Text(l.discoveryProfile)),
+          body: const Center(child: Text('Bu profile erişimin yok.')));
+    }
+    final pair = [uid, other]..sort();
+    final ThreeQuestionsKey key = (
+      sessionId: DiscoverySession.idFor(uid, other),
+      userAUid: pair[0],
+      userBUid: pair[1],
+      userUid: uid
+    );
+    final access = ref.watch(profileRevealProvider(key));
     return Scaffold(
         appBar: AppBar(title: Text(l.discoveryProfile), actions: [
           IconButton(
@@ -87,21 +106,25 @@ class _DetailState extends ConsumerState<PublicProfileDetailPage> {
               onPressed: _options,
               icon: const Icon(Icons.more_horiz))
         ]),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          Text(
-              '${widget.profile.displayName ?? l.discoveryAnonymous}${widget.profile.age == null ? '' : ', ${widget.profile.age}'}',
-              style: Theme.of(context).textTheme.headlineMedium),
-          if (widget.profile.city != null) Text(widget.profile.city!),
-          if (widget.profile.bio != null) ...[
-            const SizedBox(height: 12),
-            Text(widget.profile.bio!)
-          ],
-          const SizedBox(height: 20),
-          Wrap(spacing: 8, children: [
-            for (final x in widget.profile.personalityTraits ?? [])
-              Chip(label: Text(x))
-          ])
-        ]));
+        body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: access.when(
+              loading: () => [const Center(child: CircularProgressIndicator())],
+              error: (_, __) => [
+                const Text('Profil bilgilerine erişilemedi.'),
+                TextButton(
+                    onPressed: () => ref.invalidate(profileRevealProvider(key)),
+                    child: const Text('Tekrar dene'))
+              ],
+              data: (value) => value.revealed
+                  ? [
+                      TextButton(
+                          onPressed: () =>
+                              context.push(photoRevealLocation(key)),
+                          child: const Text('Profili Gör'))
+                    ]
+                  : [const Text('Profil henüz açılmadı.')],
+            )));
   }
 }
 

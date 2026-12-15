@@ -1,24 +1,28 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/chat_message.dart';
 import '../domain/chat_repository.dart';
 import '../domain/conversation.dart';
-import '../../match/data/firestore_match_repository.dart';
-import '../../match/domain/match.dart';
-import '../../match/domain/match_repository.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../match/data/normal_match_chat_api.dart';
 import '../../safety/data/firestore_safety_repository.dart';
 import '../../safety/domain/safety_repository.dart';
 
 class FirestoreChatRepository implements ChatRepository {
   FirestoreChatRepository(
       {FirebaseFirestore? firestore,
-      MatchRepository? match,
+      NormalMatchChatApi? serverApi,
+      String? Function()? currentUserUid,
       SafetyRepository? safety})
       : _firestore = firestore ?? FirebaseFirestore.instance,
-        _match = match ?? FirestoreMatchRepository(),
+        _server = serverApi ?? CallableNormalMatchChatApi(),
+        _currentUid =
+            currentUserUid ?? (() => FirebaseAuth.instance.currentUser?.uid),
         _safety = safety ?? FirestoreSafetyRepository();
   final FirebaseFirestore _firestore;
-  final MatchRepository _match;
+  final NormalMatchChatApi _server;
+  final String? Function() _currentUid;
   final SafetyRepository _safety;
 
   @override
@@ -26,15 +30,15 @@ class FirestoreChatRepository implements ChatRepository {
       String userAUid, String userBUid) async {
     try {
       final id = Conversation.idFor(userAUid, userBUid);
-      final doc = await _firestore.collection('conversations').doc(id).get();
+      final doc = await _firestore
+          .collection('conversations')
+          .doc(id)
+          .get(const GetOptions(source: Source.server));
       if (!doc.exists) return null;
-      try {
-        return Conversation.fromFirestore(doc.data()!);
-      } on FormatException {
+      final value = _conversationFrom(doc.data()!);
+      if (value.conversationId != id)
         throw const ChatFailure('invalidConversation');
-      } on ArgumentError {
-        throw const ChatFailure('invalidConversation');
-      }
+      return value;
     } on FirebaseException catch (e) {
       throw ChatFailure(
           e.code == 'unavailable' ? 'networkError' : 'loadFailed');
@@ -44,50 +48,23 @@ class FirestoreChatRepository implements ChatRepository {
   @override
   Future<Conversation> createConversationIfNeeded(
       String userAUid, String userBUid) async {
-    if (userAUid.isEmpty || userBUid.isEmpty || userAUid == userBUid) {
+    if (userAUid.isEmpty || userBUid.isEmpty || userAUid == userBUid)
       throw const ChatFailure('invalidConversation');
-    }
-    final existing = await getConversationForMatch(userAUid, userBUid);
-    if (existing != null) return existing;
-    if (await _safety.isBlocked(userAUid, userBUid) ||
-        await _safety.isBlocked(userBUid, userAUid)) {
-      throw const ChatFailure('blocked');
-    }
-    final match = await _match.getMatch(userAUid, userBUid);
-    if (match == null) throw const ChatFailure('matchNotFound');
-    if (match.status != MatchStatus.active ||
-        !{match.userAUid, match.userBUid}.contains(userAUid) ||
-        !{match.userAUid, match.userBUid}.contains(userBUid)) {
-      throw const ChatFailure('invalidMatch');
-    }
-    final users = [userAUid, userBUid]..sort();
-    final conversation = Conversation(
-        userAUid: users[0],
-        userBUid: users[1],
-        matchId: Conversation.idFor(userAUid, userBUid));
-    final ref = _firestore.collection('conversations').doc(conversation.matchId);
+    final caller = _currentUid();
+    if (caller == null || (caller != userAUid && caller != userBUid))
+      throw const ChatFailure('accessDenied');
     try {
-      return await _firestore.runTransaction((transaction) async {
-        final existing = await transaction.get(ref);
-        if (existing.exists) {
-          try {
-            return Conversation.fromFirestore(existing.data()!);
-          } on FormatException {
-            throw const ChatFailure('invalidConversation');
-          } on ArgumentError {
-            throw const ChatFailure('invalidConversation');
-          }
-        }
-        transaction.set(ref, {
-          ...conversation.toFirestore(),
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-        return conversation;
-      });
-    } on FirebaseException catch (e) {
+      final blocked = await _safety.getBlockedUserIds(caller);
+      if (blocked.contains(caller == userAUid ? userBUid : userAUid))
+        throw const ChatFailure('blocked');
+      return await _server.createConversation(userAUid, userBUid);
+    } on NormalBackendFailure catch (e) {
+      throw ChatFailure(e.code);
+    } on SafetyFailure catch (e) {
       throw ChatFailure(
-          e.code == 'unavailable' ? 'networkError' : 'saveFailed');
+          e.code == 'networkError' ? 'networkError' : 'accessCheckFailed');
+    } on FirebaseException {
+      throw const ChatFailure('accessCheckFailed');
     }
   }
 
@@ -98,10 +75,11 @@ class FirestoreChatRepository implements ChatRepository {
     final conversationRef =
         _firestore.collection('conversations').doc(conversationId);
     final messageRef = conversationRef.collection('messages').doc();
-    final message = _messageFor(
-        messageRef.id, conversationId, senderUid, text.trim());
+    final message =
+        _messageFor(messageRef.id, conversationId, senderUid, text.trim());
     try {
-      final snapshot = await conversationRef.get();
+      final snapshot =
+          await conversationRef.get(const GetOptions(source: Source.server));
       if (!snapshot.exists) throw const ChatFailure('conversationNotFound');
       final conversation = _conversationFrom(snapshot.data()!);
       if (conversation.conversationId != conversationId ||
@@ -145,7 +123,8 @@ class FirestoreChatRepository implements ChatRepository {
     final conversationRef =
         _firestore.collection('conversations').doc(conversationId);
     try {
-      final snapshot = await conversationRef.get();
+      final snapshot =
+          await conversationRef.get(const GetOptions(source: Source.server));
       if (!snapshot.exists) throw const ChatFailure('conversationNotFound');
       final conversation = _conversationFrom(snapshot.data()!);
       if (conversation.conversationId != conversationId ||
@@ -163,7 +142,7 @@ class FirestoreChatRepository implements ChatRepository {
       if (firestoreCursor != null) {
         query = query.startAfterDocument(firestoreCursor);
       }
-      final result = await query.get();
+      final result = await query.get(const GetOptions(source: Source.server));
       final messages = <ChatMessage>[];
       for (final document in result.docs) {
         try {
@@ -188,45 +167,84 @@ class FirestoreChatRepository implements ChatRepository {
   @override
   Stream<List<ChatMessage>> watchMessages(
       String conversationId, String currentUserUid) async* {
-    if (conversationId.isEmpty || currentUserUid.isEmpty) {
+    if (conversationId.isEmpty || currentUserUid.isEmpty)
       throw const ChatFailure('invalidConversation');
-    }
-    final conversationRef =
-        _firestore.collection('conversations').doc(conversationId);
-    try {
-      final snapshot = await conversationRef.get();
+    final parent = _firestore.collection('conversations').doc(conversationId);
+    final events = StreamController<List<ChatMessage>>();
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subscription;
+    Timer? guard;
+    var stopped = false, checking = false;
+    Object safeFailure(Object e) => e is FirebaseException
+        ? ChatFailure(e.code == 'unavailable' ? 'networkError' : 'loadFailed')
+        : e is ChatFailure
+            ? e
+            : const ChatFailure('invalidMessage');
+    Future<void> authorize() async {
+      // This rules-protected parent read checks Match, both block directions and
+      // the audit gate. It must come from the server, never an offline cache.
+      final snapshot =
+          await parent.get(const GetOptions(source: Source.server));
       if (!snapshot.exists) throw const ChatFailure('conversationNotFound');
-      final conversation = _conversationFrom(snapshot.data()!);
-      if (conversation.conversationId != conversationId ||
-          conversation.matchId != conversationId) {
+      final c = _conversationFrom(snapshot.data()!);
+      if (c.conversationId != conversationId)
         throw const ChatFailure('invalidConversation');
-      }
-      if (currentUserUid != conversation.userAUid &&
-          currentUserUid != conversation.userBUid) {
+      if (currentUserUid != c.userAUid && currentUserUid != c.userBUid)
         throw const ChatFailure('notParticipant');
+    }
+
+    void fail(Object e, StackTrace stack) {
+      if (stopped) return;
+      final failure = safeFailure(e);
+      if (failure is ChatFailure && failure.code == 'networkError') {
+        events.addError(failure, stack);
+        return;
       }
-      final query = conversationRef
+      stopped = true;
+      guard?.cancel();
+      events.addError(failure, stack);
+      unawaited(events.close());
+    }
+
+    try {
+      await authorize();
+      final query = parent
           .collection('messages')
           .orderBy('createdAt', descending: true)
           .limit(30);
-      await for (final result in query.snapshots()) {
-        final messages = <ChatMessage>[];
-        for (final document in result.docs) {
-          try {
-            messages.add(ChatMessage.fromFirestore(document.data()));
-          } on ArgumentError {
-            throw const ChatFailure('invalidMessage');
-          } on FormatException {
-            throw const ChatFailure('invalidMessage');
-          } on TypeError {
-            throw const ChatFailure('invalidMessage');
-          }
+      subscription = query.snapshots().listen((snapshot) async {
+        try {
+          // Revalidate before every delivery: an already-open listener alone
+          // cannot authorize cached or late data after a block.
+          await authorize();
+          if (stopped) return;
+          final messages = snapshot.docs
+              .map((d) => ChatMessage.fromFirestore(d.data()))
+              .toList();
+          events.add(messages);
+        } catch (e, stack) {
+          fail(e, stack);
         }
-        yield messages;
-      }
+      }, onError: (Object e, StackTrace stack) => fail(e, stack));
+      // Also revoke an idle stream. No reverse/private block read is exposed.
+      guard = Timer.periodic(const Duration(seconds: 5), (_) async {
+        if (stopped || checking) return;
+        checking = true;
+        try {
+          await authorize();
+        } catch (e, stack) {
+          fail(e, stack);
+        } finally {
+          checking = false;
+        }
+      });
+      yield* events.stream;
     } on FirebaseException catch (e) {
-      throw ChatFailure(
-          e.code == 'unavailable' ? 'networkError' : 'loadFailed');
+      throw safeFailure(e);
+    } finally {
+      stopped = true;
+      guard?.cancel();
+      await subscription?.cancel();
+      unawaited(events.close());
     }
   }
 
@@ -245,10 +263,15 @@ class FirestoreChatRepository implements ChatRepository {
 
   Conversation _conversationFrom(Map<String, dynamic> data) {
     try {
-      return Conversation.fromFirestore(data);
+      final value = Conversation.fromFirestore(data);
+      if (value.userAUid.compareTo(value.userBUid) >= 0 ||
+          value.matchId != value.conversationId) throw const FormatException();
+      return value;
     } on FormatException {
       throw const ChatFailure('invalidConversation');
     } on ArgumentError {
+      throw const ChatFailure('invalidConversation');
+    } on TypeError {
       throw const ChatFailure('invalidConversation');
     }
   }

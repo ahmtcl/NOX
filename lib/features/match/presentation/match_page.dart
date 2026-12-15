@@ -3,14 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
-import '../../../core/theme/nox_theme.dart';
+import '../../onboarding/presentation/widgets/opening_theme.dart';
+import '../../splash/presentation/welcome_page.dart';
+import '../../discovery/data/profile_reveal_api.dart';
+import 'match_identity.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../chat/application/chat_controller.dart';
-import '../../chat/domain/chat_repository.dart';
 import '../../chat/presentation/chat_page.dart';
 import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/domain/public_profile.dart';
 import '../../discovery/presentation/public_profile_detail_page.dart';
+import '../../discovery/application/three_questions_controller.dart';
+import '../../discovery/application/discovery_room_controller.dart';
 import '../application/match_controller.dart';
 import '../domain/match.dart';
 
@@ -36,22 +40,33 @@ class MatchPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final state = ref.watch(matchControllerProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(l.matchesTitle)),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: NoxGradients.atmosphere),
-        child: state.when(
-          loading: () => _Loading(label: l.matchesLoading),
-          error: (_, __) => _Message(
-            title: l.matchesUnavailable,
-            actionLabel: l.matchesRetry,
-            onPressed: () => ref.read(matchControllerProvider.notifier).retry(),
-          ),
-          data: (matches) =>
-              matches.isEmpty ? _EmptyMessage() : _Profiles(matches: matches),
-        ),
+    return OpeningTheme(
+        child: Scaffold(
+      appBar: AppBar(
+          backgroundColor: WelcomePage.cream,
+          foregroundColor: WelcomePage.navy,
+          title: Text(l.matchesTitle,
+              style: const TextStyle(fontFamily: 'serif'))),
+      body: Stack(
+        children: [
+          const Positioned.fill(child: WelcomeBackground()),
+          SafeArea(
+              child: state.when(
+            skipLoadingOnRefresh: false,
+            skipLoadingOnReload: false,
+            loading: () => _Loading(label: l.matchesLoading),
+            error: (_, __) => _Message(
+              title: l.matchesUnavailable,
+              actionLabel: l.matchesRetry,
+              onPressed: () =>
+                  ref.read(matchControllerProvider.notifier).retry(),
+            ),
+            data: (matches) =>
+                matches.isEmpty ? _EmptyMessage() : _Profiles(matches: matches),
+          )),
+        ],
       ),
-    );
+    ));
   }
 }
 
@@ -159,67 +174,92 @@ class _MatchCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final name = profile.displayName ?? l.discoveryAnonymous;
+    final access = ref.watch(matchIdentityProvider(
+        matchIdentityKey(match.userAUid, match.userBUid, currentUid)));
+    final identity =
+        !access.isLoading && !access.hasError ? access.valueOrNull : null;
+    final visible = identity?.profile;
+    final name = visible?.displayName ?? l.discoveryAnonymous;
     final details = [
-      if (profile.age != null) '${profile.age}',
-      if (profile.city != null) profile.city!,
+      if (visible?.age != null) '${visible!.age}',
+      if (visible?.city != null) visible!.city!,
     ];
     return Semantics(
-      button: true,
-      label: l.matchesCardSemantics(name, profile.age, profile.city),
+      button: identity != null,
+      label: l.matchesCardSemantics(name, visible?.age, visible?.city),
       child: Card(
+        color: WelcomePage.cream,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => PublicProfileDetailPage(profile: profile))),
+          onTap: identity == null
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => PublicProfileDetailPage(profile: visible!))),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 88),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                _ProfilePhoto(profile: profile),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name,
-                          style: Theme.of(context).textTheme.titleMedium),
-                      if (details.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(details.join(' · '),
-                            style: const TextStyle(
-                                color: NoxColors.textSecondary)),
-                      ],
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () async {
-                          await ref
-                              .read(chatRepositoryProvider)
-                              .createConversationIfNeeded(
-                                match.userAUid,
-                                match.userBUid,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(child: _ProfilePhoto(identity: identity)),
+                    const SizedBox(height: 16),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontFamily: 'serif')),
+                        if (details.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(details.join(' · '),
+                              style: const TextStyle(color: WelcomePage.navy)),
+                        ],
+                        const SizedBox(height: 8),
+                        FilledButton(
+                          onPressed: () async {
+                            if (ref.read(authControllerProvider).user?.id !=
+                                currentUid) return;
+                            try {
+                              await ref
+                                  .read(chatRepositoryProvider)
+                                  .createConversationIfNeeded(
+                                    match.userAUid,
+                                    match.userBUid,
+                                  );
+                              if (!context.mounted ||
+                                  ref.read(authControllerProvider).user?.id !=
+                                      currentUid) return;
+                              context.push(
+                                '/chat',
+                                extra: ChatRouteArgs(
+                                  session: ChatSession(
+                                    userAUid: match.userAUid,
+                                    userBUid: match.userBUid,
+                                    currentUserUid: currentUid,
+                                  ),
+                                  otherUserName: name,
+                                ),
                               );
-                          if (!context.mounted) return;
-                          context.push(
-                            '/chat',
-                            extra: ChatRouteArgs(
-                              session: ChatSession(
-                                userAUid: match.userAUid,
-                                userBUid: match.userBUid,
-                                currentUserUid: currentUid,
-                              ),
-                              otherUserName: name,
-                            ),
-                          );
-                        },
-                        child: const Text('Sohbet aç'),
-                      ),
-                    ],
-                  ),
-                ),
-              ]),
+                            } catch (_) {
+                              if (context.mounted)
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text(
+                                            'Sohbet açılamadı. Tekrar deneyebilirsin.')));
+                            }
+                          },
+                          child: const Text('Sohbet aç'),
+                        ),
+                        _DiscoveryAction(match: match, currentUid: currentUid),
+                      ],
+                    ),
+                  ]),
             ),
           ),
         ),
@@ -228,24 +268,65 @@ class _MatchCard extends ConsumerWidget {
   }
 }
 
+class _DiscoveryAction extends ConsumerStatefulWidget {
+  const _DiscoveryAction({required this.match, required this.currentUid});
+  final NoxMatch match;
+  final String currentUid;
+  @override
+  ConsumerState<_DiscoveryAction> createState() => _DiscoveryActionState();
+}
+
+class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
+  bool _busy = false;
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: _busy
+            ? null
+            : () async {
+                if (_busy) return;
+                final uid = ref.read(authControllerProvider).user?.id;
+                if (uid != widget.currentUid ||
+                    (uid != widget.match.userAUid &&
+                        uid != widget.match.userBUid)) return;
+                setState(() => _busy = true);
+                try {
+                  final session = await ref
+                      .read(discoverySessionRepositoryProvider)
+                      .createSessionIfNeeded(
+                          widget.match.userAUid, widget.match.userBUid);
+                  if (!context.mounted ||
+                      ref.read(authControllerProvider).user?.id != uid) return;
+                  ref.invalidate(discoveryRoomProvider(uid!));
+                  context.push(discoverySessionLocation(session));
+                } catch (_) {
+                  if (context.mounted)
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text(
+                            'Keşif oturumu açılamadı. Tekrar deneyebilirsin.')));
+                } finally {
+                  if (mounted) setState(() => _busy = false);
+                }
+              },
+        child: Text(_busy ? 'Açılıyor…' : 'Keşfe Başla / Devam Et'),
+      );
+}
+
 class _ProfilePhoto extends StatelessWidget {
-  const _ProfilePhoto({required this.profile});
-  final PublicProfile profile;
+  const _ProfilePhoto({required this.identity});
+  final RevealedProfile? identity;
 
   @override
   Widget build(BuildContext context) {
-    final url = profile.photoUrls?.firstOrNull;
     return ClipOval(
       child: SizedBox(
-        width: 56,
-        height: 56,
-        child: url == null || url.isEmpty
+        width: 72,
+        height: 72,
+        child: identity == null || identity!.photos.isEmpty
             ? const _PhotoFallback()
-            : Image.network(
-                url,
+            : Image.memory(
+                identity!.photos.first,
+                cacheWidth: 144,
                 fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) =>
-                    loadingProgress == null ? child : const _PhotoFallback(),
                 errorBuilder: (_, __, ___) => const _PhotoFallback(),
               ),
       ),
@@ -258,7 +339,7 @@ class _PhotoFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const ColoredBox(
-        color: NoxColors.elevatedSurface,
+        color: Color(0xFFEDE9F1),
         child: Center(child: Icon(Icons.person_outline)),
       );
 }
@@ -276,7 +357,7 @@ class _CardSkeleton extends StatelessWidget {
                   height: 88,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: NoxColors.elevatedSurface,
+                    color: WelcomePage.cream,
                     borderRadius: BorderRadius.circular(24),
                   ),
                 )),
@@ -297,11 +378,12 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
+        child: SingleChildScrollView(
+            child: Padding(
           padding: const EdgeInsets.all(24),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: NoxColors.elevatedSurface.withValues(alpha: .9),
+              color: WelcomePage.cream.withValues(alpha: .9),
               borderRadius: BorderRadius.circular(24),
             ),
             child: Padding(
@@ -317,6 +399,6 @@ class _Message extends StatelessWidget {
               ]),
             ),
           ),
-        ),
+        )),
       );
 }

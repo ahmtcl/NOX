@@ -7,6 +7,8 @@ import 'package:nox/features/onboarding/application/onboarding_providers.dart';
 import 'package:nox/features/onboarding/data/onboarding_completion_store.dart';
 import 'package:nox/features/onboarding/presentation/onboarding_page.dart';
 import 'package:nox/features/splash/presentation/splash_page.dart';
+import 'package:nox/features/auth/application/auth_controller.dart';
+import 'package:nox/features/auth/domain/auth_user.dart';
 
 class _MemoryStore implements OnboardingCompletionStore {
   bool completed = false;
@@ -26,11 +28,14 @@ Widget _localizedApp(Widget child) => MaterialApp(
     );
 
 void main() {
-  testWidgets('splash renders the NOX brand', (tester) async {
+  testWidgets('splash renders the NOX brand overlay', (tester) async {
     final store = _MemoryStore();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [onboardingCompletionStoreProvider.overrideWithValue(store)],
+        overrides: [
+          onboardingCompletionStoreProvider.overrideWithValue(store),
+          authControllerProvider.overrideWith(_Unauthenticated.new)
+        ],
         child: _localizedApp(
           const SplashPage(minimumDisplayDuration: Duration(days: 1)),
         ),
@@ -38,8 +43,16 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('NOX'), findsOneWidget);
-    expect(find.text('Önce konuş. Bağ kur. Sonra gör.'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/branding/nox_brand_overlay.png',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('onboarding advances to the next message', (tester) async {
@@ -72,7 +85,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [onboardingCompletionStoreProvider.overrideWithValue(store)],
+        overrides: [
+          onboardingCompletionStoreProvider.overrideWithValue(store),
+          authControllerProvider.overrideWith(_Unauthenticated.new)
+        ],
         child: MaterialApp.router(
           locale: const Locale('tr'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -118,7 +134,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [onboardingCompletionStoreProvider.overrideWithValue(store)],
+        overrides: [
+          onboardingCompletionStoreProvider.overrideWithValue(store),
+          authControllerProvider.overrideWith(_Unauthenticated.new)
+        ],
         child: MaterialApp.router(
           locale: const Locale('tr'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -142,4 +161,9 @@ void main() {
       'Know the person before the photo.',
     );
   });
+}
+
+class _Unauthenticated extends AuthController {
+  @override
+  AuthState build() => const AuthState.unauthenticated();
 }

@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../application/onboarding_providers.dart';
-import 'widgets/nox_atmosphere.dart';
-import 'widgets/onboarding_artwork.dart';
+import '../../splash/presentation/welcome_page.dart';
+import 'widgets/opening_theme.dart';
 
 class OnboardingPage extends ConsumerStatefulWidget {
   const OnboardingPage({super.key});
@@ -45,16 +45,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final reducedMotion = MediaQuery.of(context).disableAnimations;
-    return Scaffold(
+    return OpeningTheme(
+        child: Scaffold(
       body: Stack(
         children: [
-          AnimatedSwitcher(
-            duration: reducedMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 450),
-            child: NoxAtmosphere(key: ValueKey(_page), variant: _page),
-          ),
+          const Positioned.fill(child: WelcomeBackground()),
           SafeArea(
             child: Column(
               children: [
@@ -80,28 +75,23 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                  child: Row(
+                  child: Column(
                     children: [
-                      SizedBox(
-                        width: 76,
-                        child: _page == 0
-                            ? null
-                            : TextButton(
-                                onPressed: () => _controller.previousPage(
-                                  duration: const Duration(milliseconds: 260),
-                                  curve: Curves.easeOutCubic,
-                                ),
-                                child: Text(l10n.back),
-                              ),
-                      ),
-                      Expanded(
-                        child: _PageIndicator(
-                          current: _page,
-                          count: _pageCount,
+                      if (_page != 0)
+                        TextButton(
+                          onPressed: () => _controller.previousPage(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                          ),
+                          child: Text(l10n.back),
                         ),
+                      _PageIndicator(
+                        current: _page,
+                        count: _pageCount,
                       ),
+                      const SizedBox(height: 16),
                       SizedBox(
-                        width: 132,
+                        width: double.infinity,
                         child: Semantics(
                           button: true,
                           label: _page == _pageCount - 1
@@ -110,8 +100,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                           child: FilledButton(
                             onPressed: _next,
                             style: FilledButton.styleFrom(
-                              backgroundColor: NoxColors.violet,
-                              foregroundColor: NoxColors.textPrimary,
+                              backgroundColor: WelcomePage.navy,
+                              foregroundColor: Colors.white,
                               minimumSize: const Size(0, 52),
                             ),
                             child: Text(
@@ -130,7 +120,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -143,22 +133,25 @@ class _OnboardingSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return LayoutBuilder(
-      builder: (context, constraints) => Padding(
+      builder: (context, constraints) => SingleChildScrollView(
+          child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Flexible(
-              flex: constraints.maxHeight < 580 ? 3 : 4,
-              child: OnboardingArtwork(index: index),
-            ),
+            const SizedBox(height: 24),
+            SizedBox(
+                height: 160,
+                child: Image.asset('assets/branding/nox_brand_overlay.png',
+                    fit: BoxFit.contain)),
             const SizedBox(height: 28),
             Text(
               l10n.onboardingTitle(index),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.8,
+                    fontFamily: NoxTypography.editorial,
+                    fontWeight: FontWeight.w400,
+                    color: WelcomePage.navy,
                   ),
             ),
             const SizedBox(height: 14),
@@ -168,14 +161,14 @@ class _OnboardingSlide extends StatelessWidget {
                 l10n.onboardingBody(index),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: NoxColors.textSecondary,
+                      color: WelcomePage.navy,
                       height: 1.45,
                     ),
               ),
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -201,8 +194,8 @@ class _PageIndicator extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 color: index == current
-                    ? NoxColors.cyan
-                    : NoxColors.textSecondary.withValues(alpha: .35),
+                    ? WelcomePage.navy
+                    : WelcomePage.navy.withValues(alpha: .18),
               ),
             ),
           ),

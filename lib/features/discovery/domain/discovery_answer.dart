@@ -17,7 +17,8 @@ class DiscoveryAnswer {
       throw ArgumentError.value(userUid, 'userUid', 'must not be empty');
     }
     if (normalizedText.isEmpty || normalizedText.length > maxLength) {
-      throw ArgumentError.value(text, 'text', 'must contain 1 to $maxLength characters');
+      throw ArgumentError.value(
+          text, 'text', 'must contain 1 to $maxLength characters');
     }
     return DiscoveryAnswer._(
       sessionId: sessionId,
@@ -42,7 +43,7 @@ class DiscoveryAnswer {
     if (questionId.trim().isEmpty || userUid.trim().isEmpty) {
       throw ArgumentError('invalid discovery answer identifiers');
     }
-    return '${questionId}_${userUid}';
+    return '$questionId' '_$userUid';
   }
 
   final String sessionId;

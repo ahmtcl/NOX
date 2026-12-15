@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../auth/domain/auth_user.dart';
 import '../../safety/application/safety_controller.dart';
 import '../data/firestore_match_repository.dart';
 import '../domain/match.dart';
@@ -9,21 +10,29 @@ final matchRepositoryProvider = Provider<MatchRepository>((ref) =>
     FirestoreMatchRepository(safety: ref.read(safetyRepositoryProvider)));
 
 final matchControllerProvider =
-    AsyncNotifierProvider<MatchController, List<NoxMatch>>(MatchController.new);
+    StreamNotifierProvider.autoDispose<MatchController, List<NoxMatch>>(
+        MatchController.new);
 
-class MatchController extends AsyncNotifier<List<NoxMatch>> {
+class MatchController extends AutoDisposeStreamNotifier<List<NoxMatch>> {
   @override
-  Future<List<NoxMatch>> build() => _load();
-
-  Future<List<NoxMatch>> _load() {
-    final uid = ref.read(authControllerProvider).user?.id;
-    return uid == null
-        ? Future.value([])
-        : ref.read(matchRepositoryProvider).getMatches(uid);
+  Stream<List<NoxMatch>> build() {
+    final auth = ref.watch(
+        authControllerProvider.select((auth) => (auth.status, auth.user?.id)));
+    if (auth.$1 != AuthStatus.authenticated || auth.$2 == null) {
+      return Stream.value([]);
+    }
+    final repository = ref.watch(matchRepositoryProvider);
+    return repository is WatchMatchRepository
+        ? repository.watchMatches(auth.$2!)
+        : Stream.fromFuture(repository.getMatches(auth.$2!));
   }
 
   Future<void> retry() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(_load);
+    ref.invalidateSelf();
+    try {
+      await future;
+    } catch (_) {
+      // The provider exposes the stream error to the existing retry UI.
+    }
   }
 }

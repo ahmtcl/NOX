@@ -1,30 +1,59 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import '../../match/domain/match.dart';
 import '../../safety/domain/safety_repository.dart';
 import '../domain/interaction.dart';
 import '../domain/interest_repository.dart';
 
-class FirestoreInterestRepository implements InterestRepository {
+class FirestoreInterestRepository implements AtomicInterestRepository {
   FirestoreInterestRepository(
-      {FirebaseFirestore? firestore, SafetyRepository? safety})
+      {FirebaseFirestore? firestore,
+      SafetyRepository? safety,
+      Future<Object?> Function(Map<String, Object?>)? invoke})
       : _db = firestore ?? FirebaseFirestore.instance,
-        _safety = safety;
+        _safety = safety,
+        _invoke = invoke;
   final FirebaseFirestore _db;
   final SafetyRepository? _safety;
+  final Future<Object?> Function(Map<String, Object?>)? _invoke;
   @override
   Future<void> submit(Interaction interaction) async {
+    await submitWithMatch(interaction);
+  }
+
+  @override
+  Future<NoxMatch?> submitWithMatch(Interaction interaction) async {
     if (!interaction.isValid) throw const InterestFailure('invalid');
-    if (_safety != null &&
-        await _safety.isBlocked(interaction.fromUid, interaction.toUid))
-      throw const InterestFailure('blocked');
     try {
-      await _db.collection('interactions').doc(interaction.id).set({
-        ...interaction.toFirestore(),
-        'updatedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp()
-      }, SetOptions(merge: true));
-    } on FirebaseException catch (e) {
-      throw InterestFailure(
-          e.code == 'unavailable' ? 'networkError' : 'saveFailed');
+      final raw = _invoke != null
+          ? await _invoke(interaction.toFirestore())
+          : (await FirebaseFunctions.instanceFor(region: 'europe-west1')
+                  .httpsCallable('submitDiscoveryInteraction')
+                  .call<Object?>(interaction.toFirestore()))
+              .data;
+      final response = Map<String, dynamic>.from(raw as Map);
+      if (!response.containsKey('match')) throw const FormatException();
+      if (response['match'] == null) return null;
+      final match = Map<String, dynamic>.from(response['match'] as Map);
+      final pair = [interaction.fromUid, interaction.toUid]..sort();
+      if (match['id'] != NoxMatch.idFor(pair[0], pair[1]) ||
+          match['userAUid'] != pair[0] ||
+          match['userBUid'] != pair[1] ||
+          match['status'] != 'active') throw const FormatException();
+      for (final field in ['createdAt', 'updatedAt']) {
+        if (match[field] != null)
+          match[field] =
+              Timestamp.fromMillisecondsSinceEpoch(match[field] as int);
+      }
+      return NoxMatch.fromFirestore(match);
+    } on FirebaseFunctionsException catch (e) {
+      throw InterestFailure(switch (e.code) {
+        'unauthenticated' || 'permission-denied' => 'accessDenied',
+        'unavailable' || 'deadline-exceeded' => 'networkError',
+        _ => 'saveFailed',
+      });
+    } catch (_) {
+      throw const InterestFailure('saveFailed');
     }
   }
 

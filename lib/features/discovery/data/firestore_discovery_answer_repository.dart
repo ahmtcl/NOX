@@ -18,18 +18,21 @@ class FirestoreDiscoveryAnswerRepository implements DiscoveryAnswerRepository {
     required String questionId,
     required String text,
   }) async {
-    _validateSessionAnswer(session: session, userUid: userUid, questionId: questionId);
+    _validateSessionAnswer(
+        session: session, userUid: userUid, questionId: questionId);
     final answer = _answerFor(
       sessionId: session.id,
       questionId: questionId,
       userUid: userUid,
       text: text,
     );
-    final reference = _answerReference(answer.sessionId, answer.questionId, answer.userUid);
+    final reference =
+        _answerReference(answer.sessionId, answer.questionId, answer.userUid);
     try {
       return await _firestore.runTransaction((transaction) async {
         final existing = await transaction.get(reference);
-        if (existing.exists) throw const DiscoveryAnswerFailure('alreadyAnswered');
+        if (existing.exists)
+          throw const DiscoveryAnswerFailure('alreadyAnswered');
         transaction.set(reference, _answerToFirestore(answer));
         return answer;
       });
@@ -69,7 +72,8 @@ class FirestoreDiscoveryAnswerRepository implements DiscoveryAnswerRepository {
     required String userUid,
     required String questionId,
   }) async {
-    _validateStateRequest(session: session, userUid: userUid, questionId: questionId);
+    _validateStateRequest(
+        session: session, userUid: userUid, questionId: questionId);
     final ownAnswer = await getOwnAnswer(
       sessionId: session.id,
       questionId: questionId,

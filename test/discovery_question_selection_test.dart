@@ -14,7 +14,8 @@ void main() {
         hasLength(45),
       );
       expect(
-        discoveryQuestionPool.questions.every((question) => question.text.isNotEmpty),
+        discoveryQuestionPool.questions
+            .every((question) => question.text.isNotEmpty),
         isTrue,
       );
       for (final category in DiscoveryQuestionCategory.values) {
@@ -32,7 +33,8 @@ void main() {
       expect(selected, hasLength(3));
       expect(selected.map((question) => question.id).toSet(), hasLength(3));
       for (final category in DiscoveryQuestionCategory.values) {
-        expect(selected.where((question) => question.category == category), hasLength(1));
+        expect(selected.where((question) => question.category == category),
+            hasLength(1));
       }
     });
 
@@ -46,12 +48,16 @@ void main() {
         ],
       );
 
-      expect(selected.map((question) => question.id), isNot(contains('character_001')));
-      expect(selected.map((question) => question.id), isNot(contains('lifestyle_001')));
-      expect(selected.map((question) => question.id), isNot(contains('connection_001')));
+      expect(selected.map((question) => question.id),
+          isNot(contains('character_001')));
+      expect(selected.map((question) => question.id),
+          isNot(contains('lifestyle_001')));
+      expect(selected.map((question) => question.id),
+          isNot(contains('connection_001')));
     });
 
-    test('falls back to recent questions when a category has no alternative', () {
+    test('falls back to recent questions when a category has no alternative',
+        () {
       final recentCharacterIds = discoveryQuestionPool
           .forCategory(DiscoveryQuestionCategory.character)
           .map((question) => question.id);
@@ -61,9 +67,12 @@ void main() {
       );
 
       expect(
-        selected.singleWhere(
-          (question) => question.category == DiscoveryQuestionCategory.character,
-        ).id,
+        selected
+            .singleWhere(
+              (question) =>
+                  question.category == DiscoveryQuestionCategory.character,
+            )
+            .id,
         isIn(recentCharacterIds),
       );
     });
@@ -76,7 +85,8 @@ void main() {
         pool: discoveryQuestionPool,
       );
 
-      expect(first.map((question) => question.id), second.map((question) => question.id));
+      expect(first.map((question) => question.id),
+          second.map((question) => question.id));
     });
   });
 }

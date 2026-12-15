@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Conversation {
   const Conversation({
     required this.userAUid,
@@ -39,6 +41,8 @@ class Conversation {
         userAUid: _required(data, 'userAUid'),
         userBUid: _required(data, 'userBUid'),
         matchId: _required(data, 'matchId'),
+        createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+        updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
         lastMessagePreview: data['lastMessagePreview'] as String?,
       );
 }

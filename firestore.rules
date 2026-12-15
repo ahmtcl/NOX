@@ -5,6 +5,28 @@ service cloud.firestore {
     function self(uid) { return signedIn() && request.auth.uid == uid; }
     function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
     function immutableCreated() { return request.resource.data.createdAt == resource.data.createdAt; }
+    function discoveryUnblocked(a, b) {
+      return !exists(/databases/$(database)/documents/blocks/$(a + '_' + b))
+        && !exists(/databases/$(database)/documents/blocks/$(b + '_' + a));
+    }
+    function normalChatReady(a, b, id, writing) {
+      let m = writing ? getAfter(/databases/$(database)/documents/matches/$(id)).data
+        : get(/databases/$(database)/documents/matches/$(id)).data;
+      let ab = writing ? getAfter(/databases/$(database)/documents/interactions/$(a + '_' + b)).data
+        : get(/databases/$(database)/documents/interactions/$(a + '_' + b)).data;
+      let ba = writing ? getAfter(/databases/$(database)/documents/interactions/$(b + '_' + a)).data
+        : get(/databases/$(database)/documents/interactions/$(b + '_' + a)).data;
+      return signedIn() && a is string && b is string && a != '' && a < b
+        && id == a + '_' + b && (request.auth.uid == a || request.auth.uid == b)
+        && get(/databases/$(database)/documents/serverSecurity/normalChat).data.canonicalBlocksReady == true
+        && m.userAUid == a && m.userBUid == b && m.status == 'active'
+        && ab.fromUid == a && ab.toUid == b && ab.type in ['like', 'specialInterest']
+        && ba.fromUid == b && ba.toUid == a && ba.type in ['like', 'specialInterest']
+        && (writing
+          ? !existsAfter(/databases/$(database)/documents/blocks/$(a + '_' + b))
+            && !existsAfter(/databases/$(database)/documents/blocks/$(b + '_' + a))
+          : discoveryUnblocked(a, b));
+    }
     match /users/{uid} {
       allow read: if self(uid);
       allow create: if self(uid)
@@ -37,7 +59,9 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /publicProfiles/{uid} {
-      allow read: if signedIn();
+      // Firestore cannot hide individual fields. Other users receive only the
+      // anonymous allowlist through the authenticated backend.
+      allow read: if self(uid);
       allow create, update: if self(uid)
         && onlyKeys(['uid', 'displayName', 'age', 'city', 'bio', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'musicPreferences', 'travelStyles', 'connectionValues', 'discoveryEnabled', 'updatedAt'])
         && request.resource.data.uid == uid;
@@ -49,6 +73,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['blockerUid', 'blockedUid', 'createdAt'])
         && request.resource.data.blockerUid == request.auth.uid
+        && blockId == request.auth.uid + '_' + request.resource.data.blockedUid
+        && request.resource.data.blockedUid != ''
         && request.resource.data.blockedUid is string
         && request.resource.data.blockedUid != request.auth.uid
         && request.resource.data.createdAt == request.time;
@@ -85,44 +111,44 @@ service cloud.firestore {
     }
     match /matches/{matchId} {
       allow read: if signedIn() && (resource.data.userAUid == request.auth.uid || resource.data.userBUid == request.auth.uid);
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['userAUid', 'userBUid', 'createdAt', 'updatedAt', 'status'])
-        && request.resource.data.status == 'active'
-        && request.resource.data.userAUid < request.resource.data.userBUid
-        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
-        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.userAUid + '_' + request.resource.data.userBUid))
-        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.userBUid + '_' + request.resource.data.userAUid))
-        && get(/databases/$(database)/documents/interactions/$(request.resource.data.userAUid + '_' + request.resource.data.userBUid)).data.type in ['like','specialInterest']
-        && get(/databases/$(database)/documents/interactions/$(request.resource.data.userBUid + '_' + request.resource.data.userAUid)).data.type in ['like','specialInterest'];
+      // Creation is authorized transactionally by the callable backend.
+      allow create: if false;
       allow update, delete: if false;
     }
     match /conversations/{conversationId} {
-      allow read: if signedIn()
-        && (resource.data.userAUid == request.auth.uid || resource.data.userBUid == request.auth.uid);
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['userAUid', 'userBUid', 'matchId', 'lastMessagePreview', 'createdAt', 'updatedAt'])
-        && request.resource.data.userAUid is string
-        && request.resource.data.userBUid is string
-        && request.resource.data.userAUid != ''
-        && request.resource.data.userBUid != ''
-        && request.resource.data.userAUid < request.resource.data.userBUid
-        && (request.resource.data.userAUid == request.auth.uid || request.resource.data.userBUid == request.auth.uid)
-        && request.resource.data.matchId == conversationId
-        && conversationId == request.resource.data.userAUid + '_' + request.resource.data.userBUid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time
-        && exists(/databases/$(database)/documents/matches/$(conversationId))
-        && get(/databases/$(database)/documents/matches/$(conversationId)).data.status == 'active'
-        && get(/databases/$(database)/documents/matches/$(conversationId)).data.userAUid == request.resource.data.userAUid
-        && get(/databases/$(database)/documents/matches/$(conversationId)).data.userBUid == request.resource.data.userBUid
-        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.userAUid + '_' + request.resource.data.userBUid))
-        && !exists(/databases/$(database)/documents/blocks/$(request.resource.data.userBUid + '_' + request.resource.data.userAUid))
-        && (!('lastMessagePreview' in request.resource.data) || request.resource.data.lastMessagePreview is string);
+      allow read: if resource.data.matchId == conversationId
+        && normalChatReady(resource.data.userAUid, resource.data.userBUid, conversationId, false);
+      // Creation is authorized transactionally by the callable backend.
+      allow create: if false;
       allow update, delete: if false;
+      match /messages/{messageId} {
+        function authorized(writing) {
+          let c = get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+          return c.matchId == conversationId
+            && normalChatReady(c.userAUid, c.userBUid, conversationId, writing);
+        }
+        allow read: if authorized(false);
+        allow create: if authorized(true)
+          && request.resource.data.keys().hasOnly(['messageId', 'conversationId', 'senderUid', 'text', 'createdAt', 'updatedAt'])
+          && request.resource.data.messageId == messageId
+          && request.resource.data.conversationId == conversationId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.text.matches('[\\s\\S]*[^\\s\\p{Z}\\x{FEFF}\\x{0085}][\\s\\S]*')
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update, delete: if false;
+      }
     }
     match /discoverySessions/{sessionId} {
+      function safeRevealProjection() {
+        return (resource.data.userAWantsReveal == false && resource.data.userBWantsReveal == false)
+          || (resource.data.status == 'revealed' && resource.data.userAWantsReveal == true && resource.data.userBWantsReveal == true);
+      }
       function isDiscoveryParticipant() {
         return signedIn()
+          && discoveryUnblocked(resource.data.userAUid, resource.data.userBUid)
           && (resource.data.userAUid == request.auth.uid
             || resource.data.userBUid == request.auth.uid);
       }
@@ -154,38 +180,19 @@ service cloud.firestore {
               && request.resource.data.currentQuestionIndex == 2));
       }
       allow read: if signedIn()
-        && (resource.data.userAUid == request.auth.uid || resource.data.userBUid == request.auth.uid);
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['userAUid', 'userBUid', 'status', 'questionIds', 'currentQuestionIndex', 'userAWantsReveal', 'userBWantsReveal', 'createdAt', 'updatedAt'])
-        && request.resource.data.userAUid is string
-        && request.resource.data.userBUid is string
-        && request.resource.data.userAUid != ''
-        && request.resource.data.userBUid != ''
-        && request.resource.data.userAUid != request.resource.data.userBUid
-        && request.resource.data.userAUid < request.resource.data.userBUid
-        && (request.resource.data.userAUid == request.auth.uid || request.resource.data.userBUid == request.auth.uid)
-        && sessionId == request.resource.data.userAUid + '_' + request.resource.data.userBUid
-        && request.resource.data.status == 'questions'
-        && request.resource.data.currentQuestionIndex == 0
-        && request.resource.data.userAWantsReveal == false
-        && request.resource.data.userBWantsReveal == false
-        && request.resource.data.questionIds is list
-        && request.resource.data.questionIds.size() == 3
-        && request.resource.data.questionIds[0] is string
-        && request.resource.data.questionIds[1] is string
-        && request.resource.data.questionIds[2] is string
-        && request.resource.data.questionIds[0] != ''
-        && request.resource.data.questionIds[1] != ''
-        && request.resource.data.questionIds[2] != ''
-        && request.resource.data.questionIds[0] != request.resource.data.questionIds[1]
-        && request.resource.data.questionIds[0] != request.resource.data.questionIds[2]
-        && request.resource.data.questionIds[1] != request.resource.data.questionIds[2]
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+        && safeRevealProjection()
+        && (resource.data.userAUid == request.auth.uid || resource.data.userBUid == request.auth.uid)
+        && discoveryUnblocked(resource.data.userAUid, resource.data.userBUid);
+      // Session creation is authorized only by the callable backend.
+      allow create: if false;
       allow update: if isDiscoveryParticipant()
         && immutableDiscoveryFields()
         && validQuestionProgression();
       allow delete: if false;
+    }
+    match /discoverySessions/{sessionId}/serverPrivate/{documentId} {
+      // Never expose either user's independent reveal request to clients.
+      allow read, write: if false;
     }
     match /discoverySessions/{sessionId}/answers/{answerId} {
       function session() {
@@ -193,11 +200,25 @@ service cloud.firestore {
       }
       function isParticipant() {
         return signedIn()
+          && discoveryUnblocked(session().userAUid, session().userBUid)
+          && session().status != 'closed'
           && (session().userAUid == request.auth.uid || session().userBUid == request.auth.uid);
       }
       allow read: if isParticipant()
         && (resource.data.userUid == request.auth.uid
           || exists(/databases/$(database)/documents/discoverySessions/$(sessionId)/answers/$(resource.data.questionId + '_' + request.auth.uid)));
+      // Transactions must be able to read a missing own answer. Other missing
+      // answers remain unreadable until the caller has answered that question.
+      function readableQuestion(q) {
+        return answerId == q + '_' + request.auth.uid
+          || (answerId == q + '_' + session().userAUid
+            || answerId == q + '_' + session().userBUid)
+            && exists(/databases/$(database)/documents/discoverySessions/$(sessionId)/answers/$(q + '_' + request.auth.uid));
+      }
+      allow get: if isParticipant()
+        && (readableQuestion(session().questionIds[0])
+          || readableQuestion(session().questionIds[1])
+          || readableQuestion(session().questionIds[2]));
       allow create: if isParticipant()
         && request.resource.data.keys().hasOnly(['sessionId', 'questionId', 'userUid', 'text', 'createdAt'])
         && request.resource.data.sessionId == sessionId
@@ -211,6 +232,70 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && session().status == 'questions';
       allow update, delete: if false;
+    }
+    match /discoveryConversations/{conversationId} {
+      function session() {
+        return get(/databases/$(database)/documents/discoverySessions/$(resource.data.sessionId)).data;
+      }
+      function requestSession() {
+        return get(/databases/$(database)/documents/discoverySessions/$(request.resource.data.sessionId)).data;
+      }
+      function isParticipant(data) {
+        return signedIn()
+          && discoveryUnblocked(data.userAUid, data.userBUid)
+          && (data.userAUid == request.auth.uid || data.userBUid == request.auth.uid);
+      }
+      function isChatReady(data) {
+        return data.status == 'hiddenChat' || data.status == 'revealed';
+      }
+      allow read: if isParticipant(resource.data) && isChatReady(session());
+      // Only the canonical conversation of an existing authorized chat-ready
+      // session may be checked for absence before transactional creation.
+      function parentById() {
+        return get(/databases/$(database)/documents/discoverySessions/$(conversationId.replace('^discovery_', ''))).data;
+      }
+      allow get: if !exists(/databases/$(database)/documents/discoveryConversations/$(conversationId))
+        && conversationId == 'discovery_' + conversationId.replace('^discovery_', '')
+        && isParticipant(parentById()) && isChatReady(parentById());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['sessionId', 'userAUid', 'userBUid', 'createdAt', 'updatedAt'])
+        && request.resource.data.sessionId is string
+        && conversationId == 'discovery_' + request.resource.data.sessionId
+        && isParticipant(request.resource.data)
+        && request.resource.data.userAUid == requestSession().userAUid
+        && request.resource.data.userBUid == requestSession().userBUid
+        && isChatReady(requestSession())
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update, delete: if false;
+
+      match /messages/{messageId} {
+        function conversation() {
+          return get(/databases/$(database)/documents/discoveryConversations/$(conversationId)).data;
+        }
+        function parentSession() {
+          return get(/databases/$(database)/documents/discoverySessions/$(conversation().sessionId)).data;
+        }
+        function conversationParticipant() {
+          return signedIn()
+            && discoveryUnblocked(conversation().userAUid, conversation().userBUid)
+            && isChatReady(parentSession())
+            && (conversation().userAUid == request.auth.uid
+              || conversation().userBUid == request.auth.uid);
+        }
+        allow read: if conversationParticipant();
+        allow create: if conversationParticipant()
+          && request.resource.data.keys().hasOnly(['id', 'conversationId', 'senderUid', 'text', 'createdAt'])
+          && request.resource.data.id == messageId
+          && request.resource.data.conversationId == conversationId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time
+          && isChatReady(parentSession());
+        allow update, delete: if false;
+      }
     }
     match /{document=**} { allow read, write: if false; }
   }

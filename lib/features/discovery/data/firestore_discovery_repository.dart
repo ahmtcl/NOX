@@ -1,16 +1,54 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/public_profile.dart';
 
 class FirestoreDiscoveryRepository implements DiscoveryRepository {
-  FirestoreDiscoveryRepository({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+  FirestoreDiscoveryRepository(
+      {FirebaseFirestore? firestore,
+      Future<Object?> Function(Map<String, dynamic>)? anonymousInvoke})
+      : _firestore = firestore ?? FirebaseFirestore.instance,
+        _anonymousInvoke = anonymousInvoke;
   final FirebaseFirestore _firestore;
+  final Future<Object?> Function(Map<String, dynamic>)? _anonymousInvoke;
+  Future<Map<String, dynamic>> _anonymous(Map<String, dynamic> data) async {
+    try {
+      if (_anonymousInvoke != null) {
+        return Map<String, dynamic>.from(await _anonymousInvoke(data) as Map);
+      }
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getAnonymousProfiles')
+          .call<Object?>(data);
+      return Map<String, dynamic>.from(result.data as Map);
+    } on FirebaseFunctionsException catch (error) {
+      throw DiscoveryFailure(
+          error.code == 'unavailable' ? 'networkError' : 'loadFailed');
+    } catch (_) {
+      throw const DiscoveryFailure('loadFailed');
+    }
+  }
+
+  List<PublicProfile> _profiles(Map<String, dynamic> data) {
+    try {
+      return (data['profiles'] as List).map((p) {
+        final row = Map<String, dynamic>.from(p as Map);
+        if (['displayName', 'bio', 'photoUrls'].any(row.containsKey)) {
+          throw const DiscoveryFailure('loadFailed');
+        }
+        return PublicProfile.fromFirestore(row);
+      }).toList();
+    } catch (_) {
+      throw const DiscoveryFailure('loadFailed');
+    }
+  }
+
   @override
   Future<PublicProfile?> getPublicProfile(String uid) async {
     try {
-      final doc = await _firestore.collection('publicProfiles').doc(uid).get();
-      return doc.exists ? PublicProfile.fromFirestore(doc.data()!) : null;
+      final profiles = _profiles(await _anonymous({
+        'uids': [uid]
+      }));
+      return profiles.firstOrNull;
     } on FirebaseException catch (e) {
       throw DiscoveryFailure(
           e.code == 'unavailable' ? 'networkError' : 'loadFailed');
@@ -22,14 +60,9 @@ class FirestoreDiscoveryRepository implements DiscoveryRepository {
       Set<String> uids) async {
     if (uids.isEmpty) return {};
     try {
-      final docs = await _firestore
-          .collection('publicProfiles')
-          .where(FieldPath.documentId, whereIn: uids.take(10).toList())
-          .get();
-      return {
-        for (final doc in docs.docs)
-          doc.id: PublicProfile.fromFirestore(doc.data())
-      };
+      final profiles =
+          _profiles(await _anonymous({'uids': uids.take(10).toList()}));
+      return {for (final profile in profiles) profile.uid: profile};
     } on FirebaseException catch (e) {
       throw DiscoveryFailure(
           e.code == 'unavailable' ? 'networkError' : 'loadFailed');
@@ -40,21 +73,10 @@ class FirestoreDiscoveryRepository implements DiscoveryRepository {
   Future<DiscoveryPage> getDiscoveryProfiles(
       {required String currentUid, Object? cursor, int pageSize = 10}) async {
     try {
-      Query<Map<String, dynamic>> query = _firestore
-          .collection('publicProfiles')
-          .where('discoveryEnabled', isEqualTo: true)
-          .orderBy('updatedAt', descending: true)
-          .limit(pageSize);
-      if (cursor is DocumentSnapshot<Map<String, dynamic>>)
-        query = query.startAfterDocument(cursor);
-      final result = await query.get();
-      final profiles = result.docs
-          .map((doc) => PublicProfile.fromFirestore(doc.data()))
-          .where((profile) => profile.uid != currentUid)
-          .toList();
+      final data = await _anonymous(
+          {'limit': pageSize, if (cursor is String) 'cursor': cursor});
       return DiscoveryPage(
-          profiles: profiles,
-          cursor: result.docs.length == pageSize ? result.docs.last : null);
+          profiles: _profiles(data), cursor: data['nextCursor']);
     } on FirebaseException catch (e) {
       throw DiscoveryFailure(
           e.code == 'unavailable' ? 'networkError' : 'loadFailed');

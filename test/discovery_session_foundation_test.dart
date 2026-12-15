@@ -36,11 +36,13 @@ void main() {
 
     test('rejects empty and self participant IDs', () {
       expect(() => DiscoverySession.idFor('', 'user-b'), throwsArgumentError);
-      expect(() => DiscoverySession.idFor('user-a', 'user-a'), throwsArgumentError);
+      expect(() => DiscoverySession.idFor('user-a', 'user-a'),
+          throwsArgumentError);
     });
 
     test('requires three unique question IDs and a valid current index', () {
-      expect(() => session(ids: questionIds.take(2).toList()), throwsArgumentError);
+      expect(() => session(ids: questionIds.take(2).toList()),
+          throwsArgumentError);
       expect(() => session(ids: ['q1', 'q1', 'q3']), throwsArgumentError);
       expect(() => session(currentQuestionIndex: -1), throwsArgumentError);
       expect(() => session(currentQuestionIndex: 3), throwsArgumentError);
@@ -72,13 +74,21 @@ void main() {
     test('rejects whitespace-only and overlong answers', () {
       expect(
         () => DiscoveryAnswer(
-          sessionId: 'session', questionId: 'question', userUid: 'user', text: '   ', createdAt: timestamp,
+          sessionId: 'session',
+          questionId: 'question',
+          userUid: 'user',
+          text: '   ',
+          createdAt: timestamp,
         ),
         throwsArgumentError,
       );
       expect(
         () => DiscoveryAnswer(
-          sessionId: 'session', questionId: 'question', userUid: 'user', text: 'x' * 301, createdAt: timestamp,
+          sessionId: 'session',
+          questionId: 'question',
+          userUid: 'user',
+          text: 'x' * 301,
+          createdAt: timestamp,
         ),
         throwsArgumentError,
       );
@@ -98,13 +108,17 @@ void main() {
     test('rejects empty IDs and whitespace-only text', () {
       expect(
         () => DiscoveryQuestion(
-          id: '', text: 'Bir soru', category: DiscoveryQuestionCategory.connection,
+          id: '',
+          text: 'Bir soru',
+          category: DiscoveryQuestionCategory.connection,
         ),
         throwsArgumentError,
       );
       expect(
         () => DiscoveryQuestion(
-          id: 'question', text: '  ', category: DiscoveryQuestionCategory.connection,
+          id: 'question',
+          text: '  ',
+          category: DiscoveryQuestionCategory.connection,
         ),
         throwsArgumentError,
       );

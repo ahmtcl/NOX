@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/domain/auth_user.dart';
+import '../../auth/application/auth_controller.dart';
+import 'profile_completion_provider.dart';
 import '../data/firestore_profile_repository.dart';
 import '../data/profile_setup_draft_store.dart';
 import '../domain/profile_repository.dart';
@@ -47,17 +49,45 @@ class ProfileSetupSaveController extends Notifier<ProfileSetupSaveState> {
     }
     final draft = ref.read(profileSetupControllerProvider).valueOrNull;
     if (draft == null) return false;
+    final auth = ref.read(authControllerProvider);
+    if (auth.status != AuthStatus.authenticated || auth.user?.id != user.id) {
+      state = const ProfileSetupSaveState(ProfileSaveStatus.error,
+          errorCode: 'saveFailed');
+      return false;
+    }
     state = const ProfileSetupSaveState(ProfileSaveStatus.saving);
     try {
       await ref
           .read(profileRepositoryProvider)
           .createOrUpdateProfile(user, draft);
+      // Never refresh completion for an account that changed during the write.
+      if (ref.read(authControllerProvider).user?.id != user.id) {
+        state = const ProfileSetupSaveState(ProfileSaveStatus.error,
+            errorCode: 'saveFailed');
+        return false;
+      }
+      ref.invalidate(profileCompletionProvider);
+      final completed = await ref.read(profileCompletionProvider.future);
+      if (!completed || ref.read(authControllerProvider).user?.id != user.id) {
+        state = const ProfileSetupSaveState(ProfileSaveStatus.error,
+            errorCode: 'saveFailed');
+        return false;
+      }
       await ref.read(profileSetupDraftStoreProvider).clear();
+      if (ref.read(authControllerProvider).user?.id != user.id) {
+        state = const ProfileSetupSaveState(ProfileSaveStatus.error,
+            errorCode: 'saveFailed');
+        return false;
+      }
       state = const ProfileSetupSaveState(ProfileSaveStatus.success);
       return true;
     } on ProfileFailure catch (error) {
       state =
           ProfileSetupSaveState(ProfileSaveStatus.error, errorCode: error.code);
+      return false;
+    } catch (_) {
+      state = const ProfileSetupSaveState(ProfileSaveStatus.error,
+          errorCode: 'saveFailed');
       return false;
     }
   }

@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class ChatMessage {
   static const maxLength = 1000;
 
@@ -33,5 +35,7 @@ class ChatMessage {
         conversationId: data['conversationId'] as String,
         senderUid: data['senderUid'] as String,
         text: data['text'] as String,
+        createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+        updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
       );
 }

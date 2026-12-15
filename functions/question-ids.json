@@ -1,0 +1,53 @@
+{
+  "character": [
+    "character_001",
+    "character_002",
+    "character_003",
+    "character_004",
+    "character_005",
+    "character_006",
+    "character_007",
+    "character_008",
+    "character_009",
+    "character_010",
+    "character_011",
+    "character_012",
+    "character_013",
+    "character_014",
+    "character_015"
+  ],
+  "lifestyle": [
+    "lifestyle_001",
+    "lifestyle_002",
+    "lifestyle_003",
+    "lifestyle_004",
+    "lifestyle_005",
+    "lifestyle_006",
+    "lifestyle_007",
+    "lifestyle_008",
+    "lifestyle_009",
+    "lifestyle_010",
+    "lifestyle_011",
+    "lifestyle_012",
+    "lifestyle_013",
+    "lifestyle_014",
+    "lifestyle_015"
+  ],
+  "connection": [
+    "connection_001",
+    "connection_002",
+    "connection_003",
+    "connection_004",
+    "connection_005",
+    "connection_006",
+    "connection_007",
+    "connection_008",
+    "connection_009",
+    "connection_010",
+    "connection_011",
+    "connection_012",
+    "connection_013",
+    "connection_014",
+    "connection_015"
+  ]
+}

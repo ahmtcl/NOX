@@ -8,15 +8,27 @@ import '../../features/auth/presentation/forgot_password_page.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/legal_placeholder_page.dart';
 import '../../features/profile/presentation/profile_setup_page.dart';
+import '../../features/profile/presentation/personal_profile_page.dart';
+import '../../features/profile/presentation/profile_edit_page.dart';
+import '../../features/profile/presentation/account_settings_page.dart';
 import '../../features/profile/application/profile_completion_provider.dart';
 import '../../features/discovery/presentation/discovery_page.dart';
 import '../../features/discovery/presentation/incoming_interests_page.dart';
+import '../../features/discovery/presentation/interest_categories_page.dart';
+import '../../features/discovery/presentation/three_questions_page.dart';
+import '../../features/discovery/presentation/discovery_room_page.dart';
+import '../../features/discovery/presentation/hidden_chat_page.dart';
+import '../../features/discovery/presentation/photo_reveal_page.dart';
 import '../../features/match/presentation/match_page.dart';
 import '../../features/auth/presentation/register_page.dart';
 import '../../features/auth/presentation/verify_email_page.dart';
 import '../../features/chat/presentation/chat_page.dart';
 import '../../features/onboarding/presentation/onboarding_page.dart';
 import '../../features/splash/presentation/splash_page.dart';
+import '../../features/splash/presentation/welcome_page.dart';
+import '../../features/onboarding/application/onboarding_providers.dart';
+import '../../features/premium/presentation/premium_page.dart';
+import 'main_navigation_shell.dart';
 
 final _routerRefreshProvider = Provider<_RouterRefresh>((ref) {
   final refresh = _RouterRefresh();
@@ -29,18 +41,24 @@ final _routerRefreshProvider = Provider<_RouterRefresh>((ref) {
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ref.watch(_routerRefreshProvider);
-  ref.watch(profileCompletionProvider);
+  // The refresh listener updates guards without replacing the navigator.
+  ref.read(profileCompletionProvider);
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
-    redirect: (context, state) {
+    redirect: (context, state) async {
       final auth = ref.read(authControllerProvider);
       final location = state.matchedLocation;
       final isAuthRoute = location.startsWith('/auth');
-      final isProtected = location == '/profile/setup' ||
+      final isProtected = location.startsWith('/profile') ||
+          location.startsWith('/settings') ||
           location == '/home' ||
           location == '/discovery/interests' ||
+          location == '/discovery/categories' ||
+          location == '/discovery/room' ||
+          location.startsWith('/discovery/sessions/') ||
           location == '/matches' ||
+          location == '/premium' ||
           location == '/chat';
       final profileCompleted =
           ref.read(profileCompletionProvider).valueOrNull == true;
@@ -48,18 +66,66 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/' ||
           location == '/onboarding') return null;
       if (auth.status == AuthStatus.unauthenticated ||
-          auth.status == AuthStatus.error)
-        return isProtected ? '/auth/login' : null;
+          auth.status == AuthStatus.error) {
+        if (location == '/welcome' &&
+            !await ref.read(onboardingCompletionStoreProvider).isCompleted()) {
+          return '/onboarding';
+        }
+        return location == '/auth'
+            ? '/welcome'
+            : isProtected
+                ? '/auth/login'
+                : null;
+      }
       if (auth.status == AuthStatus.verificationRequired)
         return location == '/auth/verify-email' ? null : '/auth/verify-email';
       if (auth.status == AuthStatus.authenticated &&
-          (isAuthRoute || location == '/profile/setup')) {
+          (mainTabPaths.contains(location) || location == '/premium')) {
+        try {
+          if (!await ref.read(onboardingCompletionStoreProvider).isCompleted())
+            return '/onboarding';
+        } catch (_) {
+          return '/onboarding';
+        }
+        // Recheck after asynchronous stores to avoid accepting a stale account.
+        final current = ref.read(authControllerProvider);
+        if (current.status != AuthStatus.authenticated ||
+            current.user?.id != auth.user?.id) return '/auth/login';
+        if (!await ref.read(profileCompletionProvider.future))
+          return '/profile/setup';
+        final resolved = ref.read(authControllerProvider);
+        if (resolved.status != AuthStatus.authenticated ||
+            resolved.user?.id != auth.user?.id) return '/auth/login';
+      }
+      if (auth.status == AuthStatus.authenticated &&
+          (isAuthRoute ||
+              location == '/welcome' ||
+              location == '/profile/setup')) {
         return profileCompleted ? '/home' : '/profile/setup';
       }
       return null;
     },
     routes: [
       GoRoute(path: '/', builder: (context, state) => const SplashPage()),
+      GoRoute(
+          path: '/discovery/sessions/:sessionId/reveal',
+          builder: (_, state) => PhotoRevealPage(
+              sessionId: state.pathParameters['sessionId']!,
+              userAUid: state.uri.queryParameters['userA'] ?? '',
+              userBUid: state.uri.queryParameters['userB'] ?? '')),
+      GoRoute(
+          path: '/discovery/sessions/:sessionId/hidden-chat',
+          builder: (_, state) => HiddenChatPage(
+              sessionId: state.pathParameters['sessionId']!,
+              userAUid: state.uri.queryParameters['userA'] ?? '',
+              userBUid: state.uri.queryParameters['userB'] ?? '')),
+      GoRoute(
+          path: '/discovery/sessions/:sessionId/questions',
+          builder: (_, state) => ThreeQuestionsPage(
+              sessionId: state.pathParameters['sessionId']!,
+              userAUid: state.uri.queryParameters['userA'] ?? '',
+              userBUid: state.uri.queryParameters['userB'] ?? '')),
+      GoRoute(path: '/welcome', builder: (_, __) => const WelcomePage()),
       GoRoute(
           path: '/onboarding',
           builder: (context, state) => const OnboardingPage()),
@@ -79,11 +145,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: '/profile/setup',
           builder: (context, state) => const ProfileSetupPage()),
       GoRoute(
-          path: '/home', builder: (context, state) => const DiscoveryPage()),
+          path: '/profile/edit', builder: (_, __) => const ProfileEditPage()),
+      GoRoute(
+          path: '/settings', builder: (_, __) => const AccountSettingsPage()),
+      GoRoute(
+          path: '/settings/privacy',
+          builder: (_, __) => const PrivacySettingsPage()),
+      ShellRoute(
+        builder: (_, state, child) =>
+            MainNavigationShell(location: state.uri.path, child: child),
+        routes: [
+          GoRoute(path: '/home', builder: (_, __) => const DiscoveryPage()),
+          GoRoute(
+              path: '/discovery/room',
+              builder: (_, __) => const DiscoveryRoomPage()),
+          GoRoute(path: '/matches', builder: (_, __) => const MatchPage()),
+          GoRoute(
+              path: '/profile',
+              builder: (_, __) => const PersonalProfilePage()),
+        ],
+      ),
+      GoRoute(path: '/premium', builder: (_, __) => const PremiumPage()),
       GoRoute(
           path: '/discovery/interests',
           builder: (_, __) => const IncomingInterestsPage()),
-      GoRoute(path: '/matches', builder: (_, __) => const MatchPage()),
+      GoRoute(
+          path: '/discovery/categories',
+          builder: (_, __) => const InterestCategoriesPage()),
       GoRoute(
         path: '/chat',
         redirect: (_, state) =>

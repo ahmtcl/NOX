@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
+import '../../splash/presentation/welcome_page.dart';
+import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../interest/application/interest_controller.dart';
 import '../../interest/domain/interaction.dart';
@@ -12,8 +14,15 @@ import '../application/discovery_controller.dart';
 import '../domain/public_profile.dart';
 import 'public_profile_detail_page.dart';
 
-class DiscoveryPage extends ConsumerWidget {
+class DiscoveryPage extends StatelessWidget {
   const DiscoveryPage({super.key});
+  @override
+  Widget build(BuildContext context) =>
+      const OpeningTheme(child: _DiscoveryContent());
+}
+
+class _DiscoveryContent extends ConsumerWidget {
+  const _DiscoveryContent();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
@@ -23,9 +32,46 @@ class DiscoveryPage extends ConsumerWidget {
         ? const AsyncData<IncomingInterestSummary>(IncomingInterestSummary())
         : ref.watch(incomingInterestSummaryProvider(uid));
     final isPremium = ref.watch(premiumStateProvider);
+    final titleStyle = Theme.of(context)
+        .textTheme
+        .titleLarge!
+        .copyWith(fontFamily: NoxTypography.editorial, color: WelcomePage.navy);
+    final titleWidth = (MediaQuery.sizeOf(context).width -
+            40 -
+            56 -
+            (Navigator.of(context).canPop() ? 56 : 0))
+        .clamp(1.0, double.infinity)
+        .toDouble();
+    final titleSize = TextPainter(
+        text: TextSpan(text: l.discoveryTitle, style: titleStyle),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context))
+      ..layout(maxWidth: titleWidth);
     return Scaffold(
+        appBar: AppBar(
+            titleSpacing: 20,
+            toolbarHeight:
+                (titleSize.height + 24).clamp(56.0, double.infinity).toDouble(),
+            backgroundColor: WelcomePage.cream,
+            foregroundColor: WelcomePage.navy,
+            title: Text(l.discoveryTitle,
+                style: titleStyle,
+                maxLines: titleSize.computeLineMetrics().length,
+                softWrap: true,
+                overflow: TextOverflow.visible),
+            actions: [
+              IconButton(
+                  onPressed: () => context.push('/discovery/room'),
+                  tooltip: 'Keşif Odası',
+                  icon: const Icon(Icons.forum_outlined))
+            ],
+            bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(56),
+                child: TextButton(
+                    onPressed: () => context.push('/discovery/categories'),
+                    child: const Text('İlgi Alanları')))),
         body: DecoratedBox(
-            decoration: const BoxDecoration(gradient: NoxGradients.atmosphere),
+            decoration: const BoxDecoration(color: WelcomePage.cream),
             child: SafeArea(
                 child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -73,12 +119,6 @@ class DiscoveryPage extends ConsumerWidget {
                                       .retry())
                             ])
                           : ListView(children: [
-                              Text(l.discoveryTitle,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 18),
                               _IncomingInterestCard(
                                   incoming: incoming,
                                   isPremium: isPremium,
@@ -129,6 +169,10 @@ class DiscoveryPage extends ConsumerWidget {
       if (result.createdMatch != null && context.mounted) {
         _showMatchFeedback(context);
       }
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).discoveryError)),
+      );
     }
   }
 
@@ -139,7 +183,7 @@ class DiscoveryPage extends ConsumerWidget {
       final sent = await showModalBottomSheet<bool>(
           context: context,
           isScrollControlled: true,
-          backgroundColor: NoxColors.elevatedSurface,
+          backgroundColor: WelcomePage.cream,
           shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
           builder: (_) => _SpecialInterestReasonSheet(onSubmit: (reason) async {
@@ -162,7 +206,7 @@ class DiscoveryPage extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     showModalBottomSheet<void>(
         context: context,
-        backgroundColor: NoxColors.elevatedSurface,
+        backgroundColor: WelcomePage.cream,
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (sheetContext) => Padding(
@@ -173,19 +217,18 @@ class DiscoveryPage extends ConsumerWidget {
               const SizedBox(height: 12),
               Text(l.discoverySpecialInterestBody,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: NoxColors.textSecondary)),
+                  style: const TextStyle(color: WelcomePage.navy)),
               const SizedBox(height: 8),
               Text(l.discoverySpecialInterestPremiumNote,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: NoxColors.lavender)),
+                  style: const TextStyle(color: WelcomePage.navy)),
               const SizedBox(height: 24),
               SizedBox(
                   width: double.infinity,
                   child: FilledButton(
                       onPressed: () {
                         Navigator.of(sheetContext).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(l.discoveryPremiumPlaceholder)));
+                        context.push('/premium');
                       },
                       child: Text(l.discoveryExplorePremium))),
               TextButton(
@@ -261,7 +304,7 @@ class _IncomingInterestCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   Text(l.discoveryIncomingUnavailable,
-                      style: const TextStyle(color: NoxColors.textSecondary)),
+                      style: const TextStyle(color: WelcomePage.navy)),
                   const SizedBox(height: 8),
                   TextButton(
                       onPressed: onRetry, child: Text(l.discoveryIncomingRetry))
@@ -280,8 +323,8 @@ class _IncomingInterestCard extends StatelessWidget {
                             Text(l.discoveryIncomingEmptyTitle),
                             const SizedBox(height: 4),
                             Text(l.discoveryIncomingEmptyBody,
-                                style: const TextStyle(
-                                    color: NoxColors.textSecondary)),
+                                style:
+                                    const TextStyle(color: WelcomePage.navy)),
                             const SizedBox(height: 12),
                             _IncomingCta(
                                 label: l.discoveryIncomingContinue,
@@ -294,7 +337,9 @@ class _IncomingInterestCard extends StatelessWidget {
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w800)),
+                                    ?.copyWith(
+                                        fontFamily: NoxTypography.editorial,
+                                        fontWeight: FontWeight.w400)),
                             const SizedBox(height: 12),
                             Text(l.discoveryIncomingLikes(summary.likes)),
                             if (summary.specialInterests > 0) ...[
@@ -302,8 +347,8 @@ class _IncomingInterestCard extends StatelessWidget {
                               Text(
                                   l.discoveryIncomingSpecialInterests(
                                       summary.specialInterests),
-                                  style: const TextStyle(
-                                      color: NoxColors.lavender))
+                                  style:
+                                      const TextStyle(color: WelcomePage.navy))
                             ],
                             const SizedBox(height: 12),
                             Align(
@@ -324,12 +369,12 @@ class _IncomingInterestSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
       decoration: BoxDecoration(
-          color: NoxColors.elevatedSurface.withValues(alpha: .9),
+          color: WelcomePage.cream,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: NoxColors.lavender.withValues(alpha: .32)),
+          border: Border.all(color: WelcomePage.navy.withValues(alpha: .32)),
           boxShadow: [
             BoxShadow(
-                color: NoxColors.violet.withValues(alpha: .12), blurRadius: 18)
+                color: WelcomePage.navy.withValues(alpha: .12), blurRadius: 18)
           ]),
       child: Padding(padding: const EdgeInsets.all(18), child: child));
 }
@@ -347,21 +392,21 @@ class _IncomingInterestSkeleton extends StatelessWidget {
             height: 18,
             width: 140,
             decoration: BoxDecoration(
-                color: NoxColors.surface,
+                color: const Color(0xFFEDE9F1),
                 borderRadius: BorderRadius.circular(8))),
         const SizedBox(height: 14),
         Container(
             height: 14,
             width: 210,
             decoration: BoxDecoration(
-                color: NoxColors.surface,
+                color: const Color(0xFFEDE9F1),
                 borderRadius: BorderRadius.circular(8))),
         const SizedBox(height: 8),
         Container(
             height: 14,
             width: 170,
             decoration: BoxDecoration(
-                color: NoxColors.surface,
+                color: const Color(0xFFEDE9F1),
                 borderRadius: BorderRadius.circular(8)))
       ])));
 }
@@ -397,30 +442,19 @@ class _Card extends StatelessWidget {
             child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                    color: NoxColors.elevatedSurface.withValues(alpha: .88),
-                    borderRadius: BorderRadius.circular(26)),
+                    color: WelcomePage.cream,
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: const Color(0xFFE5DAD3))),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if ((profile.photoUrls ?? []).isNotEmpty)
-                        ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
-                            child: Image.network(profile.photoUrls!.first,
-                                height: 220,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const SizedBox(
-                                    height: 220,
-                                    child: Center(
-                                        child: Icon(Icons.person_outline,
-                                            size: 56))))),
                       const SizedBox(height: 12),
                       Text(
                           '${profile.displayName ?? l.discoveryAnonymous}${profile.age == null ? '' : ', ${profile.age}'}',
                           style: Theme.of(context).textTheme.titleLarge),
                       if (profile.city != null)
                         Text(profile.city!,
-                            style: const TextStyle(color: NoxColors.cyan)),
+                            style: const TextStyle(color: WelcomePage.navy)),
                       if (profile.bio != null)
                         Padding(
                             padding: const EdgeInsets.only(top: 8),
@@ -432,25 +466,27 @@ class _Card extends StatelessWidget {
                           Chip(label: Text(tag))
                       ]),
                       const SizedBox(height: 16),
-                      Row(children: [
-                        _ActionButton(
-                            icon: Icons.close_rounded,
-                            label: l.discoveryPass,
-                            color: NoxColors.danger,
-                            onPressed: onPass),
-                        const SizedBox(width: 8),
-                        _ActionButton(
-                            icon: Icons.favorite_border_rounded,
-                            label: l.discoveryLike,
-                            color: NoxColors.cyan,
-                            onPressed: onLike),
-                        const SizedBox(width: 8),
-                        _ActionButton(
-                            icon: Icons.auto_awesome_rounded,
-                            label: l.discoverySpecialInterest,
-                            color: NoxColors.lavender,
-                            onPressed: onSpecialInterest)
-                      ])
+                      Wrap(
+                          alignment: WrapAlignment.spaceEvenly,
+                          spacing: 8,
+                          runSpacing: 16,
+                          children: [
+                            _ActionButton(
+                                icon: Icons.close_rounded,
+                                label: l.discoveryPass,
+                                color: NoxColors.danger,
+                                onPressed: onPass),
+                            _ActionButton(
+                                icon: Icons.favorite_border_rounded,
+                                label: l.discoveryLike,
+                                color: WelcomePage.navy,
+                                onPressed: onLike),
+                            _ActionButton(
+                                icon: Icons.auto_awesome_rounded,
+                                label: l.discoverySpecialInterest,
+                                color: WelcomePage.navy,
+                                onPressed: onSpecialInterest)
+                          ])
                     ]))));
   }
 }
@@ -467,24 +503,27 @@ class _ActionButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-      child: Semantics(
-          button: true,
-          label: label,
-          child: Tooltip(
-              message: label,
-              child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                      onPressed: onPressed,
-                      icon: Icon(icon, color: color),
-                      label: Text(label,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: color)),
-                      style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: color.withValues(alpha: .5)),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16))))))));
+  Widget build(BuildContext context) => SizedBox(
+        width: 76,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          IconButton.filledTonal(
+            onPressed: onPressed,
+            tooltip: label,
+            style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: color,
+                minimumSize: const Size(56, 56),
+                shape: const CircleBorder()),
+            icon: Icon(icon, size: 28),
+          ),
+          const SizedBox(height: 8),
+          GestureDetector(
+              onTap: onPressed,
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: WelcomePage.navy))),
+        ]),
+      );
 }
 
 class _SpecialInterestReasonSheet extends StatefulWidget {
@@ -539,7 +578,7 @@ class _SpecialInterestReasonSheetState
               const SizedBox(height: 8),
               Text(l.discoverySpecialInterestReasonBody,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: NoxColors.textSecondary)),
+                  style: const TextStyle(color: WelcomePage.navy)),
               const SizedBox(height: 20),
               Wrap(spacing: 10, runSpacing: 10, children: [
                 for (final option in _reasons)
@@ -587,7 +626,7 @@ class _ReasonOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final color = selected ? NoxColors.lavender : NoxColors.textSecondary;
+    final color = selected ? WelcomePage.navy : WelcomePage.navy;
     return Semantics(
         button: true,
         selected: selected,
@@ -603,17 +642,17 @@ class _ReasonOption extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                     color: selected
-                        ? NoxColors.violet.withValues(alpha: .24)
-                        : NoxColors.surface,
+                        ? WelcomePage.navy.withValues(alpha: .24)
+                        : const Color(0xFFEDE9F1),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                         color: selected
-                            ? NoxColors.lavender
+                            ? WelcomePage.navy
                             : color.withValues(alpha: .3)),
                     boxShadow: selected
                         ? [
                             BoxShadow(
-                                color: NoxColors.violet.withValues(alpha: .22),
+                                color: WelcomePage.navy.withValues(alpha: .22),
                                 blurRadius: 14)
                           ]
                         : null),
@@ -635,7 +674,7 @@ class _Skeleton extends StatelessWidget {
               height: 330,
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                  color: NoxColors.elevatedSurface,
+                  color: WelcomePage.cream,
                   borderRadius: BorderRadius.circular(26)))
       ]);
 }
@@ -649,7 +688,7 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) => Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.auto_awesome_outlined,
-            size: 44, color: NoxColors.lavender),
+            size: 44, color: WelcomePage.navy),
         const SizedBox(height: 16),
         Text(title, textAlign: TextAlign.center),
         if (body != null)

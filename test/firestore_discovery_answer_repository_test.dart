@@ -1,3 +1,5 @@
+// ignore_for_file: subtype_of_sealed_class
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -46,6 +48,10 @@ void main() {
       };
 
   setUp(() {
+    answerAExists = false;
+    answerBExists = false;
+    writes = 0;
+    writtenData = null;
     firestore = _MockFirestore();
     sessions = _MockCollection();
     sessionDocument = _MockDocument();
@@ -86,18 +92,24 @@ void main() {
         .thenAnswer((_) async => transactionSnapshotB);
     when(() => transactionSnapshotA.exists).thenAnswer((_) => answerAExists);
     when(() => transactionSnapshotB.exists).thenAnswer((_) => answerBExists);
-    when(() => transaction.set(answerA, any())).thenAnswer((invocation) {
+    when(() => transaction.set<Map<String, Object?>>(answerA, any()))
+        .thenAnswer((invocation) {
       answerAExists = true;
       writes++;
-      writtenData = Map<String, Object?>.from(invocation.positionalArguments[1] as Map);
+      writtenData =
+          Map<String, Object?>.from(invocation.positionalArguments[1] as Map);
+      return transaction;
     });
-    when(() => transaction.set(answerB, any())).thenAnswer((_) {
+    when(() => transaction.set<Map<String, Object?>>(answerB, any()))
+        .thenAnswer((_) {
       answerBExists = true;
       writes++;
+      return transaction;
     });
   });
 
-  Future<DiscoveryAnswer> submit(String uid, String text) => repository.submitAnswer(
+  Future<DiscoveryAnswer> submit(String uid, String text) =>
+      repository.submitAnswer(
         session: session,
         userUid: uid,
         questionId: 'character_001',
@@ -118,34 +130,46 @@ void main() {
     expect(writtenData?['createdAt'], isA<FieldValue>());
   });
 
-  test('rejects third parties, invalid questions, and inactive questions', () async {
+  test('rejects third parties, invalid questions, and inactive questions',
+      () async {
     await expectLater(
       submit('outside', 'cevap'),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'notParticipant')),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'notParticipant')),
     );
     await expectLater(
-      repository.submitAnswer(session: session, userUid: 'a', questionId: 'unknown', text: 'cevap'),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'invalidQuestion')),
+      repository.submitAnswer(
+          session: session, userUid: 'a', questionId: 'unknown', text: 'cevap'),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'invalidQuestion')),
     );
     await expectLater(
-      repository.submitAnswer(session: session, userUid: 'a', questionId: 'lifestyle_001', text: 'cevap'),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'questionNotActive')),
+      repository.submitAnswer(
+          session: session,
+          userUid: 'a',
+          questionId: 'lifestyle_001',
+          text: 'cevap'),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'questionNotActive')),
     );
   });
 
   test('rejects invalid and duplicate answers without overwriting', () async {
     await expectLater(
       submit('a', '   '),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'invalidAnswer')),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'invalidAnswer')),
     );
     await expectLater(
       submit('a', 'x' * 301),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'invalidAnswer')),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'invalidAnswer')),
     );
     answerAExists = true;
     await expectLater(
       submit('a', 'yeni cevap'),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'alreadyAnswered')),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'alreadyAnswered')),
     );
     expect(writes, 0);
   });
@@ -166,7 +190,8 @@ void main() {
     verifyNever(() => answerB.get());
   });
 
-  test('returns both answers only after both participants have answered', () async {
+  test('returns both answers only after both participants have answered',
+      () async {
     answerAExists = true;
     answerBExists = true;
 
@@ -189,16 +214,21 @@ void main() {
     expect(forB.canViewOtherAnswer, isTrue);
   });
 
-  test('rejects third-party state requests and malformed answers safely', () async {
+  test('rejects third-party state requests and malformed answers safely',
+      () async {
     await expectLater(
-      repository.getQuestionAnswerState(session: session, userUid: 'outside', questionId: 'character_001'),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'notParticipant')),
+      repository.getQuestionAnswerState(
+          session: session, userUid: 'outside', questionId: 'character_001'),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'notParticipant')),
     );
     answerAExists = true;
     when(() => snapshotA.data()).thenReturn({'sessionId': 'a_b'});
     await expectLater(
-      repository.getOwnAnswer(sessionId: 'a_b', questionId: 'character_001', userUid: 'a'),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'invalidAnswer')),
+      repository.getOwnAnswer(
+          sessionId: 'a_b', questionId: 'character_001', userUid: 'a'),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'invalidAnswer')),
     );
   });
 
@@ -208,17 +238,23 @@ void main() {
     );
 
     await expectLater(
-      repository.getOwnAnswer(sessionId: 'a_b', questionId: 'character_001', userUid: 'a'),
-      throwsA(isA<DiscoveryAnswerFailure>().having((f) => f.code, 'code', 'networkError')),
+      repository.getOwnAnswer(
+          sessionId: 'a_b', questionId: 'character_001', userUid: 'a'),
+      throwsA(isA<DiscoveryAnswerFailure>()
+          .having((f) => f.code, 'code', 'networkError')),
     );
   });
 }
 
 class _MockFirestore extends Mock implements FirebaseFirestore {}
+
 class _MockCollection extends Mock
     implements CollectionReference<Map<String, dynamic>> {}
+
 class _MockDocument extends Mock
     implements DocumentReference<Map<String, dynamic>> {}
+
 class _MockSnapshot extends Mock
     implements DocumentSnapshot<Map<String, dynamic>> {}
+
 class _MockTransaction extends Mock implements Transaction {}

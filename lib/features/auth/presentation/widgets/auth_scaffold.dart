@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/theme/nox_theme.dart';
 import '../../../../core/theme/nox_stripe_background.dart';
+import '../../../splash/presentation/welcome_page.dart';
 
 enum AuthMode { login, register }
 
@@ -25,6 +26,81 @@ class AuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (mode != null) {
+      final theme = Theme.of(context);
+      return Theme(
+        data: theme.copyWith(
+          brightness: Brightness.light,
+          colorScheme: theme.colorScheme.copyWith(
+            brightness: Brightness.light,
+            primary: WelcomePage.navy,
+            secondary: WelcomePage.navy,
+            onPrimary: Colors.white,
+            surface: WelcomePage.cream,
+            onSurface: WelcomePage.navy,
+          ),
+          textTheme: theme.textTheme.apply(
+              bodyColor: WelcomePage.navy, displayColor: WelcomePage.navy),
+          textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(foregroundColor: WelcomePage.navy)),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(
+            foregroundColor: WelcomePage.navy,
+            backgroundColor: WelcomePage.cream,
+            minimumSize: const Size(double.infinity, 52),
+            shape: const StadiumBorder(),
+            side: const BorderSide(color: Color(0xFFE5DAD3)),
+          )),
+        ),
+        child: Scaffold(
+          backgroundColor: WelcomePage.cream,
+          body: Stack(fit: StackFit.expand, children: [
+            const WelcomeBackground(),
+            SafeArea(
+                child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                child: Center(
+                    child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 12),
+                        SizedBox(
+                            height: 140,
+                            child: Image.asset(
+                                'assets/branding/nox_brand_overlay.png',
+                                fit: BoxFit.contain)),
+                        const SizedBox(height: 32),
+                        Text(
+                            mode == AuthMode.login ? l10n.login : l10n.register,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: WelcomePage.navy,
+                                fontFamily: NoxTypography.editorial,
+                                fontSize: 30)),
+                        const SizedBox(height: 28),
+                        child,
+                        const SizedBox(height: 24),
+                        TextButton(
+                            onPressed: () => onModeChanged?.call(
+                                mode == AuthMode.login
+                                    ? AuthMode.register
+                                    : AuthMode.login),
+                            child: Text(mode == AuthMode.login
+                                ? l10n.register
+                                : l10n.login)),
+                        const SizedBox(height: 12),
+                      ]),
+                )),
+              ),
+            )),
+          ]),
+        ),
+      );
+    }
     return Scaffold(
       body: Stack(
         children: [
@@ -105,7 +181,8 @@ class AuthScaffold extends StatelessWidget {
                               style: Theme.of(context)
                                   .textTheme
                                   .titleLarge
-                                  ?.copyWith(color: NoxEditorialColors.navySoft),
+                                  ?.copyWith(
+                                      color: NoxEditorialColors.navySoft),
                             ),
                             const SizedBox(height: 28),
                           ],
@@ -113,16 +190,20 @@ class AuthScaffold extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(NoxSpacing.section),
                             decoration: BoxDecoration(
-                              color: NoxEditorialColors.surface.withValues(alpha: .68),
+                              color: NoxEditorialColors.surface
+                                  .withValues(alpha: .68),
                               borderRadius: NoxRadius.surface,
-                              border: Border.all(color: NoxEditorialColors.border),
-                              boxShadow: showLoginReference ? const [
-                                BoxShadow(
-                                  color: Color(0x1424355F),
-                                  blurRadius: 22,
-                                  offset: Offset(0, 8),
-                                ),
-                              ] : null,
+                              border:
+                                  Border.all(color: NoxEditorialColors.border),
+                              boxShadow: showLoginReference
+                                  ? const [
+                                      BoxShadow(
+                                        color: Color(0x1424355F),
+                                        blurRadius: 22,
+                                        offset: Offset(0, 8),
+                                      ),
+                                    ]
+                                  : null,
                             ),
                             child: child,
                           ),
@@ -131,7 +212,8 @@ class AuthScaffold extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               const Icon(Icons.lock_outline,
-                                  size: 16, color: NoxEditorialColors.primaryBlue),
+                                  size: 16,
+                                  color: NoxEditorialColors.primaryBlue),
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
@@ -251,6 +333,7 @@ class AuthTextField extends StatelessWidget {
     this.obscureText = false,
     this.onToggleVisibility,
     this.validator,
+    this.warm = false,
   });
 
   final TextEditingController controller;
@@ -259,6 +342,7 @@ class AuthTextField extends StatelessWidget {
   final bool obscureText;
   final VoidCallback? onToggleVisibility;
   final String? Function(String?)? validator;
+  final bool warm;
 
   @override
   Widget build(BuildContext context) => TextFormField(
@@ -270,27 +354,34 @@ class AuthTextField extends StatelessWidget {
             : TextInputType.visiblePassword,
         textInputAction: TextInputAction.next,
         validator: validator,
+        style: warm ? const TextStyle(color: WelcomePage.navy) : null,
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: NoxEditorialColors.textSecondary),
+          labelStyle: TextStyle(
+              color:
+                  warm ? WelcomePage.navy : NoxEditorialColors.textSecondary),
           prefixIcon: Icon(
             autofillHints.contains(AutofillHints.email)
                 ? Icons.mail_outline
                 : Icons.lock_outline,
-            color: NoxEditorialColors.navySoft,
+            color: warm ? WelcomePage.navy : NoxEditorialColors.navySoft,
             size: 20,
           ),
           filled: true,
-          fillColor: NoxEditorialColors.surface.withValues(alpha: .78),
+          fillColor: warm
+              ? WelcomePage.cream.withValues(alpha: .9)
+              : NoxEditorialColors.surface.withValues(alpha: .78),
           contentPadding: const EdgeInsets.symmetric(vertical: 18),
-          enabledBorder: const OutlineInputBorder(
-            borderRadius: NoxRadius.field,
-            borderSide: BorderSide(color: NoxEditorialColors.border),
-          ),
-          focusedBorder: const OutlineInputBorder(
+          enabledBorder: OutlineInputBorder(
             borderRadius: NoxRadius.field,
             borderSide: BorderSide(
-              color: NoxEditorialColors.primaryBlue,
+                color:
+                    warm ? const Color(0xFFE5DAD3) : NoxEditorialColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: NoxRadius.field,
+            borderSide: BorderSide(
+              color: warm ? WelcomePage.navy : NoxEditorialColors.primaryBlue,
               width: 1.4,
             ),
           ),

@@ -1,4 +1,10 @@
 import 'interaction.dart';
+import '../../match/domain/match.dart';
+
+abstract interface class AtomicInterestRepository
+    implements InterestRepository {
+  Future<NoxMatch?> submitWithMatch(Interaction interaction);
+}
 
 abstract interface class InterestRepository {
   Future<void> submit(Interaction interaction);

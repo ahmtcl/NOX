@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
+import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/profile/application/profile_setup_controller.dart';
 import 'package:nox/features/profile/data/profile_setup_draft_store.dart';
 import 'package:nox/features/profile/domain/profile_repository.dart';
@@ -74,9 +75,16 @@ void main() {
 
 ProviderContainer _container(_FakeStore store, _FakeRepository repository) =>
     ProviderContainer(overrides: [
+      authControllerProvider.overrideWith(_ProfileAuth.new),
       profileSetupDraftStoreProvider.overrideWithValue(store),
       profileRepositoryProvider.overrideWithValue(repository)
     ]);
+
+class _ProfileAuth extends AuthController {
+  @override
+  AuthState build() => const AuthState.authenticated(
+      AuthUser(id: 'user-1', email: 'nox@example.com', emailVerified: true));
+}
 
 class _FakeStore implements ProfileSetupDraftStore {
   _FakeStore(this.value);
@@ -106,7 +114,8 @@ class _FakeRepository implements ProfileRepository {
   }
 
   @override
-  Future<UserProfile?> getProfile(String uid) async => null;
+  Future<UserProfile?> getProfile(String uid) async =>
+      saveCalls > 0 && !fail ? UserProfile(uid: uid) : null;
   @override
   Future<UserPreferences?> getPreferences(String uid) async => null;
   @override

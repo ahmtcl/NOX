@@ -14,7 +14,8 @@ void main() {
     userBUid: 'b',
     currentUserUid: 'a',
   );
-  const conversation = Conversation(userAUid: 'a', userBUid: 'b', matchId: 'a_b');
+  const conversation =
+      Conversation(userAUid: 'a', userBUid: 'b', matchId: 'a_b');
 
   late _MockChatRepository repository;
   late StreamController<List<ChatMessage>> messages;
@@ -34,6 +35,7 @@ void main() {
     container = ProviderContainer(overrides: [
       chatRepositoryProvider.overrideWithValue(repository),
     ]);
+    container.listen<ChatState>(chatControllerProvider(session), (_, __) {});
     when(() => repository.getConversationForMatch('a', 'b'))
         .thenAnswer((_) async => conversation);
     when(() => repository.getMessages('a_b', currentUserUid: 'a'))
@@ -80,14 +82,16 @@ void main() {
         ['newer', 'alpha', 'beta', 'none']);
   });
 
-  test('loadMore merges older messages without losing the current page', () async {
+  test('loadMore merges older messages without losing the current page',
+      () async {
     final newest = message('newest', createdAt: DateTime(2026, 1, 3));
     final older = message('older', createdAt: DateTime(2026, 1, 2));
     final cursor = Object();
-    when(() => repository.getMessages('a_b', currentUserUid: 'a'))
-        .thenAnswer((_) async => ChatMessagePage(messages: [newest], cursor: cursor));
-    when(() => repository.getMessages('a_b',
-        currentUserUid: 'a', cursor: cursor)).thenAnswer(
+    when(() => repository.getMessages('a_b', currentUserUid: 'a')).thenAnswer(
+        (_) async => ChatMessagePage(messages: [newest], cursor: cursor));
+    when(() =>
+            repository.getMessages('a_b', currentUserUid: 'a', cursor: cursor))
+        .thenAnswer(
       (_) async => ChatMessagePage(messages: [older]),
     );
 
@@ -104,7 +108,9 @@ void main() {
         .thenAnswer((_) => send.future);
     await _waitFor(container, (state) => !state.isLoading);
 
-    final sending = container.read(chatControllerProvider(session).notifier).sendMessage('hello');
+    final sending = container
+        .read(chatControllerProvider(session).notifier)
+        .sendMessage('hello');
     expect(_state(container).isSending, isTrue);
     send.complete(message('sent'));
     await sending;
@@ -115,11 +121,12 @@ void main() {
 
   test('clears isSending and exposes a send failure', () async {
     final failure = StateError('send failed');
-    when(() => repository.sendMessage('a_b', 'a', 'hello'))
-        .thenThrow(failure);
+    when(() => repository.sendMessage('a_b', 'a', 'hello')).thenThrow(failure);
     await _waitFor(container, (state) => !state.isLoading);
 
-    await container.read(chatControllerProvider(session).notifier).sendMessage('hello');
+    await container
+        .read(chatControllerProvider(session).notifier)
+        .sendMessage('hello');
 
     expect(_state(container).isSending, isFalse);
     expect(_state(container).error, same(failure));
@@ -145,7 +152,8 @@ ChatState _state(ProviderContainer container) =>
 Future<void> _waitFor(
   ProviderContainer container,
   bool Function(ChatState state) matches,
-) => _waitUntil(() => matches(_state(container)));
+) =>
+    _waitUntil(() => matches(_state(container)));
 
 Future<void> _waitUntil(bool Function() matches) async {
   for (var i = 0; i < 50; i++) {

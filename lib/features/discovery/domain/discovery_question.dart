@@ -13,7 +13,8 @@ class DiscoveryQuestion {
     if (normalizedText.isEmpty) {
       throw ArgumentError.value(text, 'text', 'must not be empty');
     }
-    return DiscoveryQuestion._(id: id, text: normalizedText, category: category);
+    return DiscoveryQuestion._(
+        id: id, text: normalizedText, category: category);
   }
 
   const DiscoveryQuestion._({

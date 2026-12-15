@@ -1,6 +1,9 @@
 import 'discovery_session.dart';
 
 abstract interface class DiscoverySessionRepository {
+  Future<List<DiscoverySession>> getSessionsForUser(String userUid);
+  Stream<DiscoverySession?> watchSession(String userAUid, String userBUid);
+
   Future<DiscoverySession?> getSession(String userAUid, String userBUid);
 
   Future<DiscoverySession> createSessionIfNeeded(

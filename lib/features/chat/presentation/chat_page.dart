@@ -3,6 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/chat_controller.dart';
 import '../domain/chat_message.dart';
+import '../domain/chat_repository.dart';
+import '../../match/presentation/match_identity.dart';
+import '../../onboarding/presentation/widgets/opening_theme.dart';
+import '../../splash/presentation/welcome_page.dart';
+import 'chat_safety_actions.dart';
+
+bool _accessFailed(ChatState state) =>
+    state.error != null &&
+    !(state.error is ChatFailure &&
+        (state.error as ChatFailure).code == 'networkError');
 
 class ChatRouteArgs {
   const ChatRouteArgs({
@@ -34,7 +44,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Future<void> _send(ChatState state) async {
     final text = _textController.text.trim();
-    if (text.isEmpty || state.isSending) return;
+    if (text.isEmpty || state.isSending || _accessFailed(state)) return;
     await ref
         .read(chatControllerProvider(widget.args.session).notifier)
         .sendMessage(text);
@@ -47,12 +57,27 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(chatControllerProvider(widget.args.session));
-    return Scaffold(
+    final session = widget.args.session;
+    final access = ref.watch(matchIdentityProvider(matchIdentityKey(
+        session.userAUid, session.userBUid, session.currentUserUid)));
+    final identity =
+        !_accessFailed(state) && !access.isLoading && !access.hasError
+            ? access.valueOrNull
+            : null;
+    return OpeningTheme(
+        child: Scaffold(
       appBar: AppBar(
+        backgroundColor: WelcomePage.cream,
+        foregroundColor: WelcomePage.navy,
         leading: const BackButton(),
-        title: Text(widget.args.otherUserName),
+        title: Text(identity?.profile.displayName ?? 'Anonim katılımcı',
+            style: const TextStyle(fontFamily: 'serif'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis),
+        actions: [ChatSafetyActions(session: session)],
       ),
-      body: Column(
+      body: SafeArea(
+          child: Column(
         children: [
           Expanded(child: _Body(session: widget.args.session, state: state)),
           if (state.error != null && !state.isLoading)
@@ -63,12 +88,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           _Composer(
             controller: _textController,
             isSending: state.isSending,
-            enabled: state.conversation != null,
+            enabled: state.conversation != null && !_accessFailed(state),
             onSend: () => _send(state),
           ),
         ],
-      ),
-    );
+      )),
+    ));
   }
 }
 
@@ -80,8 +105,10 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (state.isLoading) return const Center(child: CircularProgressIndicator());
-    if (state.error != null && state.conversation == null) {
+    if (state.isLoading)
+      return const Center(child: CircularProgressIndicator());
+    if (_accessFailed(state) ||
+        (state.error != null && state.conversation == null)) {
       return Center(
         child: FilledButton(
           onPressed: () =>
@@ -130,17 +157,26 @@ class _MessageItem extends StatelessWidget {
         alignment: isOwn ? Alignment.centerRight : Alignment.centerLeft,
         child: Semantics(
           label: isOwn ? 'Benim mesajım' : 'Karşı tarafın mesajı',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Container(
+            constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .78),
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+                color: isOwn ? WelcomePage.navy : const Color(0xFFF3EBE5),
+                borderRadius: BorderRadius.circular(20)),
             child: Column(
               crossAxisAlignment:
                   isOwn ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
-                Text(message.text),
+                Text(message.text,
+                    style: TextStyle(
+                        color: isOwn ? Colors.white : WelcomePage.navy)),
                 if (message.createdAt != null)
                   Text(
                     TimeOfDay.fromDateTime(message.createdAt!).format(context),
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: isOwn ? Colors.white70 : WelcomePage.navy),
                   ),
               ],
             ),
@@ -171,12 +207,23 @@ class _Composer extends StatelessWidget {
               child: TextField(
                 controller: controller,
                 enabled: enabled && !isSending,
-                decoration: const InputDecoration(hintText: 'Mesaj yaz'),
+                minLines: 1,
+                maxLines: 3,
+                decoration: InputDecoration(
+                    hintText: 'Mesaj yaz',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide:
+                            const BorderSide(color: Color(0xFFE5DAD3)))),
                 onSubmitted: (_) => onSend(),
               ),
             ),
-            IconButton(
+            const SizedBox(width: 8),
+            IconButton.filled(
               key: const ValueKey('send-message'),
+              tooltip: 'Gönder',
               onPressed: enabled && !isSending ? onSend : null,
               icon: isSending
                   ? const SizedBox(

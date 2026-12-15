@@ -54,6 +54,8 @@ class DiscoverySession {
   final DiscoverySessionStatus status;
   final List<String> questionIds;
   final int currentQuestionIndex;
+  // Public compatibility projection only: both false until mutual reveal,
+  // both true once revealed. Private requests live solely on the server.
   final bool userAWantsReveal;
   final bool userBWantsReveal;
   final DateTime createdAt;
@@ -62,7 +64,9 @@ class DiscoverySession {
   bool get isMutualReveal => userAWantsReveal && userBWantsReveal;
 
   static String idFor(String userAUid, String userBUid) {
-    if (userAUid.trim().isEmpty || userBUid.trim().isEmpty || userAUid == userBUid) {
+    if (userAUid.trim().isEmpty ||
+        userBUid.trim().isEmpty ||
+        userAUid == userBUid) {
       throw ArgumentError('invalid discovery session users');
     }
     final users = [userAUid, userBUid]..sort();
@@ -76,22 +80,28 @@ class DiscoverySession {
     required List<String> questionIds,
     required int currentQuestionIndex,
   }) {
-    if (id.trim().isEmpty) throw ArgumentError.value(id, 'id', 'must not be empty');
+    if (id.trim().isEmpty)
+      throw ArgumentError.value(id, 'id', 'must not be empty');
     final expectedId = idFor(userAUid, userBUid);
     if (id != expectedId) {
       throw ArgumentError.value(id, 'id', 'must match the participant ID');
     }
     if (questionIds.length != 3) {
-      throw ArgumentError.value(questionIds, 'questionIds', 'must contain exactly three IDs');
+      throw ArgumentError.value(
+          questionIds, 'questionIds', 'must contain exactly three IDs');
     }
     if (questionIds.any((id) => id.isEmpty)) {
-      throw ArgumentError.value(questionIds, 'questionIds', 'must not contain empty IDs');
+      throw ArgumentError.value(
+          questionIds, 'questionIds', 'must not contain empty IDs');
     }
     if (questionIds.toSet().length != questionIds.length) {
-      throw ArgumentError.value(questionIds, 'questionIds', 'must not contain duplicates');
+      throw ArgumentError.value(
+          questionIds, 'questionIds', 'must not contain duplicates');
     }
-    if (currentQuestionIndex < 0 || currentQuestionIndex >= questionIds.length) {
-      throw ArgumentError.value(currentQuestionIndex, 'currentQuestionIndex', 'must be between 0 and 2');
+    if (currentQuestionIndex < 0 ||
+        currentQuestionIndex >= questionIds.length) {
+      throw ArgumentError.value(currentQuestionIndex, 'currentQuestionIndex',
+          'must be between 0 and 2');
     }
   }
 }

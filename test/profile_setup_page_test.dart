@@ -23,6 +23,7 @@ void main() {
       'Tutkulu',
       'Gizemli'
     ]) {
+      await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
       await tester.pump();
     }
@@ -35,17 +36,21 @@ void main() {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
     for (final label in ['Meraklı', 'Komik', 'Zeki']) {
+      await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
       await tester.pump();
     }
 
+    await tester.ensureVisible(find.text('Devam et'));
     await tester.tap(find.text('Devam et'));
     await tester.pumpAndSettle();
     expect(find.text('Boş bir akşamın nasıl geçer?'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Geri'));
     await tester.tap(find.text('Geri'));
     await tester.pumpAndSettle();
     expect(find.text('Seni en iyi hangi özellikler anlatır?'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(3));
   });
 }
 

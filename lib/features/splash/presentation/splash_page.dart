@@ -5,13 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/nox_stripe_background.dart';
+import '../../auth/application/auth_controller.dart';
+import '../../auth/domain/auth_user.dart';
 import '../../onboarding/application/onboarding_providers.dart';
+import 'welcome_page.dart';
 
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({
     super.key,
-    this.minimumDisplayDuration = const Duration(milliseconds: 2400),
+    this.minimumDisplayDuration = const Duration(milliseconds: 1500),
   });
 
   final Duration minimumDisplayDuration;
@@ -22,20 +24,30 @@ class SplashPage extends ConsumerStatefulWidget {
 
 class _SplashPageState extends ConsumerState<SplashPage> {
   Timer? _navigationTimer;
+  bool _displayCompleted = false;
+  bool _onboardingCompleted = false;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual(authControllerProvider, (_, __) => _navigate());
     _continueFromSplash();
   }
 
   Future<void> _continueFromSplash() async {
-    final completed =
+    _onboardingCompleted =
         await ref.read(onboardingCompletionStoreProvider).isCompleted();
     if (!mounted) return;
     _navigationTimer = Timer(widget.minimumDisplayDuration, () {
-      if (mounted) context.go(completed ? '/auth' : '/onboarding');
+      _displayCompleted = true;
+      _navigate();
     });
+  }
+
+  void _navigate() {
+    if (!mounted || !_displayCompleted) return;
+    if (ref.read(authControllerProvider).status == AuthStatus.loading) return;
+    context.go(_onboardingCompleted ? '/auth' : '/onboarding');
   }
 
   @override
@@ -49,14 +61,14 @@ class _SplashPageState extends ConsumerState<SplashPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: const Color(0xFFE6F0FC),
+        backgroundColor: WelcomePage.cream,
         body: Stack(
           fit: StackFit.expand,
           children: [
-            const NoxStripeBackground(),
+            const WelcomeBackground(),
             Center(
               child: FractionallySizedBox(
-                widthFactor: .86,
+                widthFactor: .72,
                 child: Image.asset(
                   'assets/branding/nox_brand_overlay.png',
                   fit: BoxFit.contain,

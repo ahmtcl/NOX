@@ -17,8 +17,100 @@ import 'package:nox/features/interest/domain/interest_repository.dart';
 import 'package:nox/features/match/application/match_controller.dart';
 import 'package:nox/features/match/domain/match.dart';
 import 'package:nox/features/match/domain/match_repository.dart';
+import 'package:nox/features/splash/presentation/welcome_page.dart';
 
 void main() {
+  testWidgets(
+      'discovery heading wraps fully and anonymous card has no forced empty height',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = _Harness();
+    await tester.pumpWidget(harness.app(textScale: 2));
+    await tester.pumpAndSettle();
+    final heading =
+        find.text(AppLocalizations(const Locale('tr')).discoveryTitle);
+    final text = tester.widget<Text>(heading);
+    expect(text.softWrap, true);
+    expect(text.overflow, TextOverflow.visible);
+    final rect = tester.getRect(heading);
+    final appBar = tester.getRect(find.byType(AppBar));
+    expect(tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+        WelcomePage.cream);
+    expect(rect.top, greaterThanOrEqualTo(appBar.top));
+    expect(rect.bottom, lessThanOrEqualTo(appBar.bottom));
+    expect(rect.right, lessThanOrEqualTo(320));
+    await tester.scrollUntilVisible(find.text('Ada, 26'), 150,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    final cards = tester.widgetList<Container>(find.byType(Container)).where(
+        (c) =>
+            c.decoration is BoxDecoration &&
+            (c.decoration as BoxDecoration).borderRadius ==
+                BorderRadius.circular(26));
+    expect(cards, isNotEmpty);
+    expect(cards.every((c) => c.constraints?.minHeight != 360), true);
+    expect(find.byType(Image), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('discovery never renders or blurs another participant photo',
+      (tester) async {
+    final harness = _Harness();
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+    expect(find.byType(CircleAvatar), findsNothing);
+    expect(find.byType(ImageFiltered), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.textContaining('https://'), findsNothing);
+    await tester.tap(find.text('Ada, 26'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+    await tester.tap(
+        find.byTooltip(AppLocalizations(const Locale('tr')).safetyOptions));
+    await tester.pumpAndSettle();
+    expect(find.text(AppLocalizations(const Locale('tr')).discoveryBlock),
+        findsOneWidget);
+    expect(find.text(AppLocalizations(const Locale('tr')).discoveryReport),
+        findsOneWidget);
+  });
+  testWidgets('discovery loading empty error and retry remain available',
+      (tester) async {
+    final harness = _Harness();
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    final controller = harness.container
+        .read(discoveryControllerProvider.notifier) as _TestDiscoveryController;
+    controller.show(const AsyncLoading());
+    await tester.pump();
+    expect(find.text('Ada, 26'), findsNothing);
+    controller.show(const AsyncData([]));
+    await tester.pumpAndSettle();
+    final l = AppLocalizations(const Locale('tr'));
+    expect(find.text(l.discoveryEmpty), findsOneWidget);
+    controller.show(AsyncError(Exception('failed'), StackTrace.empty));
+    await tester.pumpAndSettle();
+    expect(find.text(l.discoveryError), findsOneWidget);
+    await tester.tap(find.text(l.profileRetry));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada, 26'), findsOneWidget);
+  });
+  testWidgets('discovery small screen supports large text and actions',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = _Harness();
+    await tester.pumpWidget(harness.app(textScale: 2));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Özel İlgi'), 120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Discovery card shows its three interaction actions',
       (tester) async {
     final harness = _Harness();
@@ -36,6 +128,7 @@ void main() {
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Geç'));
     await tester.tap(find.text('Geç'));
     await tester.pumpAndSettle();
 
@@ -50,6 +143,7 @@ void main() {
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('İlgimi Çekti'));
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
 
@@ -58,12 +152,32 @@ void main() {
         isEmpty);
   });
 
+  testWidgets('failed Like keeps the card, shows error and permits retry',
+      (tester) async {
+    final harness = _Harness(shouldFail: true);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('İlgimi Çekti'));
+    await tester.tap(find.text('İlgimi Çekti'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada, 26'), findsOneWidget);
+    expect(find.text(AppLocalizations(const Locale('tr')).discoveryError),
+        findsOneWidget);
+    expect(harness.container.read(interestControllerProvider).hasError, true);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('İlgimi Çekti'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ada, 26'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Free user sees the Special Interest premium gate',
       (tester) async {
     final harness = _Harness(isPremium: false);
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Özel İlgi'));
     await tester.tap(find.text('Özel İlgi'));
     await tester.pumpAndSettle();
 
@@ -260,6 +374,7 @@ void main() {
     final harness = _Harness(match: _FakeMatchRepository(createsMatch: true));
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('İlgimi Çekti'));
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
     expect(find.text('Eşleştiniz! ❤️'), findsOneWidget);
@@ -271,6 +386,7 @@ void main() {
     final pass = _Harness();
     await tester.pumpWidget(pass.app());
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Geç'));
     await tester.tap(find.text('Geç'));
     await tester.pumpAndSettle();
     expect(find.text('Eşleştiniz! ❤️'), findsNothing);
@@ -278,6 +394,7 @@ void main() {
     final blocked = _Harness(match: _FakeMatchRepository(blocked: true));
     await tester.pumpWidget(blocked.app());
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('İlgimi Çekti'));
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
     expect(find.text('Eşleştiniz! ❤️'), findsNothing);
@@ -300,6 +417,7 @@ void main() {
     final harness = _Harness(match: _FakeMatchRepository(createsMatch: true));
     await tester.pumpWidget(harness.routerApp());
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('İlgimi Çekti'));
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eşleşmelerime Git'));
@@ -316,6 +434,7 @@ void main() {
 }
 
 Future<void> _openReasonSheet(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Özel İlgi'));
   await tester.tap(find.text('Özel İlgi'));
   await tester.pumpAndSettle();
 }
@@ -358,10 +477,14 @@ class _Harness {
   final ProviderContainer container;
   final _FakeInterestRepository repository;
 
-  Widget app() {
+  Widget app({double textScale = 1}) {
     return UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!),
             theme: NoxTheme.dark,
             locale: const Locale('tr'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -395,8 +518,16 @@ class _TestAuthController extends AuthController {
 
 class _TestDiscoveryController extends DiscoveryController {
   @override
-  Future<List<PublicProfile>> build() async =>
-      const [PublicProfile(uid: 'profile-1', displayName: 'Ada', age: 26)];
+  Future<void> retry() async => state = AsyncData(await build());
+  void show(AsyncValue<List<PublicProfile>> value) => state = value;
+  @override
+  Future<List<PublicProfile>> build() async => const [
+        PublicProfile(
+            uid: 'profile-1',
+            displayName: 'Ada',
+            age: 26,
+            photoUrls: ['https://example.com/private-photo.jpg'])
+      ];
 }
 
 class _FakeInterestRepository implements InterestRepository {

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/routing/app_router.dart';
 import 'package:nox/features/profile/application/profile_completion_provider.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
@@ -213,6 +214,9 @@ class Fixture {
           safetyRepositoryProvider.overrideWithValue(safety)
         ],
         child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('tr'),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                     textScaler: TextScaler.linear(keyboard ? 2 : 1),
@@ -252,7 +256,12 @@ void main() {
     final router = c.read(appRouterProvider);
     router.go('/discovery/sessions/a_b/questions?userA=a&userB=b');
     await t.pumpWidget(UncontrolledProviderScope(
-        container: c, child: MaterialApp.router(routerConfig: router)));
+        container: c,
+        child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('tr'),
+            routerConfig: router)));
     await t.pumpAndSettle();
     expect(find.byType(ThreeQuestionsPage), findsOneWidget);
     expect(find.text('1 / 3'), findsOneWidget);

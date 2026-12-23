@@ -60,7 +60,7 @@ void main() {
     f.reveals.pending!
         .complete(const ProfileRevealState(requested: true, revealed: false));
     await t.pumpAndSettle();
-    expect(find.text('Seçimin kaydedildi.'), findsOneWidget);
+    expect(find.textContaining('Seçimin kaydedildi.'), findsOneWidget);
     expect(find.text('Görmek İstiyorum'), findsNothing);
     expect(find.byType(PhotoRevealPage), findsNothing);
     expect(f.reveals.profiles, 0);
@@ -77,7 +77,7 @@ void main() {
     await hidden.tap(t, 'Tekrar dene');
     await hidden.tap(t, 'Görmek İstiyorum');
     expect(f.reveals.requests, 2);
-    expect(find.text('Seçimin kaydedildi.'), findsOneWidget);
+    expect(find.textContaining('Seçimin kaydedildi.'), findsOneWidget);
   });
   testWidgets(
       'mutual response opens Photo Reveal and returns to same persisted conversation',
@@ -129,7 +129,7 @@ void main() {
     f.reveals.result =
         const ProfileRevealState(requested: true, revealed: false);
     await f.open(t);
-    expect(find.text('Seçimin kaydedildi.'), findsOneWidget);
+    expect(find.textContaining('Seçimin kaydedildi.'), findsOneWidget);
     expect(find.text('Görmek İstiyorum'), findsNothing);
     expect(f.reveals.requests, 0);
   });

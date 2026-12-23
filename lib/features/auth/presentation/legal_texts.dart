@@ -1,0 +1,125 @@
+/// Draft texts that describe what the app does today. They need a legal review
+/// before release, and an update whenever stored data changes.
+typedef LegalSection = ({String title, String body});
+
+const privacyTr = <LegalSection>[
+  (
+    title: 'Hangi bilgileri saklıyoruz',
+    body:
+        'E-posta adresin, adın, doğum tarihin, cinsiyetin, kimlerle tanışmak istediğin, yaş tercihin, istersen şehrin ve hakkında yazdıkların, profil yanıtların, fotoğrafların, gösterdiğin ilgiler, eşleşmelerin, soru yanıtların, mesajların, engellediğin kişiler ve gönderdiğin bildirimler.'
+  ),
+  (
+    title: 'Kim neyi görür',
+    body:
+        'Keşfet’te diğer kişiler yalnızca takma adını, yaşını, şehrini ve profil yanıtlarını görür. Adın, hakkında yazdıkların ve fotoğrafların ancak iki taraf da profilini açmayı seçtiğinde görünür. Doğum tarihin ve cinsiyetin hiçbir kullanıcıya gösterilmez. Bir kişiyi görmek istediğini, o da istemeden ona söylemeyiz.'
+  ),
+  (
+    title: 'Neden kullanıyoruz',
+    body:
+        'Hesabını açmak, 18 yaş sınırını uygulamak, sana uygun kişileri göstermek, sohbetleri iletmek ve bildirimleri incelemek için kullanırız. Bilgilerini satmayız ve reklam için kullanmayız.'
+  ),
+  (
+    title: 'Nerede saklanıyor',
+    body:
+        'Bilgilerin, bizim adımıza veri işleyen Google Firebase altyapısında saklanır. Sunucular yaşadığın ülkenin dışında olabilir. Fotoğraf yüklerken konum bilgisi fotoğraftan silinir.'
+  ),
+  (
+    title: 'Silme ve haklar',
+    body:
+        'Profilini istediğin zaman düzenleyebilirsin. Ayarlar’daki “Hesabımı sil” profilini, fotoğraflarını, eşleşmelerini ve sohbetlerini kalıcı olarak siler. Diğer kullanıcıların güvenliği için gönderilmiş bildirimler saklanır. Bilgilerine erişme, düzeltme ve işlenmesine itiraz etme hakkın vardır.'
+  ),
+  (
+    title: 'İletişim',
+    body:
+        'Gizlilikle ilgili sorularını, uygulama mağazasındaki NOX sayfasında yer alan destek adresine yazabilirsin.'
+  ),
+];
+
+const privacyEn = <LegalSection>[
+  (
+    title: 'What we store',
+    body:
+        'Your email address, name, birth date, gender, who you would like to meet, age preference, city and bio if you add them, profile answers, photos, the interest you show, matches, question answers, messages, people you block and reports you send.'
+  ),
+  (
+    title: 'Who sees what',
+    body:
+        'In discovery other people see only your nickname, age, city and profile answers. Your name, bio and photos appear only after both people choose to reveal. Your birth date and gender are never shown to any member. We do not tell someone that you want to see them unless they want it too.'
+  ),
+  (
+    title: 'Why we use it',
+    body:
+        'To run your account, enforce the 18+ rule, show suitable people, deliver chats and review reports. We do not sell your data or use it for advertising.'
+  ),
+  (
+    title: 'Where it is stored',
+    body:
+        'Your data is stored on Google Firebase, which processes it on our behalf. Servers may be outside your country. Location data is removed from photos when you upload them.'
+  ),
+  (
+    title: 'Deletion and rights',
+    body:
+        'You can edit your profile at any time. “Hesabımı sil” (Delete my account) in settings permanently erases your profile, photos, matches and chats. Submitted reports are kept to protect other members. You have the right to access and correct your data and to object to its processing.'
+  ),
+  (
+    title: 'Contact',
+    body:
+        'Send privacy questions to the support address on the NOX page in the app store.'
+  ),
+];
+
+const termsTr = <LegalSection>[
+  (
+    title: 'Kimler kullanabilir',
+    body:
+        'NOX yalnızca 18 yaş ve üzeri kişiler içindir. Doğru yaş bilgisi vermeyi ve tek bir kişisel hesap kullanmayı kabul edersin.'
+  ),
+  (
+    title: 'Birbirimize nasıl davranırız',
+    body:
+        'Taciz, tehdit, nefret söylemi, dolandırıcılık, istenmeyen cinsel içerik, sahte profil ve reklam yasaktır. Yalnızca sana ait olan ve paylaşma hakkına sahip olduğun fotoğrafları yükleyebilirsin. Bir kişinin mesajlarını veya fotoğraflarını izni olmadan paylaşma.'
+  ),
+  (
+    title: 'Bildirme ve engelleme',
+    body:
+        'Her sohbette ve profilde kişiyi bildirebilir veya engelleyebilirsin. Kurallara uymayan hesapları kısıtlayabilir veya kapatabiliriz.'
+  ),
+  (
+    title: 'Güvenliğin',
+    body:
+        'Kullanıcıların kimliğini veya geçmişini doğrulamıyoruz. İlk buluşmada herkese açık bir yer seç, bir yakınına haber ver ve kimseye para gönderme. Tehlikedeysen önce acil yardım hattını ara.'
+  ),
+  (
+    title: 'Hizmet ve sorumluluk',
+    body:
+        'NOX’un kesintisiz çalışacağını veya eşleşme bulacağını garanti edemeyiz. Kanunun izin verdiği ölçüde, kullanıcıların davranışlarından sorumlu değiliz. Hesabını istediğin zaman Ayarlar’dan silebilirsin.'
+  ),
+];
+
+const termsEn = <LegalSection>[
+  (
+    title: 'Who can use NOX',
+    body:
+        'NOX is only for people aged 18 and over. You agree to give your correct age and to use one personal account.'
+  ),
+  (
+    title: 'How we treat each other',
+    body:
+        'Harassment, threats, hate speech, scams, unwanted sexual content, fake profiles and advertising are not allowed. Upload only photos that are yours and that you may share. Do not share anyone’s messages or photos without permission.'
+  ),
+  (
+    title: 'Reporting and blocking',
+    body:
+        'You can report or block a person from every chat and profile. We may restrict or close accounts that break the rules.'
+  ),
+  (
+    title: 'Your safety',
+    body:
+        'We do not verify members’ identity or background. Meet in a public place first, tell someone you trust, and never send money. In danger, call emergency services first.'
+  ),
+  (
+    title: 'Service and liability',
+    body:
+        'We cannot guarantee that NOX always works or that you will find a match. As far as the law allows, we are not liable for members’ conduct. You can delete your account in settings at any time.'
+  ),
+];

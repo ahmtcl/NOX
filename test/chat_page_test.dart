@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:nox/app.dart';
 import 'package:nox/core/routing/app_router.dart';
 import 'package:nox/core/localization/app_localizations.dart';
@@ -180,7 +181,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('main-bottom-navigation')), findsNothing);
 
-    expect(find.text('Anonim katılımcı'), findsOneWidget);
+    expect(find.text(anonymousAlias('b')), findsOneWidget);
     expect(find.text('Deniz'), findsNothing);
   });
 

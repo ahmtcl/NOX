@@ -5,6 +5,7 @@ import '../../auth/application/auth_controller.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../splash/presentation/welcome_page.dart';
 import '../application/discovery_room_controller.dart';
+import '../domain/anonymous_alias.dart';
 import '../domain/discovery_session.dart';
 import '../domain/discovery_session_repository.dart';
 
@@ -65,8 +66,11 @@ class DiscoveryRoomPage extends ConsumerWidget {
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const Text('Anonim katılımcı',
-                                      style: TextStyle(
+                                  Text(
+                                      anonymousAlias(session.userAUid == uid
+                                          ? session.userBUid
+                                          : session.userAUid),
+                                      style: const TextStyle(
                                           fontFamily: 'serif', fontSize: 24)),
                                   const SizedBox(height: 16),
                                   Text(switch (session.status) {

@@ -4,6 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
+import '../../discovery/domain/anonymous_alias.dart';
+import '../../match/application/match_controller.dart';
+import '../../safety/application/safety_controller.dart';
+import '../../safety/domain/safety_models.dart';
+import '../../../core/localization/app_localizations.dart';
+import '../../auth/domain/auth_failure.dart';
+import '../application/profile_setup_controller.dart';
 import '../../splash/presentation/welcome_page.dart';
 import '../application/personal_profile_provider.dart';
 import 'personal_profile_page.dart';
@@ -12,6 +19,13 @@ class AccountSettingsPage extends ConsumerWidget {
   const AccountSettingsPage({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(authControllerProvider, (_, next) {
+      if (next.status == AuthStatus.error) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text(AppLocalizations.of(context).authError(next.errorCode))));
+      }
+    });
     final auth = ref.watch(authControllerProvider);
     return PersonalProfileFrame(title: 'Ayarlar', children: [
       if (auth.status == AuthStatus.authenticated) ...[
@@ -41,11 +55,33 @@ class AccountSettingsPage extends ConsumerWidget {
                 trailing:
                     const Icon(Icons.chevron_right, color: WelcomePage.navy),
                 onTap: () => context.push('/settings/privacy'))),
+        for (final (icon, title, path) in const [
+          (Icons.tune, 'Keşif Tercihleri', '/settings/discovery'),
+          (Icons.description_outlined, 'Kullanım Koşulları', '/legal/terms'),
+          (Icons.lock_outline, 'Gizlilik Politikası', '/legal/privacy'),
+        ])
+          Card(
+              color: WelcomePage.cream,
+              elevation: 0,
+              child: ListTile(
+                  leading: Icon(icon, color: WelcomePage.navy),
+                  title: Text(title),
+                  trailing:
+                      const Icon(Icons.chevron_right, color: WelcomePage.navy),
+                  onTap: () => context.push(path))),
         const SizedBox(height: 24),
         FilledButton(
             onPressed: () =>
                 ref.read(authControllerProvider.notifier).signOut(),
             child: const Text('Çıkış yap')),
+        const SizedBox(height: 8),
+        TextButton(
+            onPressed: () => showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => const _DeleteAccountDialog()),
+            child: Text('Hesabımı sil',
+                style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ] else if (auth.isLoading)
         const Center(child: CircularProgressIndicator())
       else ...[
@@ -62,6 +98,25 @@ class AccountSettingsPage extends ConsumerWidget {
 
 class PrivacySettingsPage extends ConsumerWidget {
   const PrivacySettingsPage({super.key});
+
+  Future<void> _unblock(
+      BuildContext context, WidgetRef ref, String blocked) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uid = ref.read(authControllerProvider).user?.id;
+    if (uid == null) return;
+    final ok = await ref
+        .read(safetyControllerProvider.notifier)
+        .unblock(BlockedUser(blockerUid: uid, blockedUid: blocked));
+    if (ok) {
+      ref.invalidate(personalBlocksProvider);
+      ref.invalidate(matchControllerProvider);
+    }
+    messenger.showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'Engel kaldırıldı.'
+            : 'Engel kaldırılamadı. Tekrar deneyebilirsin.')));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
@@ -90,8 +145,102 @@ class PrivacySettingsPage extends ConsumerWidget {
                 ? [const Text('Engellenen kullanıcı yok.')]
                 : [
                     for (final id in (ids.toList()..sort()))
-                      ProfileInfoCard(title: 'Engellenen kullanıcı', value: id)
+                      Card(
+                          color: WelcomePage.cream,
+                          elevation: 0,
+                          child: ListTile(
+                              title: Text(anonymousAlias(id)),
+                              trailing: TextButton(
+                                  onPressed: () => _unblock(context, ref, id),
+                                  child: const Text('Engeli kaldır'))))
                   ]),
     ]);
   }
+}
+
+class _DeleteAccountDialog extends ConsumerStatefulWidget {
+  const _DeleteAccountDialog();
+  @override
+  ConsumerState<_DeleteAccountDialog> createState() =>
+      _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
+  final _password = TextEditingController();
+  late final bool _usesPassword =
+      ref.read(accountRepositoryProvider).usesPassword;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    // Signing out can close this dialog before the draft is cleared.
+    final drafts = ref.read(profileSetupDraftStoreProvider);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(accountRepositoryProvider)
+          .deleteAccount(password: _usesPassword ? _password.text : null);
+      await drafts.clear();
+      if (mounted) navigator.pop();
+    } on AuthFailure catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = l.authError(error.code);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+          scrollable: true,
+          title: const Text('Hesabını silmek istiyor musun?'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text(
+                'Profilin, fotoğrafların, eşleşmelerin ve bütün sohbetlerin kalıcı olarak silinir. Bu işlem geri alınamaz.'),
+            if (_usesPassword) ...[
+              const SizedBox(height: 16),
+              TextField(
+                  key: const Key('deleteAccountPassword'),
+                  controller: _password,
+                  enabled: !_busy,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.password],
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(labelText: 'Şifren')),
+            ] else ...[
+              const SizedBox(height: 16),
+              const Text('Onaylamak için bir kez daha giriş yapman istenecek.'),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ]),
+          actions: [
+            TextButton(
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                child: const Text('Vazgeç')),
+            FilledButton(
+                onPressed: _busy || (_usesPassword && _password.text.isEmpty)
+                    ? null
+                    : _delete,
+                child: Text(_busy ? 'Siliniyor…' : 'Kalıcı olarak sil')),
+          ]));
 }

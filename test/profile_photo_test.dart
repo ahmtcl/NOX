@@ -1,0 +1,172 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:nox/features/auth/application/auth_controller.dart';
+import 'package:nox/features/auth/domain/auth_user.dart';
+import 'package:nox/features/profile/application/profile_photo_controller.dart';
+import 'package:nox/features/profile/domain/profile_photo.dart';
+import 'package:nox/features/profile/presentation/profile_photo_section.dart';
+
+class _Auth extends AuthController {
+  @override
+  AuthState build() => const AuthState.authenticated(
+      AuthUser(id: 'a', email: 'a@example.com', emailVerified: true));
+  void change(AuthState value) => state = value;
+}
+
+class _Photos implements ProfilePhotoRepository {
+  final added = <String>[], removed = <String>[];
+  PhotoFailure? failure;
+  @override
+  Future<void> add(String uid, Uint8List jpeg) async {
+    if (failure != null) throw failure!;
+    added.add(uid);
+  }
+
+  @override
+  Future<void> remove(String uid, String reference) async =>
+      removed.add('$uid:$reference');
+  @override
+  Future<Uint8List> load(String uid, String reference) async =>
+      throw const PhotoFailure('loadFailed');
+}
+
+void main() {
+  group('prepareProfilePhoto', () {
+    test('removes GPS and all other EXIF data', () {
+      final source = img.Image(width: 40, height: 20)
+        ..clear(img.ColorRgb8(200, 10, 10));
+      source.exif.imageIfd['Make'] = 'SecretPhone';
+      source.exif.gpsIfd[0x0001] = img.IfdValueAscii('N');
+      final original = img.encodeJpg(source);
+      expect(String.fromCharCodes(original), contains('SecretPhone'));
+      expect(img.decodeJpgExif(original)!.gpsIfd.isEmpty, isFalse);
+
+      final result = prepareProfilePhoto(original);
+      expect(String.fromCharCodes(result), isNot(contains('SecretPhone')));
+      expect(String.fromCharCodes(result), isNot(contains('Exif')));
+    });
+
+    test('keeps the photo upright after dropping its orientation tag', () {
+      final source = img.Image(width: 40, height: 20);
+      source.exif.imageIfd.orientation = 6;
+      final result = img.decodeJpg(prepareProfilePhoto(img.encodeJpg(source)))!;
+      expect([result.width, result.height], [20, 40]);
+    });
+
+    test('bounds large and transparent images to a JPEG under the limit', () {
+      final source = img.Image(width: 2400, height: 1200, numChannels: 4);
+      final result = prepareProfilePhoto(img.encodePng(source));
+      expect(result.length, lessThanOrEqualTo(maximumPhotoBytes));
+      final decoded = img.decodeJpg(result)!;
+      expect([decoded.width, decoded.height], [1600, 800]);
+      expect(decoded.getPixel(5, 5).r, greaterThan(250));
+    });
+
+    test('rejects files that are not images', () {
+      expect(
+          () => prepareProfilePhoto(Uint8List.fromList([1, 2, 3, 4])),
+          throwsA(isA<PhotoFailure>()
+              .having((e) => e.code, 'code', 'unsupported')));
+    });
+  });
+
+  group('photo section', () {
+    late _Photos photos;
+    late Future<Uint8List?> Function() pick;
+    late ProviderContainer container;
+    setUp(() {
+      photos = _Photos();
+      pick = () async => Uint8List(1);
+    });
+
+    Future<void> open(WidgetTester t, {int count = 0}) async {
+      await t.pumpWidget(ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_Auth.new),
+            profilePhotoRepositoryProvider.overrideWithValue(photos),
+            photoPickerProvider.overrideWithValue(() => pick()),
+            photoPreparerProvider.overrideWithValue((bytes) async => bytes),
+          ],
+          child: MaterialApp(
+              home: Scaffold(
+                  body: SingleChildScrollView(
+                      child: ProfilePhotoSection(references: [
+            for (var i = 0; i < count; i++) 'p$i'
+          ]))))));
+      await t.pumpAndSettle();
+      container =
+          ProviderScope.containerOf(t.element(find.byType(MaterialApp)));
+    }
+
+    testWidgets('adds the chosen photo to the signed-in member', (t) async {
+      await open(t);
+      await t.tap(find.text('Fotoğraf ekle'));
+      await t.pumpAndSettle();
+      expect(photos.added, ['a']);
+    });
+
+    testWidgets('cancelling the picker changes nothing', (t) async {
+      pick = () async => null;
+      await open(t);
+      await t.tap(find.text('Fotoğraf ekle'));
+      await t.pumpAndSettle();
+      expect(photos.added, isEmpty);
+      expect(find.text('Fotoğraf ekle'), findsOneWidget);
+    });
+
+    testWidgets('failure explains itself and allows a retry', (t) async {
+      photos.failure = const PhotoFailure('networkError');
+      await open(t);
+      await t.tap(find.text('Fotoğraf ekle'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Bağlantı kurulamadı'), findsOneWidget);
+      photos.failure = null;
+      await t.tap(find.text('Fotoğraf ekle'));
+      await t.pumpAndSettle();
+      expect(photos.added, ['a']);
+      expect(find.textContaining('Bağlantı kurulamadı'), findsNothing);
+    });
+
+    testWidgets('an account change during picking uploads nothing', (t) async {
+      final pending = Completer<Uint8List?>();
+      pick = () => pending.future;
+      await open(t);
+      await t.tap(find.text('Fotoğraf ekle'));
+      await t.pump();
+      (container.read(authControllerProvider.notifier) as _Auth).change(
+          const AuthState.authenticated(
+              AuthUser(id: 'b', email: 'b@example.com', emailVerified: true)));
+      await t.pump();
+      pending.complete(Uint8List(1));
+      await t.pumpAndSettle();
+      expect(photos.added, isEmpty);
+      expect(container.read(profilePhotoControllerProvider).busy, isFalse);
+    });
+
+    testWidgets('removal needs confirmation', (t) async {
+      await open(t, count: 2);
+      await t.tap(find.byTooltip('2. fotoğrafı sil'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Vazgeç'));
+      await t.pumpAndSettle();
+      expect(photos.removed, isEmpty);
+      await t.tap(find.byTooltip('2. fotoğrafı sil'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Fotoğrafı sil'));
+      await t.pumpAndSettle();
+      expect(photos.removed, ['a:p1']);
+    });
+
+    testWidgets('a full gallery cannot grow', (t) async {
+      await open(t, count: maximumProfilePhotos);
+      await t.tap(find.text('Fotoğraf ekle'), warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(photos.added, isEmpty);
+    });
+  });
+}

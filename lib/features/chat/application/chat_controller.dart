@@ -18,6 +18,17 @@ class ChatSession {
       required this.userBUid,
       required this.currentUserUid});
   final String userAUid, userBUid, currentUserUid;
+  String get otherUid => currentUserUid == userAUid ? userBUid : userAUid;
+
+  // The session keys a provider family, so equal sessions share one chat.
+  @override
+  bool operator ==(Object other) =>
+      other is ChatSession &&
+      other.userAUid == userAUid &&
+      other.userBUid == userBUid &&
+      other.currentUserUid == currentUserUid;
+  @override
+  int get hashCode => Object.hash(userAUid, userBUid, currentUserUid);
 }
 
 class ChatState {

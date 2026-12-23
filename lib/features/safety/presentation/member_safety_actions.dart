@@ -2,22 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../auth/application/auth_controller.dart';
-import '../../safety/application/safety_controller.dart';
-import '../../safety/domain/safety_models.dart';
-import '../application/chat_controller.dart';
+import '../../discovery/application/discovery_controller.dart';
+import '../../discovery/application/discovery_room_controller.dart';
+import '../../match/application/match_controller.dart';
+import '../../profile/application/personal_profile_provider.dart';
+import '../application/safety_controller.dart';
+import '../domain/safety_models.dart';
 
-class ChatSafetyActions extends ConsumerStatefulWidget {
-  const ChatSafetyActions({super.key, required this.session});
-  final ChatSession session;
+/// Block, report and unmatch. Every screen that shows another member has it.
+class MemberSafetyActions extends ConsumerStatefulWidget {
+  const MemberSafetyActions(
+      {super.key,
+      required this.otherUid,
+      this.canEndMatch = false,
+      this.closesPage = true});
+  final String otherUid;
+  final bool canEndMatch;
+
+  /// Leaves the current page once the other member is gone.
+  final bool closesPage;
   @override
-  ConsumerState<ChatSafetyActions> createState() => _ChatSafetyState();
+  ConsumerState<MemberSafetyActions> createState() => _MemberSafetyState();
 }
 
-class _ChatSafetyState extends ConsumerState<ChatSafetyActions> {
-  String get otherUid =>
-      widget.session.currentUserUid == widget.session.userAUid
-          ? widget.session.userBUid
-          : widget.session.userAUid;
+class _MemberSafetyState extends ConsumerState<MemberSafetyActions> {
+  String get otherUid => widget.otherUid;
   @override
   Widget build(BuildContext context) => IconButton(
       tooltip: AppLocalizations.of(context).safetyOptions,
@@ -25,15 +34,21 @@ class _ChatSafetyState extends ConsumerState<ChatSafetyActions> {
       icon: const Icon(Icons.more_horiz));
   void _options() {
     final uid = ref.read(authControllerProvider).user?.id;
-    if (uid != widget.session.currentUserUid ||
-        ![widget.session.userAUid, widget.session.userBUid].contains(uid) ||
-        uid == otherUid) return;
+    if (uid == null || uid == otherUid) return;
     final l = AppLocalizations.of(context);
     showModalBottomSheet(
         context: context,
         builder: (_) => SafeArea(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(l.safetyOptions),
+              if (widget.canEndMatch)
+                ListTile(
+                    leading: const Icon(Icons.heart_broken_outlined),
+                    title: Text(l.matchEnd),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _endMatch();
+                    }),
               ListTile(
                   leading: const Icon(Icons.block_outlined),
                   title: Text(l.discoveryBlock),
@@ -55,32 +70,77 @@ class _ChatSafetyState extends ConsumerState<ChatSafetyActions> {
   }
 
   Future<void> _block() async {
+    // The card can be reused for someone else while the dialog is open.
+    final target = otherUid;
     final l = AppLocalizations.of(context);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final yes = await showDialog<bool>(
         context: context,
-        builder: (_) => AlertDialog(
+        builder: (dialog) => AlertDialog(
                 title: Text(l.safetyBlockTitle),
                 content: Text(l.safetyBlockBody),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.pop(context, false),
+                      onPressed: () => Navigator.pop(dialog, false),
                       child: Text(l.safetyCancel)),
                   FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
+                      onPressed: () => Navigator.pop(dialog, true),
                       child: Text(l.discoveryBlock))
                 ]));
-    if (yes != true) return;
+    if (yes != true || !mounted) return;
     final uid = ref.read(authControllerProvider).user?.id;
     if (uid == null) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     final ok = await ref
         .read(safetyControllerProvider.notifier)
-        .block(BlockedUser(blockerUid: uid, blockedUid: otherUid));
-    if (!mounted) return;
+        .block(BlockedUser(blockerUid: uid, blockedUid: target));
     messenger.showSnackBar(
         SnackBar(content: Text(ok ? l.safetyBlocked : l.safetyFailed)));
-    if (ok) navigator.pop();
+    if (ok) _memberGone(container, navigator, target);
+  }
+
+  Future<void> _endMatch() async {
+    // The card can be reused for someone else while the dialog is open.
+    final target = otherUid;
+    final l = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final yes = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: Text(l.matchEndTitle),
+                content: Text(l.matchEndBody),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: Text(l.safetyCancel)),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: Text(l.matchEnd))
+                ]));
+    if (yes != true || !mounted) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      await ref.read(endMatchProvider)(target);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l.safetyFailed)));
+      return;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(l.matchEnded)));
+    _memberGone(container, navigator, target);
+  }
+
+  // Live lists can drop this member, and this button with them, before the
+  // server call returns, so cleanup must not depend on the widget being mounted.
+  void _memberGone(
+      ProviderContainer container, NavigatorState navigator, String target) {
+    final uid = container.read(authControllerProvider).user?.id;
+    container.read(discoveryControllerProvider.notifier).removeProfile(target);
+    container.invalidate(matchControllerProvider);
+    container.invalidate(personalBlocksProvider);
+    if (uid != null) container.invalidate(discoveryRoomProvider(uid));
+    if (mounted && widget.closesPage && navigator.canPop()) navigator.pop();
   }
 
   void _report() {

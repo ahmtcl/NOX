@@ -6,6 +6,9 @@ import '../../../core/theme/nox_theme.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../interest/application/incoming_interests_controller.dart';
 import '../../interest/application/interest_controller.dart';
+import '../../interest/domain/interaction.dart';
+import '../application/discovery_controller.dart';
+import '../domain/anonymous_alias.dart';
 import 'public_profile_detail_page.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../splash/presentation/welcome_page.dart';
@@ -130,17 +133,43 @@ class _FreeGate extends ConsumerWidget {
   }
 }
 
-class _InterestCard extends StatelessWidget {
+class _InterestCard extends ConsumerWidget {
   const _InterestCard({required this.item});
   final IncomingInterest item;
+  Future<void> _likeBack(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final uid = ref.read(authControllerProvider).user?.id;
+    if (uid == null) return;
+    final result = await ref
+        .read(interestControllerProvider.notifier)
+        .sendWithMatch(Interaction(
+            fromUid: uid, toUid: item.profile.uid, type: InteractionType.like));
+    if (result.sent) {
+      ref
+          .read(incomingInterestsControllerProvider.notifier)
+          .remove(item.profile.uid);
+      ref
+          .read(discoveryControllerProvider.notifier)
+          .removeProfile(item.profile.uid);
+    }
+    messenger.showSnackBar(SnackBar(
+        content: Text(!result.sent
+            ? l.discoveryError
+            : result.createdMatch == null
+                ? l.incomingLikeLabel
+                : l.matchFeedbackTitle)));
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final p = item.profile;
+    final alias = anonymousAlias(p.uid, turkish: l.isTurkish);
     final special = item.interaction.type.name == 'specialInterest';
     return Semantics(
         label:
-            '${p.displayName ?? l.discoveryAnonymous}${p.age == null ? '' : ', ${p.age}'}${p.city == null ? '' : ', ${p.city}'}. ${special ? l.discoverySpecialInterest : l.incomingLikeLabel}',
+            '$alias${p.age == null ? '' : ', ${p.age}'}${p.city == null ? '' : ', ${p.city}'}. ${special ? l.discoverySpecialInterest : l.incomingLikeLabel}',
         child: Card(
             child: ListTile(
                 onTap: () => Navigator.push(
@@ -148,11 +177,14 @@ class _InterestCard extends StatelessWidget {
                     MaterialPageRoute(
                         builder: (_) => PublicProfileDetailPage(profile: p))),
                 leading: const Icon(Icons.person_outline),
-                title: Text(p.displayName ?? l.discoveryAnonymous),
+                title: Text(alias),
                 subtitle: Text(special
                     ? '${l.discoverySpecialInterest}${item.interaction.reason == null ? '' : ' · ${l.discoverySpecialInterestReason(item.interaction.reason!)}'}'
                     : l.incomingLikeLabel),
-                trailing: p.city == null ? null : Text(p.city!))));
+                trailing: IconButton(
+                    tooltip: l.discoveryLike,
+                    onPressed: () => _likeBack(context, ref),
+                    icon: const Icon(Icons.favorite_border_rounded)))));
   }
 }
 

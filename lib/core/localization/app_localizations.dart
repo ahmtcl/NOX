@@ -32,21 +32,41 @@ class AppLocalizations {
   String get skip => isTurkish ? 'Atla' : 'Skip';
   String get back => isTurkish ? 'Geri' : 'Back';
   String get next => isTurkish ? 'Devam et' : 'Continue';
-  String get profileBirthDateLabel => isTurkish ? 'Doğum tarihin' : 'Your birth date';
+  String get profileIdentityTitle =>
+      isTurkish ? 'Seni biraz tanıyalım.' : 'Tell us who you are.';
+  String get profileIdentityBody => isTurkish
+      ? 'Adını yalnızca karşılıklı olarak açıldığınız kişiler görür. Cinsiyetin kimseye gösterilmez, yalnızca doğru kişileri bulmak için kullanılır.'
+      : 'Only people you mutually reveal with see your name. Your gender is shown to nobody; it only helps find the right people.';
+  String get profileNameLabel => isTurkish ? 'Adın' : 'Your name';
+  String get profileCityLabel =>
+      isTurkish ? 'Şehrin (isteğe bağlı)' : 'Your city (optional)';
+  String get profileGenderLabel => isTurkish ? 'Cinsiyetin' : 'Your gender';
+  String profileGender(String id) => switch (id) {
+        'woman' => isTurkish ? 'Kadın' : 'Woman',
+        'man' => isTurkish ? 'Erkek' : 'Man',
+        _ => 'Non-binary',
+      };
+  String get profilePreferenceLabel =>
+      isTurkish ? 'Kimlerle tanışmak istersin?' : 'Who would you like to meet?';
+  String genderPreference(String id) => switch (id) {
+        'woman' => isTurkish ? 'Kadınlar' : 'Women',
+        'man' => isTurkish ? 'Erkekler' : 'Men',
+        _ => isTurkish ? 'Herkes' : 'Everyone',
+      };
+  String get profileBirthDateLabel =>
+      isTurkish ? 'Doğum tarihin' : 'Your birth date';
   String get profileBirthDatePick =>
       isTurkish ? 'Doğum tarihini seç' : 'Choose your birth date';
   String get profileBirthDateHelp => isTurkish
       ? "NOX'u yalnızca 18 yaş ve üzeri kişiler kullanabilir. Doğum tarihin gizli kalır; diğerleri yalnızca yaşını görür."
       : 'NOX is for people aged 18 and over. Your birth date stays private; others only see your age.';
+  String get profileBirthDateEditHelp => isTurkish
+      ? 'Keşifte görünmek için doğum tarihini eklemelisin. Kaydettikten sonra değiştiremezsin. Diğerleri yalnızca yaşını görür.'
+      : "Add your birth date to appear in discovery. You can't change it after saving. Others only see your age.";
   String get profileUnderage => isTurkish
       ? "NOX'u kullanmak için 18 yaşında veya daha büyük olmalısın."
       : 'You must be 18 or older to use NOX.';
   String get startNox => isTurkish ? "NOX'a Başla" : 'Start NOX';
-  String get authPlaceholderTitle =>
-      isTurkish ? 'Devam etmek için hazırız.' : 'You are ready to continue.';
-  String get authPlaceholderBody => isTurkish
-      ? 'Güvenli başlangıç akışı yakında burada olacak.'
-      : 'The secure sign-in flow will be here soon.';
   String get authWelcome => isTurkish
       ? 'Bağlantılar bir yerden başlar.'
       : 'Every connection starts somewhere.';
@@ -82,26 +102,15 @@ class AppLocalizations {
       isTurkish ? 'Gizlilik Politikası' : 'Privacy Policy';
   String get termsOfServiceTitle =>
       isTurkish ? 'Kullanım Koşulları' : 'Terms of Service';
-  String get privacyPolicyPlaceholder => isTurkish
-      ? 'Gizlilik Politikası metni yakında burada yayınlanacak.'
-      : 'The Privacy Policy will be published here soon.';
-  String get termsOfServicePlaceholder => isTurkish
-      ? 'Kullanım Koşulları metni yakında burada yayınlanacak.'
-      : 'The Terms of Service will be published here soon.';
   String get continueWithGoogle =>
       isTurkish ? 'Google ile devam et' : 'Continue with Google';
   String get continueWithApple =>
       isTurkish ? 'Apple ile devam et' : 'Continue with Apple';
-  String get continueWithPhone => isTurkish
-      ? 'Telefon numarası ile devam et'
-      : 'Continue with phone number';
-  String get registerHeadline =>
-      isTurkish ? 'Hesabını oluştur' : 'Create your account';
-  String get registerSubheadline =>
-      isTurkish ? 'Aramıza katılmak çok kolay.' : 'Joining us is easy.';
-  String get phoneRegistrationSoon => isTurkish
-      ? 'Telefon numarası ile kayıt yakında.'
-      : 'Phone number registration is coming soon.';
+  String get continueWithEmail =>
+      isTurkish ? 'E-posta ile devam et' : 'Continue with email';
+  String get legalAcceptance => isTurkish
+      ? 'Devam ederek aşağıdaki metinleri kabul edersin.'
+      : 'By continuing you accept the documents below.';
   String get or => isTurkish ? 'veya' : 'or';
   String get verificationTitle =>
       isTurkish ? 'E-postanı doğrula' : 'Verify your email';
@@ -117,9 +126,6 @@ class AppLocalizations {
   String get loading => isTurkish ? 'Lütfen bekle…' : 'Please wait…';
   String get profileSetupTitle =>
       isTurkish ? 'Profil kurulumu' : 'Profile setup';
-  String get profileSetupBody => isTurkish
-      ? 'Profil bilgilerin bir sonraki aşamada güvenle alınacak.'
-      : 'Your profile details will be collected safely in the next step.';
   String get requiredField =>
       isTurkish ? 'Bu alan zorunludur.' : 'This field is required.';
   String get invalidEmail => isTurkish
@@ -323,11 +329,6 @@ class AppLocalizations {
   String get profileRetry => isTurkish ? 'Tekrar dene' : 'Try again';
   String get profileGenericError =>
       isTurkish ? 'Bir hata oluştu.' : 'Something went wrong.';
-  String get homePlaceholderTitle =>
-      isTurkish ? 'Profilin hazır.' : 'Your profile is ready.';
-  String get homePlaceholderBody => isTurkish
-      ? 'Keşif deneyimi yakında burada olacak.'
-      : 'Your discovery experience will be here soon.';
 
   String get discoveryTitle =>
       isTurkish ? 'Bugün kimle tanışacaksın?' : 'Meet someone new.';
@@ -345,6 +346,16 @@ class AppLocalizations {
       ? 'Eşleşmeler şu anda yüklenemiyor.'
       : 'Matches cannot be loaded right now.';
   String get matchesRetry => isTurkish ? 'Tekrar Dene' : 'Try again';
+  String get matchEnd => isTurkish ? 'Eşleşmeyi bitir' : 'End match';
+  String get matchEndTitle =>
+      isTurkish ? 'Eşleşmeyi bitirmek istiyor musun?' : 'End this match?';
+  String get matchEndBody => isTurkish
+      ? 'Sohbet ikiniz için de kapanır ve geri alınamaz. Karşı tarafa kimin bitirdiği söylenmez.'
+      : 'The chat closes for both of you and this cannot be undone. The other person is not told who ended it.';
+  String get matchEnded => isTurkish ? 'Eşleşme bitti.' : 'Match ended.';
+  String discoveryCommonGround(int count) => isTurkish
+      ? '$count ortak noktanız var'
+      : 'You have $count ${count == 1 ? 'thing' : 'things'} in common';
   String get matchFeedbackTitle =>
       isTurkish ? 'Eşleştiniz! ❤️' : 'It’s a match! ❤️';
   String get matchFeedbackBody => isTurkish
@@ -401,9 +412,6 @@ class AppLocalizations {
       ? 'İlgiler şu anda yüklenemiyor.'
       : 'Interests cannot be loaded right now.';
   String get discoveryIncomingRetry => isTurkish ? 'Tekrar dene' : 'Try again';
-  String get discoveryIncomingPlaceholder => isTurkish
-      ? 'İlgi ayrıntıları yakında burada olacak.'
-      : 'Interest details will be available here soon.';
   String discoveryIncomingSemantic(int likes, int specialInterests, bool empty) => empty
       ? '$discoveryIncomingTitle. $discoveryIncomingEmptyTitle $discoveryIncomingEmptyBody'
       : '$discoveryIncomingTitle. ${discoveryIncomingLikes(likes)}${specialInterests == 0 ? '' : ' ${discoveryIncomingSpecialInterests(specialInterests)}'}';
@@ -419,9 +427,6 @@ class AppLocalizations {
       : 'Special Interest is a NOX Premium feature.';
   String get discoveryExplorePremium =>
       isTurkish ? 'Premium\'u Keşfet' : 'Explore Premium';
-  String get discoveryPremiumPlaceholder => isTurkish
-      ? 'Premium keşfi yakında burada olacak.'
-      : 'Premium discovery will be available here soon.';
   String get discoveryNotNow => isTurkish ? 'Şimdi Değil' : 'Not now';
   String get discoverySpecialInterestReasonTitle => isTurkish
       ? 'Neden özellikle ilgini çekti?'
@@ -470,9 +475,6 @@ class AppLocalizations {
   String get discoveryReport =>
       isTurkish ? 'Profil hakkında bildir' : 'Report profile';
   String get discoveryBlock => isTurkish ? 'Engelle' : 'Block';
-  String get discoverySafetyPlaceholder => isTurkish
-      ? 'Bu güvenlik aksiyonu yakında kullanılabilecek.'
-      : 'This safety action will be available soon.';
   String discoverySemantic(
           String? name, int? age, String? city, List<String> tags) =>
       '${name ?? discoveryAnonymous}${age == null ? '' : ', $age'}${city == null ? '' : ', $city'}. ${tags.join(', ')}';

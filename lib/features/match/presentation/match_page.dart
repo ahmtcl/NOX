@@ -8,8 +8,10 @@ import '../../splash/presentation/welcome_page.dart';
 import '../../discovery/data/profile_reveal_api.dart';
 import 'match_identity.dart';
 import '../../auth/application/auth_controller.dart';
-import '../../chat/application/chat_controller.dart';
-import '../../chat/presentation/chat_page.dart';
+import '../../discovery/application/profile_reveal_controller.dart';
+import '../../discovery/domain/anonymous_alias.dart';
+import '../../discovery/domain/discovery_session.dart';
+import '../../safety/presentation/member_safety_actions.dart';
 import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/domain/public_profile.dart';
 import '../../discovery/presentation/public_profile_detail_page.dart';
@@ -179,7 +181,8 @@ class _MatchCard extends ConsumerWidget {
     final identity =
         !access.isLoading && !access.hasError ? access.valueOrNull : null;
     final visible = identity?.profile;
-    final name = visible?.displayName ?? l.discoveryAnonymous;
+    final name = visible?.displayName ??
+        anonymousAlias(profile.uid, turkish: l.isTurkish);
     final details = [
       if (visible?.age != null) '${visible!.age}',
       if (visible?.city != null) visible!.city!,
@@ -204,7 +207,15 @@ class _MatchCard extends ConsumerWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(child: _ProfilePhoto(identity: identity)),
+                    Stack(alignment: Alignment.topCenter, children: [
+                      _ProfilePhoto(identity: identity),
+                      Align(
+                          alignment: Alignment.topRight,
+                          child: MemberSafetyActions(
+                              otherUid: profile.uid,
+                              canEndMatch: true,
+                              closesPage: false)),
+                    ]),
                     const SizedBox(height: 16),
                     Column(
                       mainAxisSize: MainAxisSize.min,
@@ -221,41 +232,6 @@ class _MatchCard extends ConsumerWidget {
                               style: const TextStyle(color: WelcomePage.navy)),
                         ],
                         const SizedBox(height: 8),
-                        FilledButton(
-                          onPressed: () async {
-                            if (ref.read(authControllerProvider).user?.id !=
-                                currentUid) return;
-                            try {
-                              await ref
-                                  .read(chatRepositoryProvider)
-                                  .createConversationIfNeeded(
-                                    match.userAUid,
-                                    match.userBUid,
-                                  );
-                              if (!context.mounted ||
-                                  ref.read(authControllerProvider).user?.id !=
-                                      currentUid) return;
-                              context.push(
-                                '/chat',
-                                extra: ChatRouteArgs(
-                                  session: ChatSession(
-                                    userAUid: match.userAUid,
-                                    userBUid: match.userBUid,
-                                    currentUserUid: currentUid,
-                                  ),
-                                  otherUserName: name,
-                                ),
-                              );
-                            } catch (_) {
-                              if (context.mounted)
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text(
-                                            'Sohbet açılamadı. Tekrar deneyebilirsin.')));
-                            }
-                          },
-                          child: const Text('Sohbet aç'),
-                        ),
                         _DiscoveryAction(match: match, currentUid: currentUid),
                       ],
                     ),
@@ -278,8 +254,22 @@ class _DiscoveryAction extends ConsumerStatefulWidget {
 
 class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
   bool _busy = false;
+
+  /// One path per match: questions, hidden chat, then the open chat.
+  String _label(DiscoverySessionStatus? status) => switch (status) {
+        DiscoverySessionStatus.questions => 'Sorulara Devam Et',
+        DiscoverySessionStatus.hiddenChat => 'Gizli Sohbete Devam Et',
+        DiscoverySessionStatus.revealed => 'Sohbete Devam Et',
+        DiscoverySessionStatus.closed => 'Oturumu Gör',
+        null => 'Keşfe Başla',
+      };
+
   @override
-  Widget build(BuildContext context) => TextButton(
+  Widget build(BuildContext context) {
+    final key = matchIdentityKey(
+        widget.match.userAUid, widget.match.userBUid, widget.currentUid);
+    final session = ref.watch(revealSessionProvider(key));
+    return FilledButton(
         onPressed: _busy
             ? null
             : () async {
@@ -297,6 +287,8 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
                   if (!context.mounted ||
                       ref.read(authControllerProvider).user?.id != uid) return;
                   ref.invalidate(discoveryRoomProvider(uid!));
+                  // Reading a session that did not exist yet ended the stream.
+                  ref.invalidate(revealSessionProvider(key));
                   context.push(discoverySessionLocation(session));
                 } catch (_) {
                   if (context.mounted)
@@ -307,8 +299,10 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
                   if (mounted) setState(() => _busy = false);
                 }
               },
-        child: Text(_busy ? 'Açılıyor…' : 'Keşfe Başla / Devam Et'),
-      );
+        child: Text(_busy
+            ? 'Açılıyor…'
+            : _label(session.hasError ? null : session.valueOrNull?.status)));
+  }
 }
 
 class _ProfilePhoto extends StatelessWidget {

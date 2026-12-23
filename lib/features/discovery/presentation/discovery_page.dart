@@ -11,6 +11,9 @@ import '../../interest/domain/interaction.dart';
 import '../../interest/domain/interest_repository.dart';
 import '../../match/domain/match.dart';
 import '../application/discovery_controller.dart';
+import '../../profile/application/personal_profile_provider.dart';
+import '../domain/anonymous_alias.dart';
+import '../domain/common_ground.dart';
 import '../domain/public_profile.dart';
 import 'public_profile_detail_page.dart';
 
@@ -42,6 +45,8 @@ class _DiscoveryContent extends ConsumerWidget {
             (Navigator.of(context).canPop() ? 56 : 0))
         .clamp(1.0, double.infinity)
         .toDouble();
+    final interest = ref.watch(discoveryInterestProvider);
+    final mine = ref.watch(personalProfileProvider).valueOrNull;
     final titleSize = TextPainter(
         text: TextSpan(text: l.discoveryTitle, style: titleStyle),
         textDirection: Directionality.of(context),
@@ -81,7 +86,7 @@ class _DiscoveryContent extends ConsumerWidget {
                             incoming: incoming,
                             isPremium: isPremium,
                             onRetry: () => _retryIncoming(ref, uid),
-                            onCta: () => _showIncomingPlaceholder(context)),
+                            onCta: () => _openIncoming(context)),
                         const SizedBox(height: 18),
                         const _Skeleton()
                       ]),
@@ -90,7 +95,7 @@ class _DiscoveryContent extends ConsumerWidget {
                             incoming: incoming,
                             isPremium: isPremium,
                             onRetry: () => _retryIncoming(ref, uid),
-                            onCta: () => _showIncomingPlaceholder(context)),
+                            onCta: () => _openIncoming(context)),
                         const SizedBox(height: 24),
                         _Message(
                             l.discoveryError,
@@ -100,52 +105,76 @@ class _DiscoveryContent extends ConsumerWidget {
                                 .read(discoveryControllerProvider.notifier)
                                 .retry())
                       ]),
-                      data: (items) => items.isEmpty
-                          ? ListView(children: [
-                              _IncomingInterestCard(
-                                  incoming: incoming,
-                                  isPremium: isPremium,
-                                  onRetry: () => _retryIncoming(ref, uid),
-                                  onCta: () =>
-                                      _showIncomingPlaceholder(context)),
-                              const SizedBox(height: 24),
-                              _Message(
-                                  l.discoveryEmpty,
-                                  l.discoveryEmptyBody,
-                                  l.profileRetry,
-                                  () => ref
-                                      .read(
-                                          discoveryControllerProvider.notifier)
-                                      .retry())
-                            ])
-                          : ListView(children: [
-                              _IncomingInterestCard(
-                                  incoming: incoming,
-                                  isPremium: isPremium,
-                                  onRetry: () => _retryIncoming(ref, uid),
-                                  onCta: () =>
-                                      _showIncomingPlaceholder(context)),
-                              const SizedBox(height: 18),
-                              for (final item in items)
-                                Padding(
-                                    padding: const EdgeInsets.only(bottom: 16),
-                                    child: _Card(
-                                      item,
-                                      onPass: () => _sendInteraction(context,
-                                          ref, item, InteractionType.pass),
-                                      onLike: () => _sendInteraction(context,
-                                          ref, item, InteractionType.like),
-                                      onSpecialInterest: () =>
-                                          _handleSpecialInterest(
-                                              context, ref, item),
-                                    )),
-                              TextButton(
-                                  onPressed: () => ref
-                                      .read(
-                                          discoveryControllerProvider.notifier)
-                                      .loadMore(),
-                                  child: Text(l.discoveryLoadMore)),
-                            ]),
+                      data: (all) {
+                        final items = interest == null
+                            ? all
+                            : all
+                                .where((p) => hasInterest(p, interest))
+                                .toList();
+                        final hasMore = ref
+                            .read(discoveryControllerProvider.notifier)
+                            .hasMore;
+                        return items.isEmpty
+                            ? ListView(children: [
+                                _IncomingInterestCard(
+                                    incoming: incoming,
+                                    isPremium: isPremium,
+                                    onRetry: () => _retryIncoming(ref, uid),
+                                    onCta: () => _openIncoming(context)),
+                                if (interest != null) _InterestChip(interest),
+                                const SizedBox(height: 24),
+                                // An empty filter may still have people ahead.
+                                if (hasMore)
+                                  _Message(
+                                      l.discoveryEmpty,
+                                      null,
+                                      l.discoveryLoadMore,
+                                      () => ref
+                                          .read(discoveryControllerProvider
+                                              .notifier)
+                                          .loadMore())
+                                else
+                                  _Message(
+                                      l.discoveryEmpty,
+                                      l.discoveryEmptyBody,
+                                      l.profileRetry,
+                                      () => ref
+                                          .read(discoveryControllerProvider
+                                              .notifier)
+                                          .retry())
+                              ])
+                            : ListView(children: [
+                                _IncomingInterestCard(
+                                    incoming: incoming,
+                                    isPremium: isPremium,
+                                    onRetry: () => _retryIncoming(ref, uid),
+                                    onCta: () => _openIncoming(context)),
+                                if (interest != null) _InterestChip(interest),
+                                const SizedBox(height: 18),
+                                for (final item in items)
+                                  Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 16),
+                                      child: _Card(
+                                        item,
+                                        common: commonGround(mine, item),
+                                        onPass: () => _sendInteraction(context,
+                                            ref, item, InteractionType.pass),
+                                        onLike: () => _sendInteraction(context,
+                                            ref, item, InteractionType.like),
+                                        onSpecialInterest: () =>
+                                            _handleSpecialInterest(
+                                                context, ref, item),
+                                      )),
+                                if (hasMore)
+                                  TextButton(
+                                      onPressed: () => ref
+                                          .read(discoveryControllerProvider
+                                              .notifier)
+                                          .loadMore(),
+                                      child: Text(l.discoveryLoadMore)),
+                              ]);
+                      },
                     )))));
   }
 
@@ -153,7 +182,7 @@ class _DiscoveryContent extends ConsumerWidget {
     if (uid != null) ref.invalidate(incomingInterestSummaryProvider(uid));
   }
 
-  void _showIncomingPlaceholder(BuildContext context) =>
+  void _openIncoming(BuildContext context) =>
       context.push('/discovery/interests');
 
   Future<void> _sendInteraction(BuildContext context, WidgetRef ref,
@@ -421,20 +450,38 @@ class _IncomingCta extends StatelessWidget {
       height: 48, child: TextButton(onPressed: onPressed, child: Text(label)));
 }
 
+class _InterestChip extends ConsumerWidget {
+  const _InterestChip(this.interest);
+  final String interest;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Align(
+          alignment: Alignment.centerLeft,
+          child: InputChip(
+              label: Text(interest),
+              deleteButtonTooltipMessage: 'Filtreyi kaldır',
+              onDeleted: () =>
+                  ref.read(discoveryInterestProvider.notifier).state = null)));
+}
+
 class _Card extends StatelessWidget {
   const _Card(this.profile,
-      {required this.onPass,
+      {required this.common,
+      required this.onPass,
       required this.onLike,
       required this.onSpecialInterest});
   final PublicProfile profile;
+  final List<String> common;
   final VoidCallback onPass, onLike, onSpecialInterest;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final alias = anonymousAlias(profile.uid, turkish: l.isTurkish);
     return Semantics(
         button: true,
-        label: l.discoverySemantic(profile.displayName, profile.age,
-            profile.city, profile.personalityTraits ?? []),
+        label: l.discoverySemantic(alias, profile.age, profile.city,
+            (profile.personalityTraits ?? []).map(l.profileOption).toList()),
         child: InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => PublicProfileDetailPage(profile: profile))),
@@ -450,21 +497,24 @@ class _Card extends StatelessWidget {
                     children: [
                       const SizedBox(height: 12),
                       Text(
-                          '${profile.displayName ?? l.discoveryAnonymous}${profile.age == null ? '' : ', ${profile.age}'}',
+                          '$alias${profile.age == null ? '' : ', ${profile.age}'}',
                           style: Theme.of(context).textTheme.titleLarge),
                       if (profile.city != null)
                         Text(profile.city!,
                             style: const TextStyle(color: WelcomePage.navy)),
-                      if (profile.bio != null)
-                        Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(profile.bio!)),
                       const SizedBox(height: 12),
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         for (final tag
                             in (profile.personalityTraits ?? []).take(4))
-                          Chip(label: Text(tag))
+                          Chip(label: Text(l.profileOption(tag)))
                       ]),
+                      if (common.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text('✦ ${l.discoveryCommonGround(common.length)}',
+                            style: Theme.of(context).textTheme.titleSmall),
+                        Text(common.take(5).map(l.profileOption).join(' · '),
+                            style: const TextStyle(color: WelcomePage.navy)),
+                      ],
                       const SizedBox(height: 16),
                       Wrap(
                           alignment: WrapAlignment.spaceEvenly,

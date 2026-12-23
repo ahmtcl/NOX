@@ -13,7 +13,8 @@ void main() {
       expect(ageOn(DateTime.utc(2000, 1, 1), today), 26);
     });
 
-    test('isAdultBirthDate accepts the 18th birthday and rejects the day before',
+    test(
+        'isAdultBirthDate accepts the 18th birthday and rejects the day before',
         () {
       expect(isAdultBirthDate(DateTime.utc(2008, 12, 15), now: today), isTrue);
       expect(isAdultBirthDate(DateTime.utc(2008, 12, 16), now: today), isFalse);

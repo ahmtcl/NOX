@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/firebase_account_repository.dart';
 import '../data/firebase_auth_repository.dart';
+import '../domain/account_repository.dart';
 import '../domain/auth_failure.dart';
 import '../domain/auth_repository.dart';
 import '../domain/auth_user.dart';
@@ -11,12 +14,21 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => FirebaseAuthRepository(),
 );
 
+final accountRepositoryProvider =
+    Provider<AccountRepository>((ref) => FirebaseAccountRepository());
+
+/// Apple sign-in on Android needs a separate web service that NOX has not set
+/// up, so the button is offered only where it works.
+final appleSignInAvailableProvider =
+    Provider<bool>((ref) => defaultTargetPlatform != TargetPlatform.android);
+
 final authControllerProvider = NotifierProvider<AuthController, AuthState>(
   AuthController.new,
 );
 
 class AuthController extends Notifier<AuthState> {
   StreamSubscription<AuthUser?>? _subscription;
+  AuthUser? _user;
 
   @override
   AuthState build() {
@@ -29,6 +41,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   void _setUser(AuthUser? user) {
+    _user = user;
     state = user == null
         ? const AuthState.unauthenticated()
         : user.emailVerified
@@ -45,9 +58,11 @@ class AuthController extends Notifier<AuthState> {
       );
   Future<void> resetPassword(String email) => _perform(
         () => ref.read(authRepositoryProvider).sendPasswordResetEmail(email),
+        changesAccount: false,
       );
   Future<void> resendVerification() => _perform(
         () => ref.read(authRepositoryProvider).sendEmailVerification(),
+        changesAccount: false,
       );
   Future<void> signInWithGoogle() =>
       _perform(() => ref.read(authRepositoryProvider).signInWithGoogle());
@@ -61,17 +76,28 @@ class AuthController extends Notifier<AuthState> {
     try {
       _setUser(await ref.read(authRepositoryProvider).reloadCurrentUser());
     } on AuthFailure catch (error) {
-      state = AuthState.error(error.code);
+      _fail(error);
     }
   }
 
-  Future<void> _perform(Future<void> Function() action) async {
+  /// Reports the error to listeners, then returns to the account that is still
+  /// signed in, so a failed action never strands or logs out a member.
+  void _fail(AuthFailure error) {
+    state = AuthState.error(error.code);
+    if (_user != null) _setUser(_user);
+  }
+
+  Future<void> _perform(Future<void> Function() action,
+      {bool changesAccount = true}) async {
     if (state.isLoading) return;
     state = const AuthState.loading();
     try {
       await action();
+      // Sign-in and sign-out arrive through the auth stream. Actions such as a
+      // password reset change no account, so leave the loading state here.
+      if (!changesAccount && state.isLoading) _setUser(_user);
     } on AuthFailure catch (error) {
-      state = AuthState.error(error.code);
+      _fail(error);
     }
   }
 }

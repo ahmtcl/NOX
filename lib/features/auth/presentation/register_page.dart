@@ -7,12 +7,20 @@ import '../../splash/presentation/welcome_page.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_user.dart';
 import 'widgets/auth_scaffold.dart';
+import 'widgets/email_register_form.dart';
 
-class RegisterPage extends ConsumerWidget {
+class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RegisterPage> createState() => _RegisterPageState();
+}
+
+class _RegisterPageState extends ConsumerState<RegisterPage> {
+  bool _withEmail = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(authControllerProvider);
     ref.listen(authControllerProvider, (_, next) {
@@ -44,28 +52,49 @@ class RegisterPage extends ConsumerWidget {
             onPressed: () =>
                 ref.read(authControllerProvider.notifier).signInWithGoogle(),
           ),
-          const SizedBox(height: 12),
-          _RegisterMethod(
-            icon: const Icon(Icons.apple, color: Colors.black, size: 26),
-            label: l10n.continueWithApple,
-            loading: state.isLoading,
-            onPressed: () =>
-                ref.read(authControllerProvider.notifier).signInWithApple(),
-          ),
-          const SizedBox(height: 12),
-          _RegisterMethod(
-            icon: const Icon(
-              Icons.phone_iphone_rounded,
-              color: WelcomePage.navy,
-              size: 24,
+          if (ref.watch(appleSignInAvailableProvider)) ...[
+            const SizedBox(height: 12),
+            _RegisterMethod(
+              icon: const Icon(Icons.apple, color: Colors.black, size: 26),
+              label: l10n.continueWithApple,
+              loading: state.isLoading,
+              onPressed: () =>
+                  ref.read(authControllerProvider.notifier).signInWithApple(),
             ),
-            label: l10n.continueWithPhone,
-            note: l10n.phoneRegistrationSoon,
-            loading: false,
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.phoneRegistrationSoon)),
+          ],
+          const SizedBox(height: 12),
+          if (_withEmail)
+            EmailRegisterForm(
+              loading: state.isLoading,
+              onSubmit: (email, password) => ref
+                  .read(authControllerProvider.notifier)
+                  .register(email, password),
+            )
+          else ...[
+            _RegisterMethod(
+              icon: const Icon(Icons.mail_outline,
+                  color: WelcomePage.navy, size: 24),
+              label: l10n.continueWithEmail,
+              loading: state.isLoading,
+              onPressed: () => setState(() => _withEmail = true),
             ),
-          ),
+            const SizedBox(height: 16),
+            Text(l10n.ageRequirement,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+          const SizedBox(height: 16),
+          Text(l10n.legalAcceptance,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall),
+          Wrap(alignment: WrapAlignment.center, children: [
+            TextButton(
+                onPressed: () => context.push('/legal/terms'),
+                child: Text(l10n.termsOfServiceTitle)),
+            TextButton(
+                onPressed: () => context.push('/legal/privacy'),
+                child: Text(l10n.privacyPolicyTitle)),
+          ]),
         ],
       ),
     );
@@ -78,10 +107,8 @@ class _RegisterMethod extends StatelessWidget {
     required this.label,
     required this.loading,
     required this.onPressed,
-    this.note,
   });
 
-  final String? note;
   final Widget icon;
   final String label;
   final bool loading;
@@ -104,12 +131,6 @@ class _RegisterMethod extends StatelessWidget {
           Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(label, textAlign: TextAlign.center),
-            if (note != null) ...[
-              const SizedBox(height: 4),
-              Text(note!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12)),
-            ],
           ])),
           const SizedBox(width: 12),
           if (loading)

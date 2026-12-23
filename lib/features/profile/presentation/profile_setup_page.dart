@@ -11,6 +11,8 @@ import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../application/profile_setup_controller.dart';
 import '../domain/profile_setup_catalog.dart';
 import '../domain/profile_setup_draft.dart';
+import 'birth_date_picker.dart';
+import 'profile_option_chips.dart';
 
 class ProfileSetupPage extends ConsumerStatefulWidget {
   const ProfileSetupPage({super.key});
@@ -19,20 +21,26 @@ class ProfileSetupPage extends ConsumerStatefulWidget {
   ConsumerState<ProfileSetupPage> createState() => _ProfileSetupPageState();
 }
 
+const _identityStep = 10, _personalStep = 11, _summaryStep = 12;
+
 class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   static const _personalAnswerLimit = 180;
   final _answerController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _cityController = TextEditingController();
   var _step = 0;
   var _didSeedAnswer = false;
 
   @override
   void dispose() {
     _answerController.dispose();
+    _nameController.dispose();
+    _cityController.dispose();
     super.dispose();
   }
 
   void _moveTo(int target) {
-    setState(() => _step = target.clamp(0, profileQuestions.length + 1));
+    setState(() => _step = target.clamp(0, _summaryStep));
   }
 
   void _select(ProfileQuestionDefinition definition, String choiceId) {
@@ -63,9 +71,11 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     }
     if (!_didSeedAnswer) {
       _answerController.text = draft.personalAnswer;
+      _nameController.text = draft.displayName;
+      _cityController.text = draft.city;
       _didSeedAnswer = true;
     }
-    final totalSteps = profileQuestions.length + 1;
+    const totalSteps = _summaryStep;
     final progressStep = _step.clamp(0, totalSteps);
     return OpeningTheme(
         child: Scaffold(
@@ -122,12 +132,23 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         onSelect: (id) => _select(definition, id),
       );
     }
-    if (_step == profileQuestions.length) {
+    if (_step == _identityStep) {
+      final controller = ref.read(profileSetupControllerProvider.notifier);
+      return _IdentityStep(
+        draft: draft,
+        name: _nameController,
+        city: _cityController,
+        onNameChanged: (value) => controller.setIdentity(displayName: value),
+        onCityChanged: (value) => controller.setIdentity(city: value),
+        onGender: (value) => controller.setIdentity(gender: value),
+        onPreference: (value) => controller.setIdentity(preferredGender: value),
+        onPickBirthDate: () => _pickBirthDate(draft.birthDate),
+      );
+    }
+    if (_step == _personalStep) {
       return _PersonalStep(
         controller: _answerController,
         limit: _personalAnswerLimit,
-        birthDate: draft.birthDate,
-        onPickBirthDate: () => _pickBirthDate(draft.birthDate),
         onChanged: (value) => ref
             .read(profileSetupControllerProvider.notifier)
             .setPersonalAnswer(value),
@@ -137,20 +158,11 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   }
 
   Future<void> _pickBirthDate(DateTime? current) async {
-    final now = DateTime.now();
-    final latest = DateTime(now.year - minimumUserAge, now.month, now.day);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current == null
-          ? latest
-          : DateTime(current.year, current.month, current.day),
-      firstDate: DateTime(now.year - 100),
-      lastDate: latest,
-      initialDatePickerMode: DatePickerMode.year,
-      helpText: AppLocalizations.of(context).profileBirthDatePick,
-    );
+    final picked = await pickAdultBirthDate(context, current);
     if (picked == null || !mounted) return;
-    await ref.read(profileSetupControllerProvider.notifier).setBirthDate(picked);
+    await ref
+        .read(profileSetupControllerProvider.notifier)
+        .setBirthDate(picked);
   }
 
   Future<void> _next(ProfileSetupDraft draft) async {
@@ -161,16 +173,12 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       _moveTo(_step + 1);
       return;
     }
-    if (_step == profileQuestions.length) {
-      if (!isAdultBirthDate(draft.birthDate)) return;
-      _moveTo(_step + 1);
+    if (_step < _summaryStep) {
+      if (draft.hasIdentity) _moveTo(_step + 1);
       return;
     }
-    if (!isAdultBirthDate(draft.birthDate)) {
-      _moveTo(profileQuestions.length);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).profileUnderage)),
-      );
+    if (!draft.hasIdentity) {
+      _moveTo(_identityStep);
       return;
     }
     final didSave = await ref
@@ -324,18 +332,98 @@ class _ChoiceCard extends StatelessWidget {
       );
 }
 
+class _IdentityStep extends StatelessWidget {
+  const _IdentityStep(
+      {required this.draft,
+      required this.name,
+      required this.city,
+      required this.onNameChanged,
+      required this.onCityChanged,
+      required this.onGender,
+      required this.onPreference,
+      required this.onPickBirthDate});
+  final ProfileSetupDraft draft;
+  final TextEditingController name, city;
+  final ValueChanged<String> onNameChanged, onCityChanged, onGender;
+  final ValueChanged<String> onPreference;
+  final VoidCallback onPickBirthDate;
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final birthDate = draft.birthDate;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(l10n.profileIdentityTitle,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontFamily: NoxTypography.editorial,
+              fontWeight: FontWeight.w400)),
+      const SizedBox(height: 8),
+      Text(l10n.profileIdentityBody,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(color: WelcomePage.navy)),
+      const SizedBox(height: 24),
+      TextField(
+          key: const Key('profileNameField'),
+          controller: name,
+          maxLength: maximumNameLength,
+          textCapitalization: TextCapitalization.words,
+          autofillHints: const [AutofillHints.givenName],
+          onChanged: onNameChanged,
+          decoration: InputDecoration(labelText: l10n.profileNameLabel)),
+      const SizedBox(height: 12),
+      Text(l10n.profileBirthDateLabel,
+          style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+          key: const Key('profileBirthDateButton'),
+          onPressed: onPickBirthDate,
+          icon: const Icon(Icons.cake_outlined),
+          label: Text(birthDate == null
+              ? l10n.profileBirthDatePick
+              : MaterialLocalizations.of(context).formatMediumDate(
+                  DateTime(birthDate.year, birthDate.month, birthDate.day)))),
+      const SizedBox(height: 6),
+      Text(l10n.profileBirthDateHelp,
+          style: Theme.of(context)
+              .textTheme
+              .labelMedium
+              ?.copyWith(color: WelcomePage.navy)),
+      const SizedBox(height: 20),
+      Text(l10n.profileGenderLabel,
+          style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      ProfileOptionChips(
+          options: profileGenders,
+          selected: draft.gender,
+          label: l10n.profileGender,
+          onSelected: onGender),
+      const SizedBox(height: 20),
+      Text(l10n.profilePreferenceLabel,
+          style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 8),
+      ProfileOptionChips(
+          options: genderPreferences,
+          selected: draft.preferredGender,
+          label: l10n.genderPreference,
+          onSelected: onPreference),
+      const SizedBox(height: 20),
+      TextField(
+          controller: city,
+          maxLength: maximumCityLength,
+          textCapitalization: TextCapitalization.words,
+          onChanged: onCityChanged,
+          decoration: InputDecoration(labelText: l10n.profileCityLabel)),
+    ]);
+  }
+}
+
 class _PersonalStep extends StatelessWidget {
   const _PersonalStep(
-      {required this.controller,
-      required this.limit,
-      required this.onChanged,
-      required this.birthDate,
-      required this.onPickBirthDate});
+      {required this.controller, required this.limit, required this.onChanged});
   final TextEditingController controller;
   final int limit;
   final ValueChanged<String> onChanged;
-  final DateTime? birthDate;
-  final VoidCallback onPickBirthDate;
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -358,24 +446,6 @@ class _PersonalStep extends StatelessWidget {
               .bodyMedium
               ?.copyWith(color: WelcomePage.navy)),
       const SizedBox(height: 24),
-      Text(l10n.profileBirthDateLabel,
-          style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-          key: const Key('profileBirthDateButton'),
-          onPressed: onPickBirthDate,
-          icon: const Icon(Icons.cake_outlined),
-          label: Text(birthDate == null
-              ? l10n.profileBirthDatePick
-              : MaterialLocalizations.of(context).formatMediumDate(
-                  DateTime(birthDate!.year, birthDate!.month, birthDate!.day)))),
-      const SizedBox(height: 6),
-      Text(l10n.profileBirthDateHelp,
-          style: Theme.of(context)
-              .textTheme
-              .labelMedium
-              ?.copyWith(color: WelcomePage.navy)),
-      const SizedBox(height: 20),
       TextField(
           controller: controller,
           maxLength: limit,
@@ -477,14 +547,12 @@ class _Actions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isSummary = step > profileQuestions.length;
+    final isSummary = step == _summaryStep;
     final definition =
         step < profileQuestions.length ? profileQuestions[step] : null;
-    final needsBirthDate = step >= profileQuestions.length;
-    final canContinue = needsBirthDate
-        ? isAdultBirthDate(draft.birthDate)
-        : definition == null ||
-            draft.choicesFor(definition.question).length >= definition.minimum;
+    final canContinue = definition == null
+        ? draft.hasIdentity
+        : draft.choicesFor(definition.question).length >= definition.minimum;
     return Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,

@@ -6,11 +6,12 @@ import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
 import '../../features/auth/presentation/login_page.dart';
-import '../../features/auth/presentation/legal_placeholder_page.dart';
+import '../../features/auth/presentation/legal_page.dart';
 import '../../features/profile/presentation/profile_setup_page.dart';
 import '../../features/profile/presentation/personal_profile_page.dart';
 import '../../features/profile/presentation/profile_edit_page.dart';
 import '../../features/profile/presentation/account_settings_page.dart';
+import '../../features/profile/presentation/discovery_preferences_page.dart';
 import '../../features/profile/application/profile_completion_provider.dart';
 import '../../features/discovery/presentation/discovery_page.dart';
 import '../../features/discovery/presentation/incoming_interests_page.dart';
@@ -149,6 +150,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/settings', builder: (_, __) => const AccountSettingsPage()),
       GoRoute(
+          path: '/settings/discovery',
+          builder: (_, __) => const DiscoveryPreferencesPage()),
+      GoRoute(
           path: '/settings/privacy',
           builder: (_, __) => const PrivacySettingsPage()),
       ShellRoute(
@@ -180,12 +184,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
           path: '/legal/privacy',
-          builder: (context, state) =>
-              const LegalPlaceholderPage(isPrivacy: true)),
+          builder: (context, state) => const LegalPage(isPrivacy: true)),
       GoRoute(
           path: '/legal/terms',
-          builder: (context, state) =>
-              const LegalPlaceholderPage(isPrivacy: false)),
+          builder: (context, state) => const LegalPage(isPrivacy: false)),
     ],
   );
 });

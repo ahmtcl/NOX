@@ -1,3 +1,4 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
@@ -8,6 +9,14 @@ import '../domain/match_repository.dart';
 
 final matchRepositoryProvider = Provider<MatchRepository>((ref) =>
     FirestoreMatchRepository(safety: ref.read(safetyRepositoryProvider)));
+
+/// Ends the match with the given member for both people.
+final endMatchProvider =
+    Provider<Future<void> Function(String otherUid)>((ref) => (otherUid) async {
+          await FirebaseFunctions.instanceFor(region: 'europe-west1')
+              .httpsCallable('endMatch')
+              .call<Object?>({'otherUid': otherUid});
+        });
 
 final matchControllerProvider =
     StreamNotifierProvider.autoDispose<MatchController, List<NoxMatch>>(

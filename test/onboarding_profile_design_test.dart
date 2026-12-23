@@ -29,11 +29,11 @@ class _Store implements OnboardingCompletionStore {
   Future<void> markCompleted() async => completed = true;
 }
 
-class _Draft implements ProfileSetupDraftStore {
+class DraftStore implements ProfileSetupDraftStore {
   ProfileSetupDraft value = ProfileSetupDraft(selections: {
     for (final q in profileQuestions)
       q.question: q.choices.take(q.minimum).map((c) => c.id).toSet(),
-  }, birthDate: DateTime.utc(1995, 6, 15));
+  }, birthDate: DateTime.utc(1995, 6, 15), displayName: 'Ada', gender: 'woman');
   int clears = 0;
   @override
   Future<ProfileSetupDraft> load() async => value;
@@ -80,7 +80,7 @@ class _Repository implements ProfileRepository {
 
 Future<GoRouter> _open(WidgetTester tester,
     {bool profile = false,
-    _Draft? draft,
+    DraftStore? draft,
     _Repository? repository,
     _Store? store,
     bool keyboard = false}) async {
@@ -100,7 +100,7 @@ Future<GoRouter> _open(WidgetTester tester,
   await tester.pumpWidget(ProviderScope(
       overrides: [
         onboardingCompletionStoreProvider.overrideWithValue(store ?? _Store()),
-        profileSetupDraftStoreProvider.overrideWithValue(draft ?? _Draft()),
+        profileSetupDraftStoreProvider.overrideWithValue(draft ?? DraftStore()),
         profileRepositoryProvider
             .overrideWithValue(repository ?? _Repository()),
         authControllerProvider.overrideWith(_Auth.new),
@@ -138,7 +138,7 @@ Future<void> _tap(WidgetTester tester, String text,
 }
 
 Future<void> _summary(WidgetTester tester) async {
-  for (var i = 0; i < 11; i++) {
+  for (var i = 0; i < 12; i++) {
     await _tap(tester, l.profileContinue);
   }
 }
@@ -179,7 +179,7 @@ void main() {
   testWidgets(
       'all ten categories and personal answer survive back navigation and reload',
       (tester) async {
-    final draft = _Draft();
+    final draft = DraftStore();
     await _open(tester, profile: true, draft: draft);
     expect(profileQuestions, hasLength(10));
     expect(find.byType(WelcomeBackground), findsOneWidget);
@@ -188,6 +188,13 @@ void main() {
       expect(find.byIcon(Icons.check_circle), findsNWidgets(q.minimum));
       await _tap(tester, l.profileContinue);
     }
+    expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('profileNameField')))
+            .controller!
+            .text,
+        'Ada');
+    await _tap(tester, l.profileContinue);
     await tester.enterText(find.byType(TextField), 'Mevcut kişisel yanıt');
     await tester.pumpAndSettle();
     await _tap(tester, l.profileBack);
@@ -200,7 +207,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await _open(tester, profile: true, draft: draft);
     expect(find.byIcon(Icons.check_circle), findsNWidgets(3));
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 11; i++) {
       await _tap(tester, l.profileContinue);
     }
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -209,7 +216,7 @@ void main() {
   testWidgets(
       'save sends draft, shows loading, clears draft and navigates on success',
       (tester) async {
-    final draft = _Draft();
+    final draft = DraftStore();
     final repository = _Repository()..pending = Completer<void>();
     await _open(tester, profile: true, draft: draft, repository: repository);
     await _summary(tester);
@@ -225,9 +232,30 @@ void main() {
     expect(draft.clears, 1);
     expect(find.text('home destination'), findsOneWidget);
   });
+  testWidgets('identity step needs a name and gender before continuing',
+      (tester) async {
+    final draft = DraftStore();
+    draft.value = ProfileSetupDraft(
+        selections: draft.value.selections, birthDate: draft.value.birthDate);
+    await _open(tester, profile: true, draft: draft);
+    for (var i = 0; i < 10; i++) {
+      await _tap(tester, l.profileContinue);
+    }
+    final next = find.widgetWithText(FilledButton, l.profileContinue);
+    expect(tester.widget<FilledButton>(next).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('profileNameField')), 'Deniz');
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(next).onPressed, isNull);
+    await tester.ensureVisible(find.text(l.profileGender('woman')).first);
+    await tester.tap(find.text(l.profileGender('woman')).first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+    expect(draft.value.displayName, 'Deniz');
+    expect(draft.value.gender, 'woman');
+  });
   testWidgets('save failure retains draft and permits successful retry',
       (tester) async {
-    final draft = _Draft();
+    final draft = DraftStore();
     final repository = _Repository()..fail = true;
     await _open(tester, profile: true, draft: draft, repository: repository);
     await _summary(tester);
@@ -252,7 +280,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await _open(tester, profile: profile, keyboard: profile);
       if (profile) {
-        for (var i = 0; i < 10; i++) {
+        for (var i = 0; i < 11; i++) {
           await _tap(tester, l.profileContinue);
         }
         await tester.ensureVisible(find.byType(TextField));

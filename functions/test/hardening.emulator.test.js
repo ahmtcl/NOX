@@ -8,7 +8,7 @@ const {getFirestore: adminFirestore, Timestamp} = require('firebase-admin/firest
 const {getAuth: adminAuth} = require('firebase-admin/auth');
 const {initializeApp, deleteApp} = require('firebase/app');
 const {getAuth, connectAuthEmulator, signInWithEmailAndPassword} = require('firebase/auth');
-const {getFirestore, connectFirestoreEmulator, doc, setDoc, updateDoc, serverTimestamp,
+const {getFirestore, connectFirestoreEmulator, doc, setDoc, updateDoc, serverTimestamp, writeBatch,
   Timestamp: ClientTimestamp, setLogLevel, terminate} = require('firebase/firestore');
 const {getStorage, connectStorageEmulator, ref, uploadBytes} = require('firebase/storage');
 const project = 'demo-nox';
@@ -88,6 +88,30 @@ test('only profiles with a recorded adult birth date can be discoverable', async
   await pub('a', {age: 25});
 });
 
+test('a legacy member becomes discoverable by adding a birth date once', async () => {
+  await db.doc('profiles/b').set({uid: 'b', createdAt: Timestamp.now(), updatedAt: Timestamp.now()});
+  await db.doc('publicProfiles/b').set({uid: 'b', discoveryEnabled: true, updatedAt: Timestamp.now()});
+  const edit = (birthDate, age) => {
+    const batch = writeBatch(clients.b.db);
+    batch.set(doc(clients.b.db, 'profiles/b'), {uid: 'b', birthDate, age, updatedAt: serverTimestamp()}, {merge: true});
+    batch.set(doc(clients.b.db, 'publicProfiles/b'), {uid: 'b', age, updatedAt: serverTimestamp()}, {merge: true});
+    return batch.commit();
+  };
+  await forbidden(edit(yearsAgo(17), 18));
+  await edit(yearsAgo(28), 28);
+  const shown = (await db.doc('publicProfiles/b').get()).data();
+  assert.equal(shown.age, 28); assert.equal(shown.discoveryEnabled, true);
+  await forbidden(edit(yearsAgo(29), 29));
+});
+
+test('a profile holds at most six photos', async () => {
+  await db.doc('profiles/a').set({uid: 'a', createdAt: Timestamp.now()});
+  const photos = n => Array.from({length: n}, (_, i) => `gs://demo-nox.appspot.com/users/a/photos/${i}.jpg`);
+  await updateDoc(doc(clients.a.db, 'profiles/a'), {photoUrls: photos(6)});
+  await forbidden(updateDoc(doc(clients.a.db, 'profiles/a'), {photoUrls: photos(7)}));
+  await forbidden(updateDoc(doc(clients.a.db, 'profiles/a'), {photoUrls: 'x'}));
+});
+
 test('clients cannot self-assert a verified email address', async () => {
   const u = doc(clients.a.db, 'users/a');
   const base = {uid: 'a', email: 'a@test.invalid', createdAt: serverTimestamp(), updatedAt: serverTimestamp()};
@@ -117,10 +141,29 @@ test('interactions are server-created and clients may only withdraw to pass', as
   await forbidden(updateDoc(own, {type: 'like'}));
 });
 
-test('storage accepts only owner images up to 5 MB', async () => {
+test('identity texts, gender, preferences and report details are bounded', async () => {
+  const p = doc(clients.a.db, 'profiles/a'), born = {birthDate: yearsAgo(30), age: 30};
+  await forbidden(setDoc(p, profile('a', {...born, displayName: 'x'.repeat(41)})));
+  await forbidden(setDoc(p, profile('a', {...born, bio: 'x'.repeat(501)})));
+  await forbidden(setDoc(p, profile('a', {...born, gender: 'anything'})));
+  await setDoc(p, profile('a', {...born, gender: 'woman', city: 'İzmir'}));
+  const prefs = doc(clients.a.db, 'preferences/a');
+  await forbidden(setDoc(prefs, {uid: 'a', preferredGender: 'x'}));
+  await forbidden(setDoc(prefs, {uid: 'a', preferredAgeRange: [16, 30]}));
+  await forbidden(setDoc(prefs, {uid: 'a', preferredAgeRange: [40, 30]}));
+  await setDoc(prefs, {uid: 'a', preferredGender: 'man', preferredAgeRange: [25, 40]});
+  const report = details => setDoc(doc(clients.a.db, `reports/${details.length}`), {reporterUid: 'a', reportedUid: 'b',
+    reason: 'spam', status: 'pending', createdAt: serverTimestamp(), details});
+  await forbidden(report('x'.repeat(501)));
+  await report('x'.repeat(500));
+});
+
+test('storage accepts only owner images up to 2 MB', async () => {
   const s = clients.a.storage, png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
   await uploadBytes(ref(s, 'users/a/photo.png'), png, {contentType: 'image/png'});
   await forbidden(uploadBytes(ref(clients.b.storage, 'users/a/photo.png'), png, {contentType: 'image/png'}));
+  // getRevealedPhoto cannot serve HEIC, so accepting it would strand the photo.
+  await forbidden(uploadBytes(ref(s, 'users/a/photo.heic'), png, {contentType: 'image/heic'}));
   await forbidden(uploadBytes(ref(s, 'users/a/script.html'), png, {contentType: 'text/html'}));
-  await forbidden(uploadBytes(ref(s, 'users/a/huge.jpg'), new Uint8Array(5 * 1024 * 1024 + 1), {contentType: 'image/jpeg'}));
+  await forbidden(uploadBytes(ref(s, 'users/a/huge.jpg'), new Uint8Array(2 * 1024 * 1024 + 1), {contentType: 'image/jpeg'}));
 });

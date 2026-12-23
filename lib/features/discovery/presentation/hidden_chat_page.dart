@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +9,11 @@ import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../splash/presentation/welcome_page.dart';
 import '../application/hidden_chat_controller.dart';
 import '../application/three_questions_controller.dart';
+import '../../match/presentation/match_identity.dart';
+import '../../safety/presentation/member_safety_actions.dart';
+import '../domain/anonymous_alias.dart';
 import '../domain/discovery_conversation_repository.dart';
+import '../domain/discovery_question_pool.dart';
 import 'profile_reveal_action.dart';
 
 class HiddenChatPage extends ConsumerStatefulWidget {
@@ -30,6 +36,14 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
     super.dispose();
   }
 
+  /// Fills the composer with a question; the member still decides to send it.
+  void _suggest() {
+    final questions = discoveryQuestionPool.questions;
+    final next = questions[Random().nextInt(questions.length)].text;
+    setState(() => _text.value = TextEditingValue(
+        text: next, selection: TextSelection.collapsed(offset: next.length)));
+  }
+
   @override
   void didUpdateWidget(HiddenChatPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -47,13 +61,33 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
     final chat = ref.watch(hiddenChatProvider(key));
     if (_draftKey != null && _draftKey != key) _text.clear();
     _draftKey = key;
+    final otherUid =
+        key.userUid == widget.userAUid ? widget.userBUid : widget.userAUid;
+    final access = ref.watch(matchIdentityProvider(key));
+    final identity = chat.hasError || access.isLoading || access.hasError
+        ? null
+        : access.valueOrNull;
     return OpeningTheme(
         child: Scaffold(
       appBar: AppBar(
           backgroundColor: WelcomePage.cream,
           foregroundColor: WelcomePage.navy,
-          title: const Text('Gizli Sohbet',
-              style: TextStyle(fontFamily: 'serif'))),
+          title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(identity?.profile.displayName ?? anonymousAlias(otherUid),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontFamily: 'serif')),
+                Text(identity == null ? 'Gizli Sohbet' : 'Profil açıldı',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12)),
+              ]),
+          actions: [
+            MemberSafetyActions(otherUid: otherUid, canEndMatch: true)
+          ]),
       body: Stack(children: [
         const Positioned.fill(child: WelcomeBackground()),
         SafeArea(
@@ -131,6 +165,12 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           ProfileRevealAction(sessionKey: key),
+                          Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                  onPressed: value.sending ? null : _suggest,
+                                  icon: const Icon(Icons.lightbulb_outline),
+                                  label: const Text('Soru öner'))),
                           TextField(
                               controller: _text,
                               enabled: !value.sending,

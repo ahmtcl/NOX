@@ -10,6 +10,9 @@ if(process.env.GCLOUD_PROJECT!==project || !process.env.FIRESTORE_EMULATOR_HOST 
 const app=initializeApp({projectId:project,storageBucket:`${project}.appspot.com`});
 const db=getFirestore(app),auth=getAuth(app),tokens={},ref=db.doc('discoverySessions/a_b'),privateRef=ref.collection('serverPrivate').doc('reveal');
 const time=Timestamp.fromMillis(1000);
+// Turned 28 on 1 January this year, whatever day the test runs.
+const born=Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear()-28,0,1)));
+async function say(user,count,from=0) {for(let i=from;i<from+count;i++) await db.doc(`discoveryConversations/discovery_a_b/messages/${user}${i}`).set({senderUid:user,text:'Merhaba'});}
 const fresh={userAUid:'a',userBUid:'b',status:'hiddenChat',questionIds:['character_001','lifestyle_001','connection_001'],currentQuestionIndex:2,userAWantsReveal:false,userBWantsReveal:false,createdAt:time,updatedAt:time};
 const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6AgsAAAAASUVORK5CYII=','base64');
 async function call(name,user,data={sessionId:'a_b'}) {
@@ -17,6 +20,7 @@ async function call(name,user,data={sessionId:'a_b'}) {
   return {status:r.status,...await r.json()};
 }
 function ok(r) {assert.equal(r.status,200,JSON.stringify(r));return r.result;}
+const core=({requested,revealed})=>({requested,revealed});
 function denied(r) {assert.equal(r.status,403,JSON.stringify(r));}
 async function read(path,user,method='GET',body) {
   return fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${project}/databases/(default)/documents/${path}`,{method,headers:{Authorization:`Bearer ${tokens[user]}`,'Content-Type':'application/json'},body:body ? JSON.stringify(body) : undefined});
@@ -33,15 +37,16 @@ beforeEach(async()=>{
   const r=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`,{method:'DELETE'});assert.equal(r.status,200);
   await ref.set(fresh);
   await db.doc('profiles/a').set({uid:'a',displayName:'Ece',photoUrls:[]});
-  await db.doc('profiles/b').set({uid:'b',displayName:'Deniz',age:28,city:'İstanbul',bio:'Kitap ve müzik',photoUrls:[`gs://${project}.appspot.com/users/b/photo.png`],birthDate:time,personalAnswer:'secret'});
+  await db.doc('profiles/b').set({uid:'b',displayName:'Deniz',age:28,city:'İstanbul',bio:'Kitap ve müzik',photoUrls:[`gs://${project}.appspot.com/users/b/photo.png`],birthDate:born,personalAnswer:'secret'});
   await db.doc('publicProfiles/b').set({uid:'b',displayName:'Deniz',bio:'private bio',photoUrls:['https://secret-token.invalid'],age:28,discoveryEnabled:true});
+  await say('a',5);await say('b',5);
 });
 after(()=>deleteApp(app));
 test('unilateral request is hidden in document reads, public snapshots and callable responses',async()=>{
   const original=(await ref.get()).data();
-  assert.deepEqual(ok(await call('requestProfileReveal','a')),{requested:true,revealed:false});
+  assert.deepEqual(core(ok(await call('requestProfileReveal','a'))),{requested:true,revealed:false});
   assert.deepEqual((await ref.get()).data(),original);
-  assert.deepEqual(ok(await call('getProfileRevealState','b')),{requested:false,revealed:false});
+  assert.deepEqual(core(ok(await call('getProfileRevealState','b'))),{requested:false,revealed:false});
   assert.equal((await read('discoverySessions/a_b','b')).status,200);
   for(const user of ['a','b','x']) assert.equal((await read('discoverySessions/a_b/serverPrivate/reveal',user)).status,403);
   const list=ok(await call('listDiscoverySessions','b',{}));
@@ -49,9 +54,9 @@ test('unilateral request is hidden in document reads, public snapshots and calla
 });
 test('second independent consent reveals atomically and repeated calls are idempotent',async()=>{
   ok(await call('requestProfileReveal','a'));
-  assert.deepEqual(ok(await call('requestProfileReveal','b')),{requested:true,revealed:true});
+  assert.deepEqual(core(ok(await call('requestProfileReveal','b'))),{requested:true,revealed:true});
   const saved=(await ref.get()).data();assert.equal(saved.status,'revealed');
-  for(const user of ['a','b']) assert.deepEqual(ok(await call('getProfileRevealState',user)),{requested:true,revealed:true});
+  for(const user of ['a','b']) assert.deepEqual(core(ok(await call('getProfileRevealState',user))),{requested:true,revealed:true});
   ok(await call('requestProfileReveal','a'));ok(await call('requestProfileReveal','b'));
   assert.deepEqual((await ref.get()).data(),saved);
   assert.deepEqual((await privateRef.get()).data(),{userAWantsReveal:true,userBWantsReveal:true});
@@ -59,11 +64,11 @@ test('second independent consent reveals atomically and repeated calls are idemp
 test('simultaneous requests preserve a single mutual result',async()=>{
   (await Promise.all(['a','b','a','b'].map(user=>call('requestProfileReveal',user)))).forEach(ok);
   assert.equal((await ref.get()).data().status,'revealed');
-  assert.deepEqual(ok(await call('getProfileRevealState','a')),{requested:true,revealed:true});
+  assert.deepEqual(core(ok(await call('getProfileRevealState','a'))),{requested:true,revealed:true});
 });
 test('repeated unilateral consent does not rewrite records or public timestamps',async()=>{
   ok(await call('requestProfileReveal','a'));const saved=(await privateRef.get()).data();
-  for(let i=0;i<3;i++) assert.deepEqual(ok(await call('requestProfileReveal','a')),{requested:true,revealed:false});
+  for(let i=0;i<3;i++) assert.deepEqual(core(ok(await call('requestProfileReveal','a'))),{requested:true,revealed:false});
   assert.deepEqual((await privateRef.get()).data(),saved);assert.deepEqual((await ref.get()).data(),fresh);
 });
 test('forged actor, third party, unauthenticated caller and unknown session are denied',async()=>{
@@ -136,4 +141,49 @@ test('closure after mutual reveal denies all protected data and keeps history',a
   await ref.update({status:'closed'});
   for(const name of ['requestProfileReveal','getProfileRevealState','getRevealedProfile']) denied(await call(name,'a'));
   denied(await call('getRevealedPhoto','a',{sessionId:'a_b',index:0}));
+});
+test('photos stay closed until both people have sent five messages',async()=>{
+  await db.recursiveDelete(db.collection('discoveryConversations/discovery_a_b/messages'));
+  await say('a',5);await say('b',4);
+  const state=ok(await call('getProfileRevealState','a'));
+  assert.deepEqual(state,{requested:false,revealed:false,ownMessages:5,otherMessages:4,requiredMessages:5});
+  assert.equal((await call('requestProfileReveal','a')).status,400);
+  assert.equal((await privateRef.get()).exists,false);
+  await say('b',1,4);
+  assert.equal(ok(await call('requestProfileReveal','a')).requested,true);
+  // One person's request still never leaks through the progress numbers.
+  assert.deepEqual(core(ok(await call('getProfileRevealState','b'))),{requested:false,revealed:false});
+});
+const years=n=>Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear()-n,0,1)));
+async function person(id,age,gender,preferences) {
+  await db.doc(`profiles/${id}`).set({uid:id,birthDate:years(age),...(gender ? {gender} : {})});
+  // A stale stored age must not win over the birth date.
+  await db.doc(`publicProfiles/${id}`).set({uid:id,discoveryEnabled:true,age:20});
+  if(preferences) await db.doc(`preferences/${id}`).set({uid:id,...preferences});
+}
+const listed=async(user,extra={})=>ok(await call('getAnonymousProfiles',user,{limit:30,...extra})).profiles;
+test('discovery respects both people\'s gender and age preferences',async()=>{
+  await db.doc('publicProfiles/b').delete();
+  await person('a',30,'woman',{preferredGender:'man',preferredAgeRange:[25,40]});
+  await person('fits',35,'man',{preferredGender:'woman',preferredAgeRange:[28,80]});
+  await person('open',33,'man');
+  await person('wrongGender',33,'woman');
+  await person('tooOld',55,'man');
+  await person('wantsMen',33,'man',{preferredGender:'man'});
+  await person('wantsYounger',33,'man',{preferredAgeRange:[18,25]});
+  const result=await listed('a');
+  assert.deepEqual(result.map(p=>p.uid),['fits','open']);
+  assert.equal(result[0].age,35);
+  for(const p of result) assert.ok(!('gender' in p) && !('birthDate' in p));
+});
+test('discovery skips answered people and keeps reading past filtered pages',async()=>{
+  await db.doc('publicProfiles/b').delete();
+  await person('a',30);
+  for(let i=0;i<40;i++) {
+    const id=`p${String(i).padStart(2,'0')}`;await person(id,30);
+    await db.doc(`interactions/a_${id}`).set({fromUid:'a',toUid:id,type:'pass'});
+  }
+  await person('z',30);
+  const page=ok(await call('getAnonymousProfiles','a',{limit:10}));
+  assert.deepEqual(page.profiles.map(p=>p.uid),['z']);assert.equal(page.nextCursor,null);
 });

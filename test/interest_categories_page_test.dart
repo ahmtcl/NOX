@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/features/discovery/application/discovery_controller.dart';
+import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:nox/app.dart';
 import 'package:nox/core/routing/app_router.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
@@ -71,7 +73,7 @@ Future<ProviderContainer> _start(WidgetTester tester,
 
 void main() {
   testWidgets(
-      'categories route is read-only and distinct from incoming interests',
+      'categories route picks a filter and stays distinct from incoming interests',
       (tester) async {
     final container = await _start(tester);
     await tester.pumpAndSettle();
@@ -85,12 +87,17 @@ void main() {
     expect(find.byType(Image), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
-    expect(find.text('Görsel bekleniyor'), findsNWidgets(8));
+    await tester.ensureVisible(find.text('Kitap'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kitap'));
+    await tester.pumpAndSettle();
+    expect(container.read(discoveryInterestProvider), 'Kitap');
     container.read(appRouterProvider).go('/discovery/interests');
     await tester.pumpAndSettle();
     expect(find.byType(IncomingInterestsPage), findsOneWidget);
     expect(find.byType(InterestCategoriesPage), findsNothing);
-    expect(find.text('Ada'), findsOneWidget);
+    expect(find.text('Ada'), findsNothing);
+    expect(find.text(anonymousAlias('b')), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(find.byType(CircleAvatar), findsNothing);
   });
@@ -112,12 +119,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-        home: const InterestCategoriesPage(),
-        builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(2)),
-            child: child!)));
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            home: const InterestCategoriesPage(),
+            builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2)),
+                child: child!))));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Yemek'));
     await tester.pumpAndSettle();

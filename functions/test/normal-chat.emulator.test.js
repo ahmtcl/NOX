@@ -93,6 +93,11 @@ beforeEach(async () => {
   const r = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
   assert.equal(r.status, 200);
   await db.doc('serverSecurity/normalChat').set({canonicalBlocksReady: true});
+  for (const uid of ['a', 'b', 'x']) await db.doc(`publicProfiles/${uid}`).set({uid, discoveryEnabled: true, age: 30});
+  // The open chat exists only after the mutual reveal.
+  await db.doc('discoverySessions/a_b').set({userAUid: 'a', userBUid: 'b', status: 'revealed',
+    questionIds: ['character_001', 'lifestyle_001', 'connection_001'], currentQuestionIndex: 2,
+    userAWantsReveal: true, userBWantsReveal: true, createdAt: Timestamp.now(), updatedAt: Timestamp.now()});
 });
 after(async () => {
   for (const c of Object.values(clients)) { await terminate(c.db); await deleteApp(c.app); }
@@ -241,6 +246,21 @@ test('Conversation needs active canonical Match and reciprocal authoritative int
   await ref.set({userAUid: 'a', userBUid: 'b', status: 'active'});
   await db.doc('interactions/b_a').delete();
   denied(await call('createNormalConversation'));
+});
+test('Conversation stays closed until the mutual reveal', async () => {
+  await interests(); ok(await call('createNormalMatch'));
+  for (const status of ['questions', 'hiddenChat', 'closed']) {
+    await db.doc('discoverySessions/a_b').update({status});
+    denied(await call('createNormalConversation'));
+  }
+  await db.doc('discoverySessions/a_b').delete();
+  denied(await call('createNormalConversation'));
+  assert.equal((await db.collection('conversations').get()).size, 0);
+});
+test('interest in a deleted or made-up account is refused', async () => {
+  await db.doc('publicProfiles/b').delete();
+  denied(await submit('a'));
+  assert.equal((await db.collection('interactions').get()).size, 0);
 });
 test('concurrent Conversation calls preserve deterministic ID and existing history', async () => {
   await interests(); ok(await call('createNormalMatch'));

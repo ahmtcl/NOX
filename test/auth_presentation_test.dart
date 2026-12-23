@@ -32,10 +32,15 @@ class _Auth extends AuthController {
   Future<void> signInWithApple() async {
     calls.add('apple');
   }
+
+  @override
+  Future<void> register(String email, String password) async {
+    calls.add('register|$email|$password');
+  }
 }
 
 Future<(_Auth, GoRouter)> _open(WidgetTester tester,
-    {bool register = false, bool keyboard = false}) async {
+    {bool register = false, bool keyboard = false, bool apple = true}) async {
   final auth = _Auth();
   final router = GoRouter(
       initialLocation: register ? '/auth/register' : '/auth/login',
@@ -52,7 +57,10 @@ Future<(_Auth, GoRouter)> _open(WidgetTester tester,
       ]);
   addTearDown(router.dispose);
   await tester.pumpWidget(ProviderScope(
-      overrides: [authControllerProvider.overrideWith(() => auth)],
+      overrides: [
+        authControllerProvider.overrideWith(() => auth),
+        appleSignInAvailableProvider.overrideWithValue(apple),
+      ],
       child: MaterialApp.router(
         theme: NoxTheme.dark,
         routerConfig: router,
@@ -106,7 +114,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       final buttons = tester.widgetList<ButtonStyleButton>(
           find.byWidgetPredicate((widget) => widget is OutlinedButton));
-      expect(buttons.where((button) => button.onPressed == null).length, 2);
+      expect(buttons.where((button) => button.onPressed == null).length,
+          register ? 3 : 2);
       expect(find.byType(CircularProgressIndicator), findsWidgets);
       auth.emit(const AuthState.error('networkError'));
       await tester.pumpAndSettle();
@@ -179,17 +188,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/auth/login');
   });
-  testWidgets(
-      'phone registration visibly remains unavailable and reports existing message',
+  testWidgets('e-mail registration validates before creating an account',
       (tester) async {
     final (auth, _) = await _open(tester, register: true);
     final l = AppLocalizations(const Locale('tr'));
-    expect(find.text(l.phoneRegistrationSoon), findsOneWidget);
-    await _tap(tester, find.text(l.continueWithPhone));
+    expect(find.byType(TextFormField), findsNothing);
+    await _tap(tester, find.text(l.continueWithEmail));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    expect(fields, findsNWidgets(3));
+    final submit = find.byType(FilledButton);
+    await tester.enterText(fields.at(0), 'a@example.com');
+    await tester.enterText(fields.at(1), 'short');
+    await tester.enterText(fields.at(2), 'short');
+    await _tap(tester, submit);
     await tester.pumpAndSettle();
     expect(auth.calls, isEmpty);
-    expect(find.text(l.phoneRegistrationSoon), findsNWidgets(2));
+    await tester.enterText(fields.at(1), 'Guclu-Sifre-42');
+    await tester.enterText(fields.at(2), 'Guclu-Sifre-43');
+    await _tap(tester, submit);
+    await tester.pumpAndSettle();
+    expect(auth.calls, isEmpty);
+    await tester.enterText(fields.at(2), 'Guclu-Sifre-42');
+    await _tap(tester, submit);
+    await tester.pumpAndSettle();
+    expect(auth.calls, ['register|a@example.com|Guclu-Sifre-42']);
   });
+  for (final register in [false, true]) {
+    testWidgets('Apple is hidden where it cannot work (register: $register)',
+        (tester) async {
+      await _open(tester, register: register, apple: false);
+      final l = AppLocalizations(const Locale('tr'));
+      expect(find.text(l.continueWithApple), findsNothing);
+      expect(find.text(l.continueWithGoogle), findsOneWidget);
+    });
+  }
   for (final register in [false, true]) {
     testWidgets(
         '${register ? 'register' : 'login'} still follows verified and unverified auth outcomes',

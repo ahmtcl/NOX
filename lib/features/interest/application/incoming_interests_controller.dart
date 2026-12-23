@@ -26,7 +26,19 @@ class IncomingInterestsController
     extends AsyncNotifier<IncomingInterestsState> {
   Object? _cursor;
   @override
-  Future<IncomingInterestsState> build() => _load();
+  Future<IncomingInterestsState> build() {
+    ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+    return _load();
+  }
+
+  void remove(String uid) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData(IncomingInterestsState(
+        items: current.items.where((i) => i.profile.uid != uid).toList(),
+        hasMore: current.hasMore));
+  }
+
   Future<IncomingInterestsState> _load({bool more = false}) async {
     final uid = ref.read(authControllerProvider).user?.id;
     if (uid == null) return const IncomingInterestsState();

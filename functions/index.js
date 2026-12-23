@@ -85,3 +85,4 @@ exports.listDiscoverySessions = onCall(options, async request => {
 Object.assign(exports, require('./reveal'));
 Object.assign(exports, require('./normal-chat')({options, uid, validUid, input}));
 Object.assign(exports, require('./normal-chat')({options, uid, validUid, input}));
+Object.assign(exports, require('./account')({options, uid, validUid, input}));

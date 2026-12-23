@@ -7,7 +7,8 @@ import '../domain/chat_repository.dart';
 import '../../match/presentation/match_identity.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../splash/presentation/welcome_page.dart';
-import 'chat_safety_actions.dart';
+import '../../safety/presentation/member_safety_actions.dart';
+import '../../discovery/domain/anonymous_alias.dart';
 
 bool _accessFailed(ChatState state) =>
     state.error != null &&
@@ -70,11 +71,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         backgroundColor: WelcomePage.cream,
         foregroundColor: WelcomePage.navy,
         leading: const BackButton(),
-        title: Text(identity?.profile.displayName ?? 'Anonim katılımcı',
+        title: Text(
+            identity?.profile.displayName ?? anonymousAlias(session.otherUid),
             style: const TextStyle(fontFamily: 'serif'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis),
-        actions: [ChatSafetyActions(session: session)],
+        actions: [
+          MemberSafetyActions(otherUid: session.otherUid, canEndMatch: true)
+        ],
       ),
       body: SafeArea(
           child: Column(
@@ -120,9 +124,17 @@ class _Body extends ConsumerWidget {
     if (state.messages.isEmpty) {
       return const Center(child: Text('Henüz mesaj yok.'));
     }
+    // Messages arrive newest first; a reversed list keeps the latest one at the
+    // bottom, next to the composer.
     return ListView(
+      reverse: true,
       padding: const EdgeInsets.all(16),
       children: [
+        for (final message in state.messages)
+          _MessageItem(
+            message: message,
+            isOwn: message.senderUid == session.currentUserUid,
+          ),
         if (state.hasMore)
           Center(
             child: TextButton(
@@ -135,11 +147,6 @@ class _Body extends ConsumerWidget {
                   ? 'Yükleniyor...'
                   : 'Daha eski mesajları yükle'),
             ),
-          ),
-        for (final message in state.messages)
-          _MessageItem(
-            message: message,
-            isOwn: message.senderUid == session.currentUserUid,
           ),
       ],
     );

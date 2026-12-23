@@ -18,6 +18,13 @@ class ProfileChoice {
   final String emoji;
 }
 
+/// Stored ids. Keep in sync with `validIdentity` and `validPreferences` in
+/// firestore.rules and `wants` in functions/reveal.js.
+const profileGenders = ['woman', 'man', 'nonbinary'];
+const genderPreferences = ['woman', 'man', 'everyone'];
+const maximumNameLength = 40;
+const maximumCityLength = 60;
+
 /// NOX is adults-only. Keep in sync with `isAdultBirthDate` in firestore.rules.
 const minimumUserAge = 18;
 
@@ -40,11 +47,22 @@ class ProfileSetupDraft {
     this.selections = const {},
     this.personalAnswer = '',
     this.birthDate,
+    this.displayName = '',
+    this.city = '',
+    this.gender,
+    this.preferredGender = 'everyone',
   });
 
   final Map<ProfileQuestion, Set<String>> selections;
   final String personalAnswer;
   final DateTime? birthDate;
+  final String displayName, city, preferredGender;
+  final String? gender;
+
+  bool get hasIdentity =>
+      displayName.trim().isNotEmpty &&
+      profileGenders.contains(gender) &&
+      isAdultBirthDate(birthDate);
 
   Set<String> choicesFor(ProfileQuestion question) =>
       selections[question] ?? const <String>{};
@@ -53,11 +71,19 @@ class ProfileSetupDraft {
     Map<ProfileQuestion, Set<String>>? selections,
     String? personalAnswer,
     DateTime? birthDate,
+    String? displayName,
+    String? city,
+    String? gender,
+    String? preferredGender,
   }) =>
       ProfileSetupDraft(
         selections: selections ?? this.selections,
         personalAnswer: personalAnswer ?? this.personalAnswer,
         birthDate: birthDate ?? this.birthDate,
+        displayName: displayName ?? this.displayName,
+        city: city ?? this.city,
+        gender: gender ?? this.gender,
+        preferredGender: preferredGender ?? this.preferredGender,
       );
 
   Map<String, dynamic> toJson() => {
@@ -66,6 +92,10 @@ class ProfileSetupDraft {
             entry.key.name: entry.value.toList(),
         },
         'personalAnswer': personalAnswer,
+        'displayName': displayName,
+        'city': city,
+        if (gender != null) 'gender': gender,
+        'preferredGender': preferredGender,
         if (birthDate != null)
           'birthDate':
               '${birthDate!.year.toString().padLeft(4, '0')}-${birthDate!.month.toString().padLeft(2, '0')}-${birthDate!.day.toString().padLeft(2, '0')}',
@@ -90,10 +120,18 @@ class ProfileSetupDraft {
     return ProfileSetupDraft(
       selections: selections,
       personalAnswer: json['personalAnswer'] as String? ?? '',
+      displayName: json['displayName'] as String? ?? '',
+      city: json['city'] as String? ?? '',
+      gender: profileGenders.contains(json['gender'])
+          ? json['gender'] as String
+          : null,
+      preferredGender: genderPreferences.contains(json['preferredGender'])
+          ? json['preferredGender'] as String
+          : 'everyone',
       birthDate: parsedBirthDate == null
           ? null
-          : DateTime.utc(parsedBirthDate.year, parsedBirthDate.month,
-              parsedBirthDate.day),
+          : DateTime.utc(
+              parsedBirthDate.year, parsedBirthDate.month, parsedBirthDate.day),
     );
   }
 }

@@ -16,6 +16,8 @@ void main() {
         ProfileQuestion.personality: {'curious', 'kind', 'bold'}
       },
       personalAnswer: 'Hello NOX',
+      displayName: 'Ada',
+      gender: 'woman',
       birthDate: DateTime.utc(1995, 6, 15));
 
   group('Profile models', () {
@@ -77,7 +79,10 @@ void main() {
     test('refuses to save a profile without an adult birth date', () async {
       for (final birthDate in [null, DateTime.now()]) {
         final store = _FakeStore(ProfileSetupDraft(
-            selections: draft.selections, birthDate: birthDate));
+            selections: draft.selections,
+            birthDate: birthDate,
+            displayName: 'Ada',
+            gender: 'woman'));
         final repository = _FakeRepository();
         final container = _container(store, repository);
         addTearDown(container.dispose);

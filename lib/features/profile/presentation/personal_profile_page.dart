@@ -10,6 +10,7 @@ import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../splash/presentation/welcome_page.dart';
 import '../application/personal_profile_provider.dart';
 import '../domain/profile_setup_catalog.dart';
+import 'profile_photo_section.dart';
 
 class PersonalProfileFrame extends StatelessWidget {
   const PersonalProfileFrame(
@@ -112,18 +113,20 @@ class PersonalProfilePage extends ConsumerWidget {
                             child: Icon(Icons.person_outline,
                                 color: WelcomePage.navy,
                                 size: 42,
-                                semanticLabel:
-                                    'Profil fotoğrafı placeholder'))),
-                    const SizedBox(height: 12),
-                    const Center(
-                        child: Text('Fotoğraf yönetimi henüz kullanılamıyor.')),
+                                semanticLabel: 'Profil simgesi'))),
                     const SizedBox(height: 24),
+                    if (p.displayName?.isNotEmpty == true)
+                      ProfileInfoCard(title: 'Ad', value: p.displayName!),
+                    FilledButton(
+                        onPressed: () => context.push('/profile/edit'),
+                        child: const Text('Profilini Düzenle')),
                     TextButton.icon(
                         onPressed: () => context.push('/premium'),
                         icon: const Icon(Icons.workspace_premium_outlined),
                         label: const Text('Premium')),
-                    if (p.displayName?.isNotEmpty == true)
-                      ProfileInfoCard(title: 'Ad', value: p.displayName!),
+                    const SizedBox(height: 12),
+                    ProfilePhotoSection(references: p.photoUrls ?? const []),
+                    const SizedBox(height: 24),
                     if (p.age != null)
                       ProfileInfoCard(title: 'Yaş', value: '${p.age}'),
                     if (p.birthDate != null)
@@ -131,13 +134,14 @@ class PersonalProfilePage extends ConsumerWidget {
                           title: 'Doğum tarihi',
                           value:
                               '${p.birthDate!.day}.${p.birthDate!.month}.${p.birthDate!.year}'),
+                    if (p.gender != null)
+                      ProfileInfoCard(
+                          title: l.profileGenderLabel,
+                          value: l.profileGender(p.gender!)),
                     if (p.city?.isNotEmpty == true)
                       ProfileInfoCard(title: 'Şehir', value: p.city!),
                     if (p.bio?.isNotEmpty == true)
                       ProfileInfoCard(title: 'Hakkımda', value: p.bio!),
-                    FilledButton(
-                        onPressed: () => context.push('/profile/edit'),
-                        child: const Text('Profilini Düzenle')),
                     const SizedBox(height: 24),
                     for (var i = 0; i < profileQuestions.length; i++)
                       ProfileInfoCard(

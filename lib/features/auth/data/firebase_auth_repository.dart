@@ -40,7 +40,11 @@ class FirebaseAuthRepository implements AuthRepository {
         password: password,
       ),
     );
-    await sendEmailVerification();
+    try {
+      await sendEmailVerification();
+    } on AuthFailure {
+      // The account exists; the verification page offers to send it again.
+    }
   }
 
   @override
@@ -67,7 +71,15 @@ class FirebaseAuthRepository implements AuthRepository {
       );
 
   @override
-  Future<void> signOut() => _guard(() => _firebaseAuth.signOut());
+  Future<void> signOut() => _guard(() async {
+        // Otherwise the next Google sign-in silently reuses this account.
+        try {
+          await _googleSignIn.signOut();
+        } catch (_) {
+          // Not signed in with Google, or Google is unavailable.
+        }
+        await _firebaseAuth.signOut();
+      });
 
   @override
   Future<void> signInWithGoogle() => _guard(() async {

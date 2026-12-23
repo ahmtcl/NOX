@@ -33,6 +33,23 @@ class SafetyController extends Notifier<AsyncValue<void>> {
     }
   }
 
+  Future<bool> unblock(BlockedUser value) async {
+    if (_busy) return false;
+    _busy = true;
+    state = const AsyncLoading();
+    try {
+      await ref.read(safetyRepositoryProvider).unblockUser(value);
+      state = const AsyncData(null);
+      ref.invalidate(blockedUserIdsProvider);
+      return true;
+    } on SafetyFailure {
+      state = const AsyncError(SafetyFailure('saveFailed'), StackTrace.empty);
+      return false;
+    } finally {
+      _busy = false;
+    }
+  }
+
   Future<bool> report(UserReport value, {bool alsoBlock = false}) async {
     if (_busy) return false;
     _busy = true;

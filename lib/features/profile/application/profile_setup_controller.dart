@@ -54,6 +54,11 @@ class ProfileSetupSaveController extends Notifier<ProfileSetupSaveState> {
           errorCode: 'underage');
       return false;
     }
+    if (!draft.hasIdentity) {
+      state = const ProfileSetupSaveState(ProfileSaveStatus.error,
+          errorCode: 'incomplete');
+      return false;
+    }
     final auth = ref.read(authControllerProvider);
     if (auth.status != AuthStatus.authenticated || auth.user?.id != user.id) {
       state = const ProfileSetupSaveState(ProfileSaveStatus.error,
@@ -124,6 +129,17 @@ class ProfileSetupController extends AsyncNotifier<ProfileSetupDraft> {
             birthDate:
                 DateTime.utc(birthDate.year, birthDate.month, birthDate.day)),
       );
+
+  Future<void> setIdentity(
+          {String? displayName,
+          String? city,
+          String? gender,
+          String? preferredGender}) =>
+      _save((state.valueOrNull ?? const ProfileSetupDraft()).copyWith(
+          displayName: displayName,
+          city: city,
+          gender: gender,
+          preferredGender: preferredGender));
 
   Future<void> _save(ProfileSetupDraft next) async {
     state = AsyncData(next);

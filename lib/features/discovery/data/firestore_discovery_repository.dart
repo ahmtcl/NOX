@@ -60,8 +60,13 @@ class FirestoreDiscoveryRepository implements DiscoveryRepository {
       Set<String> uids) async {
     if (uids.isEmpty) return {};
     try {
-      final profiles =
-          _profiles(await _anonymous({'uids': uids.take(10).toList()}));
+      // The gateway answers at most ten ids per call.
+      final ids = uids.toList();
+      final pages = await Future.wait([
+        for (var i = 0; i < ids.length; i += 10)
+          _anonymous({'uids': ids.skip(i).take(10).toList()})
+      ]);
+      final profiles = pages.expand(_profiles);
       return {for (final profile in profiles) profile.uid: profile};
     } on FirebaseException catch (e) {
       throw DiscoveryFailure(

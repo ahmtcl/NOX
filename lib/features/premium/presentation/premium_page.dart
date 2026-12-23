@@ -62,7 +62,7 @@ class PremiumPage extends ConsumerWidget {
       const ProfileInfoCard(
           title: 'Satın alma durumu',
           value:
-              'Ödeme entegrasyonu ve sunucudan hesap hakkı doğrulaması henüz mevcut değil. Bu ekrandan satın alma yapılamaz.'),
+              'Premium henüz satışta değil. Satışa açıldığında buradan alabileceksin.'),
       const ProfileInfoCard(
           title: 'Gizlilik',
           value:

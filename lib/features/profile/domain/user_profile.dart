@@ -48,6 +48,7 @@ class UserProfile {
     this.bio,
     this.birthDate,
     this.age,
+    this.gender,
     this.city,
     this.photoUrls,
     this.personalityTraits,
@@ -66,7 +67,7 @@ class UserProfile {
   });
 
   final String uid;
-  final String? displayName, bio, city, personalAnswer;
+  final String? displayName, bio, city, gender, personalAnswer;
   final DateTime? birthDate, createdAt, updatedAt;
   final int? age;
   final List<String>? photoUrls,
@@ -84,6 +85,10 @@ class UserProfile {
   factory UserProfile.fromSetupDraft(String uid, ProfileSetupDraft draft) =>
       UserProfile(
         uid: uid,
+        displayName:
+            draft.displayName.trim().isEmpty ? null : draft.displayName.trim(),
+        city: draft.city.trim().isEmpty ? null : draft.city.trim(),
+        gender: draft.gender,
         birthDate: draft.birthDate,
         age: draft.birthDate == null
             ? null
@@ -109,6 +114,7 @@ class UserProfile {
         if (bio != null) 'bio': bio,
         if (birthDate != null) 'birthDate': Timestamp.fromDate(birthDate!),
         if (age != null) 'age': age,
+        if (gender != null) 'gender': gender,
         if (city != null) 'city': city,
         if (photoUrls != null) 'photoUrls': photoUrls,
         if (personalityTraits != null) 'personalityTraits': personalityTraits,
@@ -131,8 +137,10 @@ class UserProfile {
         uid: data['uid'] as String,
         displayName: data['displayName'] as String?,
         bio: data['bio'] as String?,
-        birthDate: _date(data['birthDate']),
+        // Calendar date stored at UTC midnight; never shift it by time zone.
+        birthDate: _date(data['birthDate'])?.toUtc(),
         age: data['age'] as int?,
+        gender: data['gender'] as String?,
         city: data['city'] as String?,
         photoUrls: _strings(data['photoUrls']),
         personalityTraits: _strings(data['personalityTraits']),

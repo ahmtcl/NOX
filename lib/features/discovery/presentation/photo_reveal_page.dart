@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../splash/presentation/welcome_page.dart';
+import '../../safety/presentation/member_safety_actions.dart';
 import '../application/profile_reveal_controller.dart';
 import '../application/three_questions_controller.dart';
 import '../domain/discovery_session.dart';
@@ -35,7 +36,12 @@ class PhotoRevealPage extends ConsumerWidget {
                 title: const Text('Profil Açıldı',
                     style: TextStyle(fontFamily: 'serif')),
                 backgroundColor: WelcomePage.cream,
-                foregroundColor: WelcomePage.navy),
+                foregroundColor: WelcomePage.navy,
+                actions: [
+                  MemberSafetyActions(
+                      otherUid: key.userUid == userAUid ? userBUid : userAUid,
+                      canEndMatch: true)
+                ]),
             body: Stack(children: [
               const Positioned.fill(child: WelcomeBackground()),
               SafeArea(

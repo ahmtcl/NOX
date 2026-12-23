@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,8 +9,11 @@ import '../../auth/domain/auth_user.dart';
 import '../application/personal_profile_provider.dart';
 import '../application/profile_setup_controller.dart';
 import '../domain/profile_setup_catalog.dart';
+import '../domain/profile_setup_draft.dart';
 import '../domain/user_profile.dart';
+import 'birth_date_picker.dart';
 import 'personal_profile_page.dart';
+import 'profile_option_chips.dart';
 import '../../splash/presentation/welcome_page.dart';
 
 class ProfileEditPage extends ConsumerWidget {
@@ -55,6 +59,8 @@ class _EditorState extends ConsumerState<_Editor> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _name, _city, _bio, _answer;
   late final List<Set<String>> _answers;
+  DateTime? _birthDate;
+  String? _gender;
   bool _saving = false;
   String? _error;
   @override
@@ -65,6 +71,7 @@ class _EditorState extends ConsumerState<_Editor> {
     _city = TextEditingController(text: p.city ?? '');
     _bio = TextEditingController(text: p.bio ?? '');
     _answer = TextEditingController(text: p.personalAnswer ?? '');
+    _gender = p.gender;
     _answers = profileAnswers(p).map((a) => {...?a}).toList();
   }
 
@@ -85,9 +92,15 @@ class _EditorState extends ConsumerState<_Editor> {
       _saving = true;
       _error = null;
     });
-    // Merge only supported fields; keep photo references and existing birth date/age intact.
+    // Merge only supported fields; an existing birth date/age stays intact.
     final data = widget.profile.toFirestore();
+    final birthDate = _birthDate;
     data.addAll({
+      if (widget.profile.birthDate == null && birthDate != null) ...{
+        'birthDate': Timestamp.fromDate(birthDate),
+        'age': ageOn(birthDate, DateTime.now().toUtc()),
+      },
+      if (_gender != null) 'gender': _gender,
       'displayName': _name.text.trim(),
       'city': _city.text.trim(),
       'bio': _bio.text.trim(),
@@ -136,8 +149,50 @@ class _EditorState extends ConsumerState<_Editor> {
                   enabled: !_saving,
                   minLines: 1,
                   maxLines: field.$1 == 'Hakkımda' ? 5 : 1,
+                  maxLength: switch (field.$1) {
+                    'Ad' => maximumNameLength,
+                    'Şehir' => maximumCityLength,
+                    _ => 500
+                  },
+                  validator: (value) =>
+                      field.$1 == 'Ad' && (value ?? '').trim().isEmpty
+                          ? l.requiredField
+                          : null,
                   decoration: InputDecoration(labelText: field.$1)),
               const SizedBox(height: 16)
+            ],
+            Text(l.profileGenderLabel),
+            const SizedBox(height: 8),
+            ProfileOptionChips(
+                options: profileGenders,
+                selected: _gender,
+                label: l.profileGender,
+                onSelected:
+                    _saving ? null : (id) => setState(() => _gender = id)),
+            const SizedBox(height: 16),
+            // Members who joined before the 18+ check have no birth date and
+            // stay out of discovery until they add one. It is write-once.
+            if (widget.profile.birthDate == null) ...[
+              OutlinedButton.icon(
+                  key: const Key('profileBirthDateButton'),
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          final picked =
+                              await pickAdultBirthDate(context, _birthDate);
+                          if (picked != null && mounted) {
+                            setState(() => _birthDate = picked);
+                          }
+                        },
+                  icon: const Icon(Icons.cake_outlined),
+                  label: Text(_birthDate == null
+                      ? l.profileBirthDatePick
+                      : MaterialLocalizations.of(context).formatMediumDate(
+                          DateTime(_birthDate!.year, _birthDate!.month,
+                              _birthDate!.day)))),
+              const SizedBox(height: 6),
+              Text(l.profileBirthDateEditHelp),
+              const SizedBox(height: 16),
             ],
             for (var i = 0; i < profileQuestions.length; i++) ...[
               Text(l.profileQuestion(profileQuestions[i].question.name)),

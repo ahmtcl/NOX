@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/theme/nox_theme.dart';
@@ -18,6 +19,8 @@ import 'package:nox/features/match/application/match_controller.dart';
 import 'package:nox/features/match/domain/match.dart';
 import 'package:nox/features/match/domain/match_repository.dart';
 import 'package:nox/features/splash/presentation/welcome_page.dart';
+
+final _card = '${anonymousAlias('profile-1')}, 26';
 
 void main() {
   testWidgets(
@@ -42,7 +45,7 @@ void main() {
     expect(rect.top, greaterThanOrEqualTo(appBar.top));
     expect(rect.bottom, lessThanOrEqualTo(appBar.bottom));
     expect(rect.right, lessThanOrEqualTo(320));
-    await tester.scrollUntilVisible(find.text('Ada, 26'), 150,
+    await tester.scrollUntilVisible(find.text(_card), 150,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     final cards = tester.widgetList<Container>(find.byType(Container)).where(
@@ -65,7 +68,7 @@ void main() {
     expect(find.byType(ImageFiltered), findsNothing);
     expect(find.byType(BackdropFilter), findsNothing);
     expect(find.textContaining('https://'), findsNothing);
-    await tester.tap(find.text('Ada, 26'));
+    await tester.tap(find.text(_card));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);
     await tester.tap(
@@ -85,7 +88,7 @@ void main() {
         .read(discoveryControllerProvider.notifier) as _TestDiscoveryController;
     controller.show(const AsyncLoading());
     await tester.pump();
-    expect(find.text('Ada, 26'), findsNothing);
+    expect(find.text(_card), findsNothing);
     controller.show(const AsyncData([]));
     await tester.pumpAndSettle();
     final l = AppLocalizations(const Locale('tr'));
@@ -95,7 +98,7 @@ void main() {
     expect(find.text(l.discoveryError), findsOneWidget);
     await tester.tap(find.text(l.profileRetry));
     await tester.pumpAndSettle();
-    expect(find.text('Ada, 26'), findsOneWidget);
+    expect(find.text(_card), findsOneWidget);
   });
   testWidgets('discovery small screen supports large text and actions',
       (tester) async {
@@ -160,14 +163,14 @@ void main() {
     await tester.ensureVisible(find.text('İlgimi Çekti'));
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
-    expect(find.text('Ada, 26'), findsOneWidget);
+    expect(find.text(_card), findsOneWidget);
     expect(find.text(AppLocalizations(const Locale('tr')).discoveryError),
         findsOneWidget);
     expect(harness.container.read(interestControllerProvider).hasError, true);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
-    expect(find.text('Ada, 26'), findsOneWidget);
+    expect(find.text(_card), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -355,6 +358,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('İlgileri Gör'), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
     final premium = _Harness(
         isPremium: true, summary: const IncomingInterestSummary(likes: 1));
     await tester.pumpWidget(premium.app());
@@ -391,6 +396,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Eşleştiniz! ❤️'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
     final blocked = _Harness(match: _FakeMatchRepository(blocked: true));
     await tester.pumpWidget(blocked.app());
     await tester.pumpAndSettle();

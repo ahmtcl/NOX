@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../application/hidden_chat_controller.dart';
 import '../application/profile_reveal_controller.dart';
 import '../application/three_questions_controller.dart';
 import '../domain/discovery_session.dart';
@@ -40,6 +41,14 @@ class _ProfileRevealActionState extends ConsumerState<ProfileRevealAction> {
     ref.listen(profileRevealProvider(key), (_, next) {
       if (next.valueOrNull?.revealed == true) _open();
     });
+    ref.listen(
+        hiddenChatProvider(key)
+            .select((chat) => chat.valueOrNull?.messages.length),
+        (previous, next) {
+      if (previous != null && next != null && next > previous) {
+        ref.read(profileRevealProvider(key).notifier).refreshProgress();
+      }
+    });
     final state = ref.watch(profileRevealProvider(key));
     if (live.hasError ||
         live.valueOrNull?.status == DiscoverySessionStatus.closed)
@@ -57,11 +66,20 @@ class _ProfileRevealActionState extends ConsumerState<ProfileRevealAction> {
               live.valueOrNull?.status == DiscoverySessionStatus.revealed
           ? TextButton(onPressed: _open, child: const Text('Profili Gör'))
           : value.requested
-              ? const Text('Seçimin kaydedildi.')
-              : TextButton(
-                  onPressed: () =>
-                      ref.read(profileRevealProvider(key).notifier).request(),
-                  child: const Text('Görmek İstiyorum')),
+              ? const Text(
+                  'Seçimin kaydedildi. O da isterse profilleriniz açılır.',
+                  textAlign: TextAlign.center)
+              : !value.canRequest
+                  ? Text(
+                      'Fotoğraflar konuştukça açılır. '
+                      'Sen ${value.ownMessages}/${value.requiredMessages} · '
+                      'O ${value.otherMessages}/${value.requiredMessages} mesaj',
+                      textAlign: TextAlign.center)
+                  : TextButton(
+                      onPressed: () => ref
+                          .read(profileRevealProvider(key).notifier)
+                          .request(),
+                      child: const Text('Görmek İstiyorum')),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nox/core/localization/app_localizations.dart';
@@ -102,6 +103,7 @@ class Repository implements ProfileRepository {
 
 class Safety implements SafetyRepository {
   final reads = <String>[];
+  final unblocked = <String>[];
   bool fail = false;
   Set<String> ids = {'blocked-b'};
   @override
@@ -114,7 +116,11 @@ class Safety implements SafetyRepository {
   @override
   Future<void> blockUser(BlockedUser b) async {}
   @override
-  Future<void> unblockUser(BlockedUser b) async {}
+  Future<void> unblockUser(BlockedUser b) async {
+    unblocked.add('${b.blockerUid}_${b.blockedUid}');
+    ids = {...ids}..remove(b.blockedUid);
+  }
+
   @override
   Future<bool> isBlocked(String a, String b) =>
       throw StateError('No reverse queries');
@@ -186,7 +192,17 @@ Future<ProviderContainer> open(WidgetTester t,
   return container;
 }
 
+/// Long settings lists build their last rows only when scrolled to.
+Future<void> reach(WidgetTester t, String text) async {
+  if (find.text(text).evaluate().isEmpty) {
+    await t.scrollUntilVisible(find.text(text), 200,
+        scrollable: find.byType(Scrollable).first);
+    await t.pumpAndSettle();
+  }
+}
+
 Future<void> tap(WidgetTester t, String text) async {
+  await reach(t, text);
   await t.ensureVisible(find.text(text));
   await t.pumpAndSettle();
   await t.ensureVisible(find.text(text));
@@ -271,6 +287,35 @@ void main() {
     expect(repo.writes.single.personalityTraits, ['bold', 'curious', 'kind']);
     expect(find.text('Yeni ad'), findsOneWidget);
   });
+  testWidgets('member without a birth date can add one from the editor',
+      (t) async {
+    final repo = Repository();
+    await open(t, path: '/profile/edit', repo: repo);
+    await t.pumpAndSettle();
+    final button = find.byKey(const Key('profileBirthDateButton'));
+    await t.ensureVisible(button);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    final picker = t.widget<DatePickerDialog>(find.byType(DatePickerDialog));
+    expect(isAdultBirthDate(picker.lastDate), isTrue);
+    expect(isAdultBirthDate(picker.lastDate.add(const Duration(days: 2))),
+        isFalse);
+    await t.tap(find.text('Tamam'));
+    await t.pumpAndSettle();
+    await tap(t, 'Kaydet');
+    expect(isAdultBirthDate(repo.writes.single.birthDate), isTrue);
+    expect(repo.writes.single.age, minimumUserAge);
+  });
+  testWidgets('a recorded birth date is not editable', (t) async {
+    final repo = Repository()
+      ..profile = UserProfile(
+          uid: 'a', displayName: 'Ece', birthDate: DateTime.utc(1995, 6, 15));
+    await open(t, path: '/profile/edit', repo: repo);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('profileBirthDateButton')), findsNothing);
+    await tap(t, 'Kaydet');
+    expect(repo.writes.single.birthDate, DateTime.utc(1995, 6, 15));
+  });
   testWidgets('answered category retains minimum validation', (t) async {
     final repo = Repository();
     await open(t, path: '/profile/edit', repo: repo);
@@ -278,6 +323,7 @@ void main() {
     final selected =
         find.byWidgetPredicate((w) => w is FilterChip && w.selected);
     await t.ensureVisible(selected.first);
+    await t.pumpAndSettle();
     await t.tap(selected.first);
     await t.pump();
     await tap(t, 'Kaydet');
@@ -353,7 +399,12 @@ void main() {
     expect(safety.reads, ['a']);
     safety.fail = false;
     await tap(t, 'Tekrar dene');
-    expect(find.text('blocked-b'), findsOneWidget);
+    expect(find.text('blocked-b'), findsNothing);
+    expect(find.text(anonymousAlias('blocked-b')), findsOneWidget);
+    await tap(t, 'Engeli kaldır');
+    expect(safety.unblocked, ['a_blocked-b']);
+    expect(find.text(anonymousAlias('blocked-b')), findsNothing);
+    expect(find.text('Engel kaldırıldı.'), findsOneWidget);
   });
   testWidgets(
       'save loading disables repeated writes and preserves birth date and age',
@@ -363,7 +414,7 @@ void main() {
           uid: 'a',
           displayName: 'Ece',
           age: 29,
-          birthDate: DateTime(1997, 5, 2),
+          birthDate: DateTime.utc(1997, 5, 2),
           photoUrls: ['gs://private/photo'])
       ..savePending = Completer<void>();
     await open(t, repo: repo);
@@ -381,7 +432,7 @@ void main() {
     await t.pumpAndSettle();
     expect(repo.writes, hasLength(1));
     expect(repo.writes.single.age, 29);
-    expect(repo.writes.single.birthDate, DateTime(1997, 5, 2));
+    expect(repo.writes.single.birthDate, DateTime.utc(1997, 5, 2));
     expect(repo.writes.single.photoUrls, ['gs://private/photo']);
   });
   testWidgets(
@@ -449,7 +500,9 @@ void main() {
     final c =
         await open(t, path: '/settings', realRouter: true, realAuth: auth);
     await t.pumpAndSettle();
+    await reach(t, 'Çıkış yap');
     await t.ensureVisible(find.text('Çıkış yap'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Çıkış yap'));
     await t.pump();
     expect(auth.calls, 1);
@@ -462,20 +515,25 @@ void main() {
     expect(c.read(appRouterProvider).routeInformationProvider.value.uri.path,
         '/auth/login');
   });
-  testWidgets(
-      'real logout failure is handled without exposing cached account data',
+  testWidgets('real logout failure is reported and keeps the member signed in',
       (t) async {
     final auth = LogoutRepository()..fail = true;
     addTearDown(auth.changes.close);
     final c = await open(t, path: '/settings', realAuth: auth);
     await t.pumpAndSettle();
+    await reach(t, 'Çıkış yap');
+    await t.ensureVisible(find.text('Çıkış yap'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Çıkış yap'));
     await t.pump();
     auth.pending.complete();
     await t.pumpAndSettle();
-    expect(c.read(authControllerProvider).errorCode, 'networkError');
-    expect(find.text('a@example.com'), findsNothing);
-    expect(find.text('Hesap işlemi tamamlanamadı. Yeniden giriş yapabilirsin.'),
+    // Firebase still holds the session, so the member stays signed in and is
+    // told that signing out failed.
+    expect(c.read(authControllerProvider).status, AuthStatus.authenticated);
+    expect(
+        find.text(
+            AppLocalizations(const Locale('tr')).authError('networkError')),
         findsOneWidget);
   });
   for (final path in [

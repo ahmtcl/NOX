@@ -4,11 +4,11 @@ service firebase.storage {
     match /users/{uid}/{allPaths=**} {
       function owner() { return request.auth != null && request.auth.uid == uid; }
       allow read, delete: if owner();
-      // Profile photos only: images up to 5 MB.
+      // Profile photos only: images up to 2 MB, matching getRevealedPhoto.
       allow create, update: if owner()
         && request.resource.size > 0
-        && request.resource.size <= 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)');
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
     match /{allPaths=**} { allow read, write: if false; }
   }

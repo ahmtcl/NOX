@@ -418,7 +418,7 @@ void main() {
       expect(find.text(active ? 'Etkin' : 'Etkin değil'), findsOneWidget);
       expect(
           find.text('Özel İlgi\nGelen ilgileri görüntüleme'), findsOneWidget);
-      expect(find.textContaining('satın alma yapılamaz'), findsOneWidget);
+      expect(find.textContaining('henüz satışta değil'), findsOneWidget);
       expect(find.text('Satın al'), findsNothing);
       expect(find.text('Premium’a Geç'), findsNothing);
       expect(find.byType(Image), findsNothing);

@@ -19,6 +19,25 @@ service cloud.firestore {
       return (!('birthDate' in data) || isAdultBirthDate(data.birthDate))
         && (!('age' in data) || (data.age is int && data.age >= 18 && data.age <= 120));
     }
+    function validPhotos(data) {
+      return !('photoUrls' in data) || (data.photoUrls is list && data.photoUrls.size() <= 6);
+    }
+    function validText(data, key, limit) {
+      return !(key in data) || (data[key] is string && data[key].size() <= limit);
+    }
+    function validIdentity(data) {
+      return validText(data, 'displayName', 40) && validText(data, 'city', 60)
+        && validText(data, 'bio', 500) && validText(data, 'personalAnswer', 500)
+        && (!('gender' in data) || data.gender in ['woman', 'man', 'nonbinary']);
+    }
+    function validPreferences(data) {
+      return (!('preferredGender' in data) || data.preferredGender in ['woman', 'man', 'everyone'])
+        && (!('preferredAgeRange' in data)
+          || (data.preferredAgeRange is list && data.preferredAgeRange.size() == 2
+            && data.preferredAgeRange[0] is int && data.preferredAgeRange[1] is int
+            && data.preferredAgeRange[0] >= 18
+            && data.preferredAgeRange[0] <= data.preferredAgeRange[1]));
+    }
     // A client may record emailVerified only as false or as the value its own
     // ID token proves; it can never self-assert a verified address.
     function honestEmailVerified(data) {
@@ -66,17 +85,21 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow read: if self(uid);
       allow create: if self(uid)
-        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
+        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'gender', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == uid
         && 'birthDate' in request.resource.data
+        && validPhotos(request.resource.data)
+        && validIdentity(request.resource.data)
         && validAgeFields(request.resource.data)
         && request.resource.data.createdAt == request.time;
       allow update: if self(uid)
         && validAgeFields(request.resource.data)
+        && validPhotos(request.resource.data)
+        && validIdentity(request.resource.data)
         // Once recorded, a birth date cannot be changed by the client.
         && (!('birthDate' in resource.data)
           || request.resource.data.birthDate == resource.data.birthDate)
-        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
+        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'gender', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == uid && resource.data.uid == uid
         && immutableCreated();
       allow delete: if false;
@@ -85,6 +108,7 @@ service cloud.firestore {
       allow read: if self(uid);
       allow create, update: if self(uid)
         && onlyKeys(['uid', 'preferredAgeRange', 'preferredDistanceKm', 'preferredGender', 'relationshipIntent', 'discoveryEnabled', 'createdAt', 'updatedAt'])
+        && validPreferences(request.resource.data)
         && request.resource.data.uid == uid;
       allow delete: if false;
     }
@@ -123,6 +147,7 @@ service cloud.firestore {
         && request.resource.data.reportedUid is string
         && request.resource.data.reportedUid != request.auth.uid
         && request.resource.data.reason in ['harassment', 'inappropriateMessages', 'fakeProfile', 'sexualContent', 'threat', 'scam', 'inappropriatePhoto', 'spam', 'other']
+        && validText(request.resource.data, 'details', 500)
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if false;

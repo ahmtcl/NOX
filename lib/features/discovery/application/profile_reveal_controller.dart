@@ -36,8 +36,23 @@ class ProfileRevealController extends AutoDisposeFamilyAsyncNotifier<
     return ref.watch(profileRevealApiProvider).state(key.sessionId);
   }
 
+  /// Updates the message progress quietly after new messages.
+  Future<void> refreshProgress() async {
+    if (_busy || !state.hasValue || state.requireValue.canRequest) return;
+    try {
+      final next =
+          await ref.read(profileRevealApiProvider).state(_key.sessionId);
+      if (!_disposed && !_busy && state.hasValue) state = AsyncData(next);
+    } catch (_) {
+      // Keep the last known progress; the next message tries again.
+    }
+  }
+
   Future<void> request() async {
-    if (_busy || !state.hasValue || state.requireValue.requested) return;
+    if (_busy ||
+        !state.hasValue ||
+        state.requireValue.requested ||
+        !state.requireValue.canRequest) return;
     _busy = true;
     state = const AsyncLoading();
     try {

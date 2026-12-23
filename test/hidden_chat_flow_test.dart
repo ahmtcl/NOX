@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:nox/features/onboarding/application/onboarding_providers.dart';
 import 'package:nox/features/onboarding/data/onboarding_completion_store.dart';
 import 'package:nox/core/routing/app_router.dart';
@@ -178,6 +179,9 @@ class Fixture {
     await t.pumpWidget(UncontrolledProviderScope(
         container: c,
         child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('tr'),
             routerConfig: router,
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(
@@ -443,7 +447,9 @@ void main() {
         session(other: 'd', status: DiscoverySessionStatus.closed);
     await f.open(t, path: '/discovery/room');
     expect(find.byType(DiscoveryRoomPage), findsOneWidget);
-    expect(find.text('Anonim katılımcı'), findsNWidgets(3));
+    expect(find.text(anonymousAlias('b')), findsOneWidget);
+    expect(find.text(anonymousAlias('c')), findsOneWidget);
+    expect(find.text(anonymousAlias('d')), findsOneWidget);
     expect(find.text('Devam Et'), findsNWidgets(2));
     expect(find.text('Oturum kapalı'), findsOneWidget);
     expect(discoverySessionLocation(f.sessions.values['a_c']!),
@@ -461,10 +467,10 @@ void main() {
     expect(
         find.text('Oturum listeleme için güvenli sunucu bağlantısı gerekiyor.'),
         findsOneWidget);
-    expect(find.text('Anonim katılımcı'), findsNothing);
+    expect(find.text(anonymousAlias('b')), findsNothing);
     f.sessions.listingDenied = false;
     await tap(t, 'Tekrar dene');
-    expect(find.text('Anonim katılımcı'), findsOneWidget);
+    expect(find.text(anonymousAlias('b')), findsOneWidget);
   });
   test('room refuses a repository response containing third party session',
       () async {

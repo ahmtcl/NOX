@@ -9,8 +9,18 @@ class ProfileRevealFailure implements Exception {
 }
 
 class ProfileRevealState {
-  const ProfileRevealState({required this.requested, required this.revealed});
+  const ProfileRevealState(
+      {required this.requested,
+      required this.revealed,
+      this.ownMessages = 0,
+      this.otherMessages = 0,
+      this.requiredMessages = 0});
   final bool requested, revealed;
+
+  /// Talk first: how many of the required messages each person has sent.
+  final int ownMessages, otherMessages, requiredMessages;
+  bool get canRequest =>
+      ownMessages >= requiredMessages && otherMessages >= requiredMessages;
 }
 
 class RevealedProfile {
@@ -50,15 +60,22 @@ class CallableProfileRevealApi implements ProfileRevealApi {
     }
   }
 
+  static const _progress = {'ownMessages', 'otherMessages', 'requiredMessages'};
+
   Future<ProfileRevealState> _state(String name, String id) async {
     final data = await _call(name, {'sessionId': id});
     if (data['requested'] is! bool ||
         data['revealed'] is! bool ||
-        data.keys.any((k) => k != 'requested' && k != 'revealed'))
+        data.entries.any((e) => _progress.contains(e.key)
+            ? e.value is! int
+            : e.key != 'requested' && e.key != 'revealed'))
       throw const ProfileRevealFailure('invalidResponse');
     return ProfileRevealState(
         requested: data['requested'] as bool,
-        revealed: data['revealed'] as bool);
+        revealed: data['revealed'] as bool,
+        ownMessages: data['ownMessages'] as int? ?? 0,
+        otherMessages: data['otherMessages'] as int? ?? 0,
+        requiredMessages: data['requiredMessages'] as int? ?? 0);
   }
 
   @override

@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/features/discovery/application/profile_reveal_controller.dart';
+import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox/app.dart';
 import 'package:nox/core/localization/app_localizations.dart';
@@ -36,14 +38,12 @@ void main() {
     expect(find.text('Henüz bir eşleşmen yok.'), findsOneWidget);
     repo.feed.add([const NoxMatch(userAUid: 'a', userBUid: 'b')]);
     await tester.pumpAndSettle();
-    expect(find.text(AppLocalizations(const Locale('tr')).discoveryAnonymous),
-        findsOneWidget);
+    expect(find.text(anonymousAlias('b')), findsOneWidget);
     expect(find.text('Secret'), findsNothing);
     expect(find.byType(Image), findsNothing);
     repo.feed.addError(const MatchFailure('accessDenied'));
     await tester.pumpAndSettle();
-    expect(find.text(AppLocalizations(const Locale('tr')).discoveryAnonymous),
-        findsNothing);
+    expect(find.text(anonymousAlias('b')), findsNothing);
     expect(find.text('Eşleşmeler şu anda yüklenemiyor.'), findsOneWidget);
     await tester.tap(find.text('Tekrar Dene'));
     await tester.pump();
@@ -54,8 +54,7 @@ void main() {
         const AuthState.authenticated(
             AuthUser(id: 'c', email: null, emailVerified: true)));
     await tester.pump();
-    expect(find.text(AppLocalizations(const Locale('tr')).discoveryAnonymous),
-        findsNothing);
+    expect(find.text(anonymousAlias('b')), findsNothing);
     repo.feed.add([]);
     await tester.pumpAndSettle();
     expect(find.text('Henüz bir eşleşmen yok.'), findsOneWidget);
@@ -107,7 +106,7 @@ void main() {
               photoUrls: ['https://example.com/private?token=secret'])
         }));
     await tester.pumpAndSettle();
-    final anonymous = AppLocalizations(const Locale('tr')).discoveryAnonymous;
+    final anonymous = anonymousAlias('b');
     expect(find.text(anonymous), findsOneWidget);
     expect(find.textContaining('Secret'), findsNothing);
     expect(find.byType(Image), findsNothing);
@@ -129,7 +128,7 @@ void main() {
         profiles: {'b': const PublicProfile(uid: 'b')}));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Keşfe Başla / Devam Et'));
+    await tester.ensureVisible(find.text('Keşfe Başla'));
     expect(tester.takeException(), isNull);
   });
   testWidgets('MatchPage shows loading', (tester) async {
@@ -287,6 +286,7 @@ Widget _pageApp(MatchRepository repository,
       overrides: [
         authControllerProvider.overrideWith(_Auth.new),
         matchRepositoryProvider.overrideWithValue(repository),
+        revealSessionProvider.overrideWith((_, __) => Stream.value(null)),
         // Legacy identity assertions now represent explicitly authorized reveal.
         matchIdentityProvider.overrideWith((ref, key) async {
           if (!revealed) return null;

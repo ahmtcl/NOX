@@ -8,6 +8,7 @@ import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../splash/presentation/welcome_page.dart';
 import '../application/three_questions_controller.dart';
 import '../application/discovery_room_controller.dart';
+import '../../safety/presentation/member_safety_actions.dart';
 import '../domain/discovery_answer.dart';
 import '../domain/discovery_question_pool.dart';
 
@@ -32,7 +33,12 @@ class ThreeQuestionsPage extends ConsumerWidget {
         child: Scaffold(
       appBar: AppBar(
           backgroundColor: WelcomePage.cream,
-          foregroundColor: WelcomePage.navy),
+          foregroundColor: WelcomePage.navy,
+          actions: [
+            MemberSafetyActions(
+                otherUid: key.userUid == userAUid ? userBUid : userAUid,
+                canEndMatch: true)
+          ]),
       body: Stack(children: [
         const Positioned.fill(child: WelcomeBackground()),
         SafeArea(

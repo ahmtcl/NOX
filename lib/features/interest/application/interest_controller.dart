@@ -1,16 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../premium/application/membership_controller.dart';
-import '../../safety/application/safety_controller.dart';
 import '../../match/application/match_controller.dart';
 import '../../match/domain/match.dart';
-import '../data/firestore_interest_repository.dart';
+import '../data/callable_interest_repository.dart';
 import '../domain/interaction.dart';
 import '../domain/interest_repository.dart';
 export '../../premium/application/membership_controller.dart'
     show premiumStateProvider, incomingAccessProvider;
 
-final interestRepositoryProvider = Provider<InterestRepository>((ref) =>
-    FirestoreInterestRepository(safety: ref.read(safetyRepositoryProvider)));
+final interestRepositoryProvider =
+    Provider<InterestRepository>((_) => CallableInterestRepository());
 final interestControllerProvider =
     NotifierProvider<InterestController, AsyncValue<void>>(
         InterestController.new);

@@ -668,12 +668,6 @@ class _FakeInterestRepository implements InterestRepository {
   }
 
   @override
-  Future<int> incomingCount(String uid, InteractionType type) async => 0;
-
-  @override
-  Future<Set<String>> getOutgoingIds(String uid) async => {};
-
-  @override
   Future<IncomingInterestSummary> incomingSummary(String uid) async {
     if (summaryFails) throw const InterestFailure('loadFailed');
     return summaryCompleter?.future ?? summary;

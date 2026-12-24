@@ -8,8 +8,6 @@ abstract interface class AtomicInterestRepository
 
 abstract interface class InterestRepository {
   Future<void> submit(Interaction interaction);
-  Future<Set<String>> getOutgoingIds(String uid);
-  Future<int> incomingCount(String uid, InteractionType type);
   Future<IncomingInterestSummary> incomingSummary(String uid);
   Future<IncomingInteractionPage> getIncomingInteractions(String uid,
       {Object? cursor, int pageSize = 10});

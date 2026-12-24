@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/domain/public_profile.dart';
+import '../../premium/application/membership_controller.dart';
 import '../domain/interaction.dart';
+import '../domain/interest_repository.dart';
 import 'interest_controller.dart';
 
 class IncomingInterest {
@@ -42,9 +44,18 @@ class IncomingInterestsController
   Future<IncomingInterestsState> _load({bool more = false}) async {
     final uid = ref.read(authControllerProvider).user?.id;
     if (uid == null) return const IncomingInterestsState();
-    final page = await ref
-        .read(interestRepositoryProvider)
-        .getIncomingInteractions(uid, cursor: more ? _cursor : null);
+    final IncomingInteractionPage page;
+    try {
+      page = await ref
+          .read(interestRepositoryProvider)
+          .getIncomingInteractions(uid, cursor: more ? _cursor : null);
+    } on InterestFailure catch (failure) {
+      // The plan ended meanwhile; learning that brings the page's plan offer.
+      if (failure.code == 'premiumRequired') {
+        await ref.read(membershipProvider.notifier).refresh();
+      }
+      rethrow;
+    }
     final profiles = await ref
         .read(discoveryRepositoryProvider)
         .getPublicProfilesByIds(page.items.map((item) => item.fromUid).toSet());

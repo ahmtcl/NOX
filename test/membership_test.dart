@@ -14,8 +14,9 @@ import 'package:nox/features/discovery/application/discovery_filter_controller.d
 import 'package:nox/features/discovery/domain/discovery_filter.dart';
 import 'package:nox/features/discovery/domain/public_profile.dart';
 import 'package:nox/features/discovery/presentation/discovery_page.dart';
+import 'package:nox/features/interest/application/incoming_interests_controller.dart';
 import 'package:nox/features/interest/application/interest_controller.dart';
-import 'package:nox/features/interest/data/firestore_interest_repository.dart';
+import 'package:nox/features/interest/data/callable_interest_repository.dart';
 import 'package:nox/features/interest/domain/interaction.dart';
 import 'package:nox/features/interest/domain/interest_repository.dart';
 import 'package:nox/features/premium/application/membership_controller.dart';
@@ -351,9 +352,8 @@ void main() {
     ({'reason': 'specialLimit'}, 'specialLimit'),
   ]) {
     test('the server\'s $code refusal keeps its meaning', () async {
-      final repository = FirestoreInterestRepository(
-          firestore: NoFirestore(),
-          invoke: (_) async => throw FirebaseFunctionsException(
+      final repository = CallableInterestRepository(
+          invoke: (_, __) async => throw FirebaseFunctionsException(
               code: 'resource-exhausted', message: 'x', details: details));
       await expectLater(
           repository.submit(const Interaction(
@@ -364,6 +364,53 @@ void main() {
                   code == 'swipeLimit' ? 60 : null)));
     });
   }
+
+  test('who is interested comes from the server, page by page', () async {
+    final asked = <(String, Map<String, Object?>)>[];
+    final repository = CallableInterestRepository(invoke: (name, data) async {
+      asked.add((name, data));
+      return name == 'getIncomingSummary'
+          ? {'likes': 2, 'specialInterests': 1}
+          : {
+              'items': [
+                {'fromUid': 'b', 'type': 'specialInterest', 'reason': 'humor'},
+                {'fromUid': 'c', 'type': 'like'}
+              ],
+              'nextCursor': '1.2.c_me'
+            };
+    });
+    final summary = await repository.incomingSummary('me');
+    expect((summary.likes, summary.specialInterests), (2, 1));
+    final page = await repository.getIncomingInteractions('me');
+    expect(page.items.map((i) => (i.fromUid, i.toUid, i.type, i.reason)), [
+      ('b', 'me', InteractionType.specialInterest, SpecialInterestReason.humor),
+      ('c', 'me', InteractionType.like, null)
+    ]);
+    await repository.getIncomingInteractions('me', cursor: page.cursor);
+    expect(asked.last.$2, {'limit': 10, 'cursor': '1.2.c_me'});
+  });
+
+  test('a plan that ended closes the list of interested people', () async {
+    var plan = MembershipPlan.deluxe;
+    final c = ProviderContainer(overrides: [
+      authControllerProvider.overrideWith(_Auth.new),
+      membershipApiProvider.overrideWithValue(
+          FakeMembershipApi(() async => Membership(plan: plan))),
+      interestRepositoryProvider.overrideWithValue(CallableInterestRepository(
+          invoke: (_, __) async => throw FirebaseFunctionsException(
+              code: 'permission-denied',
+              message: 'x',
+              details: {'reason': 'premiumRequired'}))),
+    ]);
+    addTearDown(c.dispose);
+    await c.read(membershipProvider.future);
+    expect(c.read(incomingAccessProvider), isTrue);
+    plan = MembershipPlan.free;
+    c.listen(incomingInterestsControllerProvider, (_, __) {});
+    await expectLater(c.read(incomingInterestsControllerProvider.future),
+        throwsA(isA<InterestFailure>()));
+    expect(c.read(incomingAccessProvider), isFalse);
+  });
 }
 
 class NoFirestore extends Fake implements FirebaseFirestore {}

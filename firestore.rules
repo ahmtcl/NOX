@@ -169,7 +169,9 @@ service cloud.firestore {
       // Interactions are created by the submitDiscoveryInteraction callable,
       // which owns the canonical `fromUid_toUid` id and match creation.
       allow create: if false;
-      allow read: if signedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      // Who is interested in you comes from the getIncomingInterests callable,
+      // which checks the plan; only your own answers are readable here.
+      allow read: if signedIn() && resource.data.fromUid == request.auth.uid;
       // A sender may only withdraw their own interest by turning it into a pass.
       allow update: if signedIn() && resource.data.fromUid == request.auth.uid
         && interactionId == resource.data.fromUid + '_' + resource.data.toUid

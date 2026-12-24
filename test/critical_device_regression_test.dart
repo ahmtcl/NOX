@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +10,7 @@ import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/discovery/application/discovery_controller.dart';
 import 'package:nox/features/discovery/domain/public_profile.dart';
 import 'package:nox/features/interest/application/interest_controller.dart';
-import 'package:nox/features/interest/data/firestore_interest_repository.dart';
+import 'package:nox/features/interest/data/callable_interest_repository.dart';
 import 'package:nox/features/interest/domain/interaction.dart';
 import 'package:nox/features/interest/domain/interest_repository.dart';
 import 'package:nox/features/profile/application/profile_completion_provider.dart';
@@ -24,12 +23,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const a = AuthUser(id: 'a', email: 'a@test.invalid', emailVerified: true);
 const b = AuthUser(id: 'b', email: 'b@test.invalid', emailVerified: true);
-
-class NoClientReads implements FirebaseFirestore {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw StateError('Interaction must not read Firestore client documents');
-}
 
 class Auth extends AuthController {
   @override
@@ -100,12 +93,9 @@ void main() {
     expect(repo.writes, 0);
     expect(draft.cleared, false);
   });
-  test(
-      'atomic interaction parses canonical Match without client Firestore reads',
-      () async {
-    final repo = FirestoreInterestRepository(
-        firestore: NoClientReads(),
-        invoke: (_) async => {
+  test('atomic interaction parses canonical Match', () async {
+    final repo = CallableInterestRepository(
+        invoke: (_, __) async => {
               'match': {
                 'id': 'a_b',
                 'userAUid': 'a',
@@ -127,9 +117,8 @@ void main() {
     expect(result.createdMatch?.createdAt?.millisecondsSinceEpoch, 1000);
   });
   test('unexpected async exception becomes controlled failure', () async {
-    final repo = FirestoreInterestRepository(
-        firestore: NoClientReads(),
-        invoke: (_) async => throw StateError('transport'));
+    final repo = CallableInterestRepository(
+        invoke: (_, __) async => throw StateError('transport'));
     final c = ProviderContainer(
         overrides: [interestRepositoryProvider.overrideWithValue(repo)]);
     addTearDown(c.dispose);
@@ -214,14 +203,11 @@ void main() {
   ]) {
     test('callable $code is not success and retry remains possible', () async {
       var fail = true, calls = 0;
-      final repo = FirestoreInterestRepository(
-          firestore: NoClientReads(),
-          invoke: (input) async {
-            calls++;
-            if (fail)
-              throw FirebaseFunctionsException(code: code, message: 'test');
-            return {'match': null};
-          });
+      final repo = CallableInterestRepository(invoke: (_, __) async {
+        calls++;
+        if (fail) throw FirebaseFunctionsException(code: code, message: 'test');
+        return {'match': null};
+      });
       final c = ProviderContainer(
           overrides: [interestRepositoryProvider.overrideWithValue(repo)]);
       addTearDown(c.dispose);
@@ -237,9 +223,8 @@ void main() {
     });
   }
   test('malformed callable success is rejected', () async {
-    final repo = FirestoreInterestRepository(
-        firestore: NoClientReads(),
-        invoke: (_) async => {
+    final repo = CallableInterestRepository(
+        invoke: (_, __) async => {
               'match': {'id': 'x_y'}
             });
     expect(

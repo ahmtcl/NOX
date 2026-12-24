@@ -111,7 +111,7 @@ module.exports = ({options, uid, validUid, input, membership}) => {
       const reverse = db.doc(`interactions/${data.toUid}_${data.fromUid}`);
       const matchRef = db.doc(`matches/${p.id}`);
       const created = await run(async tx => {
-        const [policy, ab, ba, own, other, match, target, plan, quota] = await tx.getAll(
+        const [policy, ab, ba, own, other, match, target, ...plan] = await tx.getAll(
           db.doc('serverSecurity/normalChat'), db.doc(`blocks/${a}_${b}`),
           db.doc(`blocks/${b}_${a}`), outgoing, reverse, matchRef,
           db.doc(`publicProfiles/${data.toUid}`), ...membership.refs(caller));
@@ -126,7 +126,7 @@ module.exports = ({options, uid, validUid, input, membership}) => {
         if (!target.exists) deny();
         // A retry of the same answer costs nothing.
         const repeated = own.exists && own.data().type === data.type;
-        const spend = repeated ? () => {} : membership.spend(plan, quota, data.type);
+        const spend = repeated ? () => {} : membership.spend(plan, data.type);
         const mutual = data.type !== 'pass' && other.exists &&
           other.data().fromUid === data.toUid && other.data().toUid === caller &&
           ['like', 'specialInterest'].includes(other.data().type);

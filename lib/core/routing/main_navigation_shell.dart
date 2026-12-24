@@ -28,7 +28,13 @@ class MainNavigationShell extends ConsumerWidget {
           body: Center(child: CircularProgressIndicator()));
     }
     final selected = mainTabPaths.indexOf(location);
-    const labels = ['Keşfet', 'Keşif Odası', 'Eşleşmeler', 'Premium', 'Profil'];
+    const labels = [
+      'Keşfet',
+      'Sohbet Odası',
+      'Eşleşmeler',
+      'Premium',
+      'Profil'
+    ];
     const icons = [
       Icons.explore_outlined,
       Icons.forum_outlined,
@@ -66,6 +72,8 @@ class MainNavigationShell extends ConsumerWidget {
                                 children: [
                                   for (var i = 0; i < labels.length; i++)
                                     Expanded(
+                                        // Long names get room for full size.
+                                        flex: labels[i].length < 10 ? 5 : 6,
                                         child: Semantics(
                                             label: labels[i],
                                             selected: i == selected,

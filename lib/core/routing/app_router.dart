@@ -15,7 +15,7 @@ import '../../features/profile/presentation/discovery_preferences_page.dart';
 import '../../features/profile/application/profile_completion_provider.dart';
 import '../../features/discovery/presentation/discovery_page.dart';
 import '../../features/discovery/presentation/incoming_interests_page.dart';
-import '../../features/discovery/presentation/interest_categories_page.dart';
+import '../../features/discovery/presentation/discovery_filter_page.dart';
 import '../../features/discovery/presentation/three_questions_page.dart';
 import '../../features/discovery/presentation/discovery_room_page.dart';
 import '../../features/discovery/presentation/hidden_chat_page.dart';
@@ -55,7 +55,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location.startsWith('/settings') ||
           location == '/home' ||
           location == '/discovery/interests' ||
-          location == '/discovery/categories' ||
+          location == '/discovery/filters' ||
           location == '/discovery/room' ||
           location.startsWith('/discovery/sessions/') ||
           location == '/matches' ||
@@ -174,8 +174,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: '/discovery/interests',
           builder: (_, __) => const IncomingInterestsPage()),
       GoRoute(
-          path: '/discovery/categories',
-          builder: (_, __) => const InterestCategoriesPage()),
+          path: '/discovery/filters',
+          builder: (_, __) => const DiscoveryFilterPage()),
       GoRoute(
         path: '/chat',
         redirect: (_, state) =>

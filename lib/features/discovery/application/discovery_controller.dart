@@ -6,18 +6,17 @@ import '../../profile/domain/user_profile.dart';
 import '../data/firestore_discovery_repository.dart';
 import '../domain/anonymous_alias.dart';
 import '../domain/common_ground.dart';
+import '../domain/discovery_filter.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/public_profile.dart';
 import '../../safety/application/safety_controller.dart';
+import 'discovery_filter_controller.dart';
 
 final discoveryRepositoryProvider =
     Provider<DiscoveryRepository>((ref) => FirestoreDiscoveryRepository());
 final discoveryControllerProvider =
     AsyncNotifierProvider<DiscoveryController, List<PublicProfile>>(
         DiscoveryController.new);
-
-/// Category chosen on the interests page; null shows everyone.
-final discoveryInterestProvider = StateProvider<String?>((ref) => null);
 
 /// The person passed last, kept until the next answer so a pass can be undone.
 final lastPassedProvider = StateProvider<PublicProfile?>((ref) {
@@ -30,15 +29,18 @@ class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
   static const _emptyPageLimit = 4;
   Object? _cursor;
   UserProfile? _mine;
+  DiscoveryFilter _filter = const DiscoveryFilter();
   var _loadingMore = false;
 
   /// Whether the server has people beyond the loaded ones.
   bool get hasMore => _cursor != null;
 
   @override
-  Future<List<PublicProfile>> build() {
+  Future<List<PublicProfile>> build() async {
     // A different account must never inherit the previous member's list.
     ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+    // A new filter starts a new list.
+    _filter = await ref.watch(discoveryFilterProvider.future);
     return _load();
   }
 
@@ -62,15 +64,20 @@ class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
     for (var i = 0; i < _emptyPageLimit; i++) {
       final page = await ref
           .read(discoveryRepositoryProvider)
-          .getDiscoveryProfiles(currentUid: uid, cursor: _cursor);
+          .getDiscoveryProfiles(
+              currentUid: uid, cursor: _cursor, filter: _filter);
       _cursor = page.cursor;
       profiles = page.profiles.where((p) => !blocked.contains(p.uid)).toList();
       if (profiles.isNotEmpty || _cursor == null) break;
     }
-    // People with the most in common come first within each page.
+    // Boosted people lead; then those with the most in common.
     final scored = [
       for (var i = 0; i < profiles.length; i++)
-        (score: commonGround(_mine, profiles[i]).length, order: i)
+        (
+          score: commonGround(_mine, profiles[i]).length +
+              (profiles[i].boosted ? 1000 : 0),
+          order: i
+        )
     ]..sort((a, b) => a.score == b.score
         ? a.order.compareTo(b.order)
         : b.score.compareTo(a.score));
@@ -102,7 +109,11 @@ class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
     try {
       final next = await _nextPage(uid, const {});
       if (ref.read(authControllerProvider).user?.id != uid) return;
-      state = AsyncData([...state.valueOrNull ?? [], ...next]);
+      final shown = state.valueOrNull ?? [];
+      final known = {for (final person in shown) person.uid};
+      // Someone boosted on the first page comes round again in their place.
+      state = AsyncData(
+          [...shown, ...next.where((person) => known.add(person.uid))]);
     } finally {
       _loadingMore = false;
     }

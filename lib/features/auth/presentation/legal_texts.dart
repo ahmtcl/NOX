@@ -6,12 +6,12 @@ const privacyTr = <LegalSection>[
   (
     title: 'Hangi bilgileri saklıyoruz',
     body:
-        'E-posta adresin, adın, doğum tarihin, cinsiyetin, kimlerle tanışmak istediğin, yaş tercihin, istersen şehrin, sözün ve hakkında yazdıkların, profil yanıtların, fotoğrafların, gösterdiğin ilgiler, eşleşmelerin, soru yanıtların, mesajların, engellediğin kişiler ve gönderdiğin bildirimler.'
+        'E-posta adresin, adın, doğum tarihin, cinsiyetin, kimlerle tanışmak istediğin, istersen şehrin, sözün ve hakkında yazdıkların, profil yanıtların, fotoğrafların, gösterdiğin ilgiler, eşleşmelerin, soru yanıtların, mesajların, engellediğin kişiler ve gönderdiğin bildirimler, uygulamayı en son ne zaman açtığın, planın ve kalan hakların.'
   ),
   (
     title: 'Kim neyi görür',
     body:
-        'Keşfet’te diğer kişiler adını, avatarını, yaşını, şehrini, kartına yazdığın sözü ve profil yanıtlarını görür. Hakkında yazdıkların, insanlarda seni etkileyenler ve hafta sonu yanıtların yalnızca eşleştiğin kişilere açılır. Fotoğrafların ancak iki taraf da onay verdiğinde görünür. Doğum tarihin hiçbir kullanıcıya gösterilmez. Cinsiyetin profilinde yazmaz, ama avatarın cinsiyetine göre seçildiği için oradan anlaşılabilir. Bir kişiyi görmek istediğini, o da istemeden ona söylemeyiz.'
+        'Keşfet’te diğer kişiler adını, avatarını, yaşını, şehrini, kartına yazdığın sözü ve profil yanıtlarını görür. Hakkında yazdıkların, insanlarda seni etkileyenler ve hafta sonu yanıtların yalnızca eşleştiğin kişilere açılır. Fotoğrafların ancak iki taraf da onay verdiğinde görünür. Doğum tarihin hiçbir kullanıcıya gösterilmez. Cinsiyetin profilinde yazmaz, ama avatarın cinsiyetine göre seçildiği için oradan anlaşılabilir. Bir kişiyi görmek istediğini, o da istemeden ona söylemeyiz. Yakınlık, yazdığınız şehirler arasındaki mesafeyle ölçülür; telefonunun konumunu istemeyiz. Bazı üyeler listelerini son günlerde uygulamayı açanlarla daraltabilir, ama ne zaman açtığını görmez.'
   ),
   (
     title: 'Neden kullanıyoruz',
@@ -39,12 +39,12 @@ const privacyEn = <LegalSection>[
   (
     title: 'What we store',
     body:
-        'Your email address, name, birth date, gender, who you would like to meet, age preference, city and bio if you add them, profile answers, photos, the interest you show, matches, question answers, messages, people you block and reports you send.'
+        'Your email address, name, birth date, gender, who you would like to meet, city and bio if you add them, profile answers, photos, the interest you show, matches, question answers, messages, people you block, reports you send, when you last opened the app, your plan and your remaining allowances.'
   ),
   (
     title: 'Who sees what',
     body:
-        'In discovery other people see your name, avatar, age, city, the line you write for your card and your profile answers. Your bio, what attracts you and your weekend answers open only to your matches. Your photos appear only after both people agree. Your birth date is never shown to any member. Your gender is not written on your profile, but it can be understood from your avatar, which matches it. We do not tell someone that you want to see them unless they want it too.'
+        'In discovery other people see your name, avatar, age, city, the line you write for your card and your profile answers. Your bio, what attracts you and your weekend answers open only to your matches. Your photos appear only after both people agree. Your birth date is never shown to any member. Your gender is not written on your profile, but it can be understood from your avatar, which matches it. We do not tell someone that you want to see them unless they want it too. Distance is measured between the cities you both typed; we never ask for your phone’s location. Some members can narrow their list to people who opened the app in the last few days, but they never see when you did.'
   ),
   (
     title: 'Why we use it',

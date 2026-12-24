@@ -6,6 +6,7 @@ import '../../../core/widgets/nox_ui.dart';
 import '../../profile/presentation/personal_profile_page.dart';
 import '../application/membership_controller.dart';
 import '../domain/membership.dart';
+import 'packs.dart';
 import 'plan_cards.dart';
 
 /// What is free, what each plan adds and what it costs, on one page.
@@ -38,6 +39,13 @@ class PremiumPage extends ConsumerWidget {
       const SizedBox(height: 14),
       PlanChooser(current: plan),
       const SizedBox(height: 28),
+      Text('Tek seferlik', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
+      const Text('Plan almadan, yalnızca ihtiyacın olunca.',
+          style: TextStyle(color: NoxPalette.muted, height: 1.4)),
+      const SizedBox(height: 12),
+      const PackList(),
+      const SizedBox(height: 28),
       Text('Yan yana', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
       const _Comparison(),
@@ -63,7 +71,7 @@ class _Current extends StatelessWidget {
           : m.left() == null
               ? 'Kaydırma hakkın sınırlı.'
               : '${m.left()} kaydırma hakkın kaldı.',
-      _ => 'Kaydırman sınırsız. Bugün ${m.specialLeft} Özel İlgi hakkın var.'
+      _ => 'Kaydırman sınırsız. Bugün ${m.specials} Özel İlgi hakkın var.'
     };
     final name = switch (m.plan) {
       MembershipPlan.free => 'Ücretsiz',
@@ -84,8 +92,10 @@ class _Comparison extends StatelessWidget {
   static const _rows = [
     ('Kaydırma', '${Membership.freeSwipes} hak', 'Sınırsız', 'Sınırsız'),
     ('Hak bitince', '12 saat ara', 'Ara yok', 'Ara yok'),
+    ('Filtreler', 'Yakınlık', '+ Yaş, şehir, ilgi', 'Hepsi'),
+    ('Boost', 'Satın al', 'Satın al', 'Ayda 1 hediye'),
     ('“Geç”i geri alma', 'Yok', 'Var', 'Var'),
-    ('Özel İlgi', 'Yok', 'Günde 1', 'Günde 5'),
+    ('Özel İlgi', 'Satın al', 'Günde 1', 'Günde 5'),
     ('Seninle ilgilenenleri görme', 'Yok', 'Yok', 'Var'),
   ];
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +10,8 @@ import 'package:nox/core/theme/nox_theme.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/discovery/application/discovery_controller.dart';
+import 'package:nox/features/discovery/application/discovery_filter_controller.dart';
+import 'package:nox/features/discovery/domain/discovery_filter.dart';
 import 'package:nox/features/discovery/domain/public_profile.dart';
 import 'package:nox/features/discovery/presentation/discovery_page.dart';
 import 'package:nox/features/interest/application/interest_controller.dart';
@@ -17,13 +21,17 @@ import 'package:nox/features/interest/domain/interest_repository.dart';
 import 'package:nox/features/premium/application/membership_controller.dart';
 import 'package:nox/features/premium/data/membership_api.dart';
 import 'package:nox/features/premium/domain/membership.dart';
+import 'package:nox/features/premium/presentation/packs.dart';
 import 'package:nox/features/premium/presentation/swipe_limit_page.dart';
 
 class FakeMembershipApi implements MembershipApi {
-  FakeMembershipApi(this.answer);
+  FakeMembershipApi(this.answer, {this.onBoost});
+  Future<Membership> Function()? onBoost;
   Future<Membership> Function() answer;
   @override
   Future<Membership> load() => answer();
+  @override
+  Future<Membership> boost() => onBoost!();
 }
 
 class _Auth extends AuthController {
@@ -32,13 +40,17 @@ class _Auth extends AuthController {
       AuthUser(id: 'me', email: 'me@test.invalid', emailVerified: true));
 }
 
+const _everyone = [
+  PublicProfile(uid: 'p1', displayName: 'Ada', age: 26),
+  PublicProfile(uid: 'p2', displayName: 'Mira', age: 31),
+  PublicProfile(uid: 'p3', displayName: 'Ece', age: 33),
+];
+
 class _People extends DiscoveryController {
+  _People(this.people);
+  final List<PublicProfile> people;
   @override
-  Future<List<PublicProfile>> build() async => const [
-        PublicProfile(uid: 'p1', displayName: 'Ada', age: 26),
-        PublicProfile(uid: 'p2', displayName: 'Mira', age: 31),
-        PublicProfile(uid: 'p3', displayName: 'Ece', age: 33),
-      ];
+  Future<List<PublicProfile>> build() async => people;
 }
 
 class _Interests implements AtomicInterestRepository {
@@ -63,7 +75,9 @@ void main() {
   late ProviderContainer c;
   late FakeMembershipApi server;
   Future<void> open(WidgetTester t, Membership membership,
-      {Size size = const Size(390, 844), double scale = 1}) async {
+      {Size size = const Size(390, 844),
+      double scale = 1,
+      List<PublicProfile> people = _everyone}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -72,7 +86,7 @@ void main() {
     await t.pumpWidget(ProviderScope(
         overrides: [
           authControllerProvider.overrideWith(_Auth.new),
-          discoveryControllerProvider.overrideWith(_People.new),
+          discoveryControllerProvider.overrideWith(() => _People(people)),
           interestRepositoryProvider.overrideWithValue(interests),
           membershipApiProvider.overrideWithValue(server),
         ],
@@ -202,6 +216,119 @@ void main() {
     expect(find.text('Neden özellikle ilgini çekti?'), findsNothing);
   });
 
+  testWidgets('a bought pack goes on after the last free swipe', (t) async {
+    await open(
+        t,
+        Membership(
+            swipeLimit: 20,
+            swipesLeft: 0,
+            extraSwipes: 1,
+            refreshAt: DateTime.now().add(const Duration(hours: 5))));
+    expect(find.text('1'), findsOneWidget);
+    await t.tap(find.text('Geç'));
+    await t.pumpAndSettle();
+    expect(interests.sent, hasLength(1));
+    await t.tap(find.text('Geç'));
+    await t.pumpAndSettle();
+    expect(interests.sent, hasLength(1));
+    expect(find.byType(SwipeLimitPage), findsOneWidget);
+    await t.scrollUntilVisible(find.text('5 Kaydırma'), 200,
+        scrollable: find
+            .descendant(
+                of: find.byType(SwipeLimitPage),
+                matching: find.byType(Scrollable))
+            .first);
+    expect(find.text('₺99,99'), findsOneWidget);
+  });
+
+  testWidgets('a free member with a pack may send Special Interest', (t) async {
+    await open(
+        t, const Membership(swipeLimit: 20, swipesLeft: 9, extraSpecials: 1));
+    await t.tap(find.byTooltip('Özel İlgi'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mizahı'));
+    await t.pump();
+    await t.tap(find.text('Özel İlgi Gönder'));
+    await t.pumpAndSettle();
+    expect(interests.sent.single.type, InteractionType.specialInterest);
+    expect(c.read(membershipProvider).requireValue.extraSpecials, 0);
+    expect(c.read(membershipProvider).requireValue.left(), 9);
+  });
+
+  testWidgets('boosted people carry a tag and the filter button its count',
+      (t) async {
+    await open(t, const Membership(),
+        people: const [PublicProfile(uid: 'x', boosted: true)]);
+    expect(find.text('Öne çıkan'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Öne çıkan')), findsOneWidget);
+    c
+        .read(discoveryFilterProvider.notifier)
+        .apply(const DiscoveryFilter(distanceKm: 0, withPhoto: true));
+    await t.pumpAndSettle();
+    // Only distance belongs to the free plan.
+    expect(find.byTooltip('Filtreler, 1 açık'), findsOneWidget);
+  });
+
+  testWidgets('a boost starts once and shows the time left', (t) async {
+    await open(t, const Membership(boosts: 1));
+    showBoostSheet(t.element(find.byType(DiscoveryPage)));
+    await t.pumpAndSettle();
+    server.onBoost = () async => throw const BoostFailure('hidden');
+    await t.tap(find.textContaining('Şimdi Başlat'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('görünmüyorsun'), findsOneWidget);
+    server.onBoost = () async =>
+        Membership(boostUntil: DateTime.now().add(const Duration(minutes: 60)));
+    await t.tap(find.textContaining('Şimdi Başlat'));
+    await t.pumpAndSettle();
+    expect(find.text('Öne çıkıyorsun'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^(59:|1:00:00)')), findsOneWidget);
+    expect(find.textContaining('Şimdi Başlat'), findsNothing);
+  });
+
+  testWidgets('the NOX name jumps while boosted, then rests again', (t) async {
+    await open(
+        t,
+        Membership(
+            boostUntil: DateTime.now().add(const Duration(minutes: 10))));
+    expect(find.text('NOX'), findsNothing);
+    final letter = find.text('O');
+    final rest = t.getCenter(letter).dy;
+    var top = rest;
+    for (var i = 0; i < 30; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      top = math.min(top, t.getCenter(letter).dy);
+    }
+    expect(top, lessThan(rest - 3));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('NOX, şu an öne çıkıyorsun'));
+    await t.pumpAndSettle();
+    expect(find.text('Öne çıkıyorsun'), findsOneWidget);
+    await t.tap(find.text('Tamam'));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(minutes: 10));
+    // The test's clock moved, the phone's did not; the mark asks the phone's.
+    c.read(membershipProvider.notifier).state = const AsyncData(Membership());
+    await t.pumpAndSettle();
+    expect(find.text('NOX'), findsOneWidget);
+  });
+
+  testWidgets('without a boost the sheet sells one, and sales are closed',
+      (t) async {
+    await open(t, const Membership());
+    showBoostSheet(t.element(find.byType(DiscoveryPage)));
+    await t.pumpAndSettle();
+    expect(find.text('1 Boost Al · ₺59,99'), findsOneWidget);
+    await t.tap(find.textContaining('5 Boost'));
+    await t.pump();
+    expect(find.text('5 Boost Al · ₺239,99'), findsOneWidget);
+    await t.tap(find.textContaining('3 Boost'));
+    await t.pump();
+    await t.tap(find.text('3 Boost Al · ₺159,99'));
+    await t.pumpAndSettle();
+    expect(find.text('Satış henüz açılmadı'), findsOneWidget);
+  });
+
   test('server numbers are read, the wait from this phone\'s clock', () {
     final now = DateTime(2026, 1, 1, 12);
     final m = Membership.fromServer({
@@ -225,7 +352,7 @@ void main() {
   ]) {
     test('the server\'s $code refusal keeps its meaning', () async {
       final repository = FirestoreInterestRepository(
-          firestore: _NoFirestore(),
+          firestore: NoFirestore(),
           invoke: (_) async => throw FirebaseFunctionsException(
               code: 'resource-exhausted', message: 'x', details: details));
       await expectLater(
@@ -239,4 +366,4 @@ void main() {
   }
 }
 
-class _NoFirestore extends Fake implements FirebaseFirestore {}
+class NoFirestore extends Fake implements FirebaseFirestore {}

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "generate:questions": "node scripts/question-manifest.js",
-    "test:emulator": "node --test --test-concurrency=1 test/discovery.emulator.test.js test/reveal.emulator.test.js test/normal-chat.emulator.test.js test/hardening.emulator.test.js test/account.emulator.test.js test/membership.emulator.test.js"
+    "test:emulator": "node --test --test-concurrency=1 test/discovery.emulator.test.js test/reveal.emulator.test.js test/normal-chat.emulator.test.js test/hardening.emulator.test.js test/account.emulator.test.js test/membership.emulator.test.js test/filters.emulator.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",

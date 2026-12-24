@@ -29,7 +29,7 @@ class InterestController extends Notifier<AsyncValue<void>> {
   Future<InteractionSendResult> sendWithMatch(Interaction item) async {
     if (_busy) return const InteractionSendResult();
     if (item.type == InteractionType.specialInterest &&
-        !ref.read(premiumStateProvider)) {
+        !ref.read(canSendSpecialProvider)) {
       state = const AsyncError(
           InterestFailure('premiumRequired'), StackTrace.empty);
       return const InteractionSendResult();

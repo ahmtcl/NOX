@@ -15,9 +15,11 @@ import '../../interest/application/interest_controller.dart';
 import '../../interest/domain/interaction.dart';
 import '../../interest/domain/interest_repository.dart';
 import '../../premium/application/membership_controller.dart';
+import '../../premium/presentation/boost_mark.dart';
 import '../../premium/presentation/swipe_limit_page.dart';
 import '../../match/domain/match.dart';
 import '../application/discovery_controller.dart';
+import '../application/discovery_filter_controller.dart';
 import '../../profile/application/personal_profile_provider.dart';
 import '../../profile/domain/user_profile.dart';
 import '../domain/common_ground.dart';
@@ -45,7 +47,7 @@ class _DiscoveryContent extends ConsumerWidget {
         ? const AsyncData<IncomingInterestSummary>(IncomingInterestSummary())
         : ref.watch(incomingInterestSummaryProvider(uid));
     final isPremium = ref.watch(incomingAccessProvider);
-    final interest = ref.watch(discoveryInterestProvider);
+    final filters = ref.watch(activeFilterCountProvider);
     final mine = ref.watch(personalProfileProvider).valueOrNull;
     final controller = ref.read(discoveryControllerProvider.notifier);
 
@@ -55,7 +57,6 @@ class _DiscoveryContent extends ConsumerWidget {
               child: _Header(
                   color: NoxPalette.text,
                   incoming: incoming,
-                  interest: interest,
                   onIncoming: () => _openIncoming(context),
                   onRetry: () => _retryIncoming(ref, uid))),
           Expanded(
@@ -76,18 +77,25 @@ class _DiscoveryContent extends ConsumerWidget {
         _Message(l.discoveryError, null, l.profileRetry, controller.retry),
         incomingCard
       ]),
-      data: (all) {
-        final items = interest == null
-            ? all
-            : all.where((p) => hasInterest(p, interest)).toList();
+      data: (items) {
         if (items.isEmpty) {
           return quiet([
-            // An empty filter may still have people ahead.
-            controller.hasMore
-                ? _Message(l.discoveryEmpty, null, l.discoveryLoadMore,
-                    controller.loadMore)
-                : _Message(l.discoveryEmpty, l.discoveryEmptyBody,
-                    l.profileRetry, controller.retry),
+            // An empty page may still have people behind it.
+            if (controller.hasMore)
+              _Message(
+                  filters > 0 ? l.discoveryFilteredEmpty : l.discoveryEmpty,
+                  null,
+                  l.discoveryLoadMore,
+                  controller.loadMore)
+            else if (filters > 0)
+              _Message(
+                  l.discoveryFilteredEmpty,
+                  l.discoveryFilteredEmptyBody,
+                  l.discoveryChangeFilters,
+                  () => context.push('/discovery/filters'))
+            else
+              _Message(l.discoveryEmpty, l.discoveryEmptyBody, l.profileRetry,
+                  controller.retry),
             incomingCard
           ]);
         }
@@ -99,7 +107,6 @@ class _DiscoveryContent extends ConsumerWidget {
           header: (color) => _Header(
               color: color,
               incoming: incoming,
-              interest: interest,
               onIncoming: () => _openIncoming(context),
               onRetry: () => _retryIncoming(ref, uid)),
           onPass: () =>
@@ -167,12 +174,11 @@ class _DiscoveryContent extends ConsumerWidget {
 
   Future<void> _handleSpecialInterest(
       BuildContext context, WidgetRef ref, PublicProfile profile) async {
-    if (ref.read(premiumStateProvider)) {
+    if (ref.read(canSendSpecialProvider)) {
       final membership = ref.read(membershipProvider).valueOrNull;
       // The day may have turned since the last look, so ask before refusing.
-      if (membership?.specialLeft == 0 &&
-          (await ref.read(membershipProvider.notifier).refresh())
-                  ?.specialLeft ==
+      if (membership?.specials == 0 &&
+          (await ref.read(membershipProvider.notifier).refresh())?.specials ==
               0) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -359,12 +365,10 @@ class _Header extends ConsumerWidget {
   const _Header(
       {required this.color,
       required this.incoming,
-      required this.interest,
       required this.onIncoming,
       required this.onRetry});
   final Color color;
   final AsyncValue<IncomingInterestSummary> incoming;
-  final String? interest;
   final VoidCallback onIncoming, onRetry;
 
   @override
@@ -377,6 +381,7 @@ class _Header extends ConsumerWidget {
     final membership = ref.watch(membershipProvider).valueOrNull;
     final left = membership?.left();
     final passed = ref.watch(lastPassedProvider);
+    final filters = ref.watch(activeFilterCountProvider);
     final style = NoxType.style(800, size: 16, color: color);
     return MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
@@ -387,29 +392,8 @@ class _Header extends ConsumerWidget {
                   child: Align(
                       alignment: Alignment.centerLeft,
                       heightFactor: 1,
-                      child: interest == null
-                          ? Text('NOX',
-                              style: NoxType.style(900,
-                                  width: 125, size: 22, color: color))
-                          : InputChip(
-                              backgroundColor: color,
-                              labelStyle: NoxType.style(700,
-                                  size: 15,
-                                  color: ThemeData.estimateBrightnessForColor(
-                                              color) ==
-                                          Brightness.dark
-                                      ? Colors.white
-                                      : NoxPalette.ground),
-                              deleteIconColor:
-                                  ThemeData.estimateBrightnessForColor(color) ==
-                                          Brightness.dark
-                                      ? Colors.white
-                                      : NoxPalette.ground,
-                              label: Text(interest!),
-                              deleteButtonTooltipMessage: 'Filtreyi kaldır',
-                              onDeleted: () => ref
-                                  .read(discoveryInterestProvider.notifier)
-                                  .state = null))),
+                      child: BoostMark(
+                          until: membership?.boostUntil, color: color))),
               if (membership != null && left != null)
                 Tooltip(
                     message: l.discoverySwipesLeft(left),
@@ -473,14 +457,42 @@ class _Header extends ConsumerWidget {
                                 child: Text(failed ? '' : '$waiting',
                                     style: style))))),
               IconButton(
-                  onPressed: () => context.push('/discovery/categories'),
-                  tooltip: 'İlgi Alanları',
+                  onPressed: () => context.push('/discovery/filters'),
+                  tooltip: l.discoveryFilters(filters),
                   color: color,
-                  isSelected: interest != null,
-                  selectedIcon: Icon(Icons.filter_alt_rounded, color: color),
-                  icon: Icon(Icons.tune_rounded, color: color)),
+                  icon: Badge(
+                      isLabelVisible: filters > 0,
+                      // The button's own name already says the number.
+                      label: ExcludeSemantics(child: Text('$filters')),
+                      backgroundColor: color,
+                      textColor: ThemeData.estimateBrightnessForColor(color) ==
+                              Brightness.dark
+                          ? Colors.white
+                          : NoxPalette.ground,
+                      child: const Icon(Icons.tune_rounded))),
             ])));
   }
+}
+
+/// Says openly that this person paid to come first.
+class _BoostedTag extends StatelessWidget {
+  const _BoostedTag(this.tone);
+  final NoxTone tone;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+      child: ExcludeSemantics(
+          child: DecoratedBox(
+              decoration: ShapeDecoration(
+                  color: tone.ink, shape: const StadiumBorder()),
+              child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.bolt_rounded, size: 16, color: tone.slab),
+                    const SizedBox(width: 4),
+                    Text(AppLocalizations.of(context).discoveryBoosted,
+                        style: NoxType.style(800, size: 13, color: tone.slab)),
+                  ])))));
 }
 
 class _Deck extends StatefulWidget {
@@ -794,6 +806,7 @@ class _PersonCard extends StatelessWidget {
         container: true,
         button: true,
         label: '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
+              if (profile.boosted) l.discoveryBoosted,
               if (common > 0) l.discoveryCommonGround(common)
             ])}',
         onTap: open,
@@ -851,7 +864,15 @@ class _PersonCard extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: person),
+                      Expanded(
+                          child: profile.boosted
+                              ? Stack(fit: StackFit.expand, children: [
+                                  person,
+                                  Align(
+                                      alignment: Alignment.topLeft,
+                                      child: _BoostedTag(tone))
+                                ])
+                              : person),
                       if (guess != null ||
                           reasons.together != null ||
                           reasons.apart != null) ...[

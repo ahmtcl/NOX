@@ -2,6 +2,7 @@ import '../../../core/firebase/functions_error.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../domain/discovery_repository.dart';
+import '../domain/discovery_filter.dart';
 import '../domain/public_profile.dart';
 
 class FirestoreDiscoveryRepository
@@ -88,10 +89,16 @@ class FirestoreDiscoveryRepository
 
   @override
   Future<DiscoveryPage> getDiscoveryProfiles(
-      {required String currentUid, Object? cursor, int pageSize = 10}) async {
+      {required String currentUid,
+      Object? cursor,
+      int pageSize = 10,
+      DiscoveryFilter filter = const DiscoveryFilter()}) async {
     try {
-      final data = await _anonymous(
-          {'limit': pageSize, if (cursor is String) 'cursor': cursor});
+      final data = await _anonymous({
+        'limit': pageSize,
+        if (cursor is String) 'cursor': cursor,
+        if (filter.count > 0) 'filter': filter.toRequest()
+      });
       return DiscoveryPage(
           profiles: _profiles(data), cursor: data['nextCursor']);
     } on FirebaseException catch (e) {

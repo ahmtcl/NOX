@@ -25,18 +25,51 @@ List<String> commonGround(UserProfile? mine, PublicProfile other) {
 
 /// Interest categories and the setup answers that express them.
 const interestCategories = <String, Set<String>>{
-  'Seyahat': {'travelGoal', 'cityBreak', 'roadTrip', 'beach'},
-  'Sanat': {'museum', 'creative', 'culture'},
-  'Müzik': {'music', 'concert', 'indie', 'jazz', 'electronic'},
-  'Doğa': {'nature', 'walkDate'},
-  'Film': {'series'},
-  'Kitap': {'book', 'stories'},
-  'Spor': {'activity', 'adventurous'},
-  'Yemek': {'dinner', 'coffee'},
+  'Seyahat': {
+    'travelGoal',
+    'cityBreak',
+    'roadTrip',
+    'beach',
+    'camping',
+    'backpack',
+    'livingAbroad',
+    'shortTrip'
+  },
+  'Sanat': {
+    'museum',
+    'creative',
+    'culture',
+    'drawing',
+    'exhibition',
+    'theatre',
+    'creating'
+  },
+  'Müzik': {
+    'music',
+    'concert',
+    'indie',
+    'jazz',
+    'electronic',
+    'instrument',
+    'festivalTrip'
+  },
+  'Doğa': {'nature', 'walkDate', 'hikeDate', 'gardening', 'camping'},
+  'Film': {'series', 'film', 'cinema', 'filmsAndBooks'},
+  'Kitap': {'book', 'stories', 'bookshop', 'filmsAndBooks', 'writing'},
+  'Spor': {
+    'activity',
+    'adventurous',
+    'sport',
+    'sportWeekend',
+    'bikeRide',
+    'health'
+  },
+  'Yemek': {
+    'dinner',
+    'coffee',
+    'cooking',
+    'cookTogether',
+    'foodTrip',
+    'streetFood'
+  },
 };
-
-bool hasInterest(PublicProfile profile, String category) {
-  final wanted = interestCategories[category] ?? const <String>{};
-  return _answers(profile)
-      .any((answers) => answers?.any(wanted.contains) ?? false);
-}

@@ -19,7 +19,7 @@ class DiscoveryRoomPage extends ConsumerWidget {
     final sessions = ref.watch(discoveryRoomProvider(uid));
     return OpeningTheme(
         child: Scaffold(
-      appBar: AppBar(title: const Text('Keşif Odası')),
+      appBar: AppBar(title: const Text('Sohbet Odası')),
       body: NoxBackdrop(
           child: RefreshIndicator(
         onRefresh: () async {

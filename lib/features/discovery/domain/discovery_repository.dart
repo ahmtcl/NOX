@@ -1,3 +1,4 @@
+import 'discovery_filter.dart';
 import 'public_profile.dart';
 
 class DiscoveryPage {
@@ -11,7 +12,10 @@ abstract interface class DiscoveryRepository {
   Future<PublicProfile?> getPublicProfile(String uid);
   Future<Map<String, PublicProfile>> getPublicProfilesByIds(Set<String> uids);
   Future<DiscoveryPage> getDiscoveryProfiles(
-      {required String currentUid, Object? cursor, int pageSize = 10});
+      {required String currentUid,
+      Object? cursor,
+      int pageSize = 10,
+      DiscoveryFilter filter = const DiscoveryFilter()});
   Future<void> createOrUpdatePublicProfile(PublicProfile profile);
 }
 

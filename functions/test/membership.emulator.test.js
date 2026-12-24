@@ -36,7 +36,8 @@ beforeEach(async () => {
 after(() => deleteApp(admin));
 
 test('twenty free answers, then a twelve hour pause that starts with the last one', async () => {
-  assert.deepEqual(await state(), {plan: 'free', swipeLimit: 20, swipesLeft: 20, refreshInMs: null, specialLimit: 0, specialLeft: 0});
+  assert.deepEqual(await state(), {plan: 'free', swipeLimit: 20, swipesLeft: 20, refreshInMs: null, specialLimit: 0, specialLeft: 0,
+    extraSwipes: 0, extraSpecials: 0, boosts: 0, boostInMs: null});
   for (let i = 0; i < 20; i++) assert.equal((await answer(`p${i}`, i % 2 ? 'like' : 'pass')).status, 200);
   const s = await state();
   assert.equal(s.swipesLeft, 0);
@@ -88,7 +89,7 @@ test('Special Interest needs a plan: one a day in Basic, five in Deluxe', async 
   assert.equal((await state()).specialLeft, 5);
 });
 test('members cannot give themselves a plan or reset their allowance', async () => {
-  for (const path of ['memberships/a', 'swipeQuotas/a']) {
+  for (const path of ['memberships/a', 'swipeQuotas/a', 'wallets/a', 'boosts/a', 'activity/a']) {
     const url = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${project}/databases/(default)/documents/${path}`;
     const headers = {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'};
     assert.equal((await fetch(url, {method: 'PATCH', headers, body: JSON.stringify({fields: {plan: {stringValue: 'deluxe'}}})})).status, 403);
@@ -97,4 +98,33 @@ test('members cannot give themselves a plan or reset their allowance', async () 
   const mine = token; token = null;
   assert.equal((await call('getMembership')).status, 401);
   token = mine;
+});
+test('bought packs are used only after the allowance and run out', async () => {
+  await db.doc('swipeQuotas/a').set({used: 20, since: ago(HOUR), refreshAt: ahead(HOUR)});
+  await db.doc('wallets/a').set({swipes: 1, specials: 1});
+  assert.equal((await answer('p1')).status, 200);
+  assert.equal((await answer('p2')).status, 429);
+  assert.equal((await answer('p3', 'specialInterest')).status, 200);
+  assert.equal((await answer('p4', 'specialInterest')).error.details.reason, 'premiumRequired');
+  await plan('basic');
+  await db.doc('wallets/a').set({specials: 1});
+  assert.equal((await answer('p4', 'specialInterest')).status, 200);
+  assert.equal((await state()).extraSpecials, 1);
+});
+test('a boost costs one, lasts an hour and is not charged twice', async () => {
+  assert.equal((await call('activateBoost')).error.details.reason, 'hidden');
+  await db.doc('publicProfiles/a').set({uid: 'a', discoveryEnabled: true, age: 30});
+  assert.equal((await call('activateBoost')).error.details.reason, 'noBoost');
+  await db.doc('wallets/a').set({boosts: 2});
+  const results = await Promise.all([call('activateBoost'), call('activateBoost')]);
+  for (const r of results) assert.equal(r.status, 200);
+  const s = await state();
+  assert.equal(s.boosts, 1);
+  assert.ok(s.boostInMs > .98 * HOUR && s.boostInMs <= HOUR);
+  // Deluxe includes one a month, used before a bought one.
+  await db.doc('boosts/a').delete(); await plan('deluxe');
+  assert.equal((await state()).boosts, 2);
+  assert.equal((await call('activateBoost')).result.boosts, 1);
+  await db.doc('boosts/a').delete();
+  assert.equal((await call('activateBoost')).result.boosts, 0);
 });

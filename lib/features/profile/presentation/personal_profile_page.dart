@@ -11,6 +11,7 @@ import '../../auth/domain/auth_user.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../discovery/domain/member_avatar.dart';
 import '../../discovery/presentation/member_poster.dart';
+import '../../premium/presentation/packs.dart';
 import '../application/personal_profile_provider.dart';
 import '../application/profile_photo_controller.dart';
 import '../domain/profile_setup_catalog.dart';
@@ -143,6 +144,11 @@ class PersonalProfilePage extends ConsumerWidget {
                         Icons.shield_outlined,
                         'Gizlilik ve Güvenlik',
                         () => context.push('/settings/privacy')
+                      ),
+                      (
+                        Icons.bolt_rounded,
+                        'Öne Çık',
+                        () => showBoostSheet(context)
                       ),
                       (
                         Icons.workspace_premium_outlined,

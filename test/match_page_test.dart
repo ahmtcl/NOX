@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:nox/features/discovery/domain/discovery_filter.dart';
 import 'package:nox/core/widgets/nox_emblem.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -370,7 +371,8 @@ class _FakeDiscovery implements DiscoveryRepository {
   Future<DiscoveryPage> getDiscoveryProfiles(
           {required String currentUid,
           Object? cursor,
-          int pageSize = 10}) async =>
+          int pageSize = 10,
+          DiscoveryFilter filter = const DiscoveryFilter()}) async =>
       const DiscoveryPage(profiles: []);
 
   @override

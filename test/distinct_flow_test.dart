@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox/features/discovery/domain/discovery_filter.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/theme/nox_theme.dart';
 import 'package:nox/core/widgets/nox_talk.dart';
@@ -21,7 +22,6 @@ import 'package:nox/features/discovery/domain/discovery_repository.dart';
 import 'package:nox/features/discovery/domain/public_profile.dart';
 import 'package:nox/features/match/application/match_controller.dart';
 import 'package:nox/features/profile/application/profile_setup_controller.dart';
-import 'package:nox/features/profile/domain/profile_setup_catalog.dart';
 import 'package:nox/features/profile/domain/user_profile.dart';
 import 'package:nox/features/profile/presentation/account_settings_page.dart';
 import 'package:nox/features/profile/presentation/discovery_preferences_page.dart';
@@ -49,7 +49,10 @@ class _Discovery implements DiscoveryRepository {
   final calls = <(String, Object?)>[];
   @override
   Future<DiscoveryPage> getDiscoveryProfiles(
-      {required String currentUid, Object? cursor, int pageSize = 10}) async {
+      {required String currentUid,
+      Object? cursor,
+      int pageSize = 10,
+      DiscoveryFilter filter = const DiscoveryFilter()}) async {
     calls.add((currentUid, cursor));
     return pages[cursor] ?? const DiscoveryPage(profiles: []);
   }
@@ -127,21 +130,6 @@ void main() {
         musicPreferences: ['curious']);
     expect(commonGround(mine, other), ['kind', 'book']);
     expect(commonGround(null, other), isEmpty);
-  });
-
-  test('every interest category maps to answers that exist in setup', () {
-    final known = {
-      for (final q in profileQuestions) ...q.choices.map((c) => c.id)
-    };
-    interestCategories.forEach((category, ids) {
-      expect(ids.difference(known), isEmpty, reason: category);
-    });
-    expect(
-        hasInterest(
-            const PublicProfile(uid: 'b', freeTimePreferences: ['book']),
-            'Kitap'),
-        isTrue);
-    expect(hasInterest(const PublicProfile(uid: 'b'), 'Kitap'), isFalse);
   });
 
   test('more than ten matches are all looked up', () async {
@@ -405,7 +393,7 @@ void main() {
       discoveryRepositoryProvider.overrideWithValue(_Discovery({})),
       safetyRepositoryProvider.overrideWithValue(hidden.Safety()),
     ]);
-    expect(find.textContaining('25 – 35'), findsOneWidget);
+    expect(find.text('Yakınlık, yaş ve diğer filtreler'), findsOneWidget);
     await t.tap(find.byType(Switch));
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('Kaydet'));
@@ -414,7 +402,7 @@ void main() {
     await t.pumpAndSettle();
     final saved = repo.saved.single;
     expect(saved.preferredGender, 'man');
-    expect(saved.preferredAgeRange, [25, 35]);
+    expect(saved.preferredAgeRange, isNull);
     expect(saved.discoveryEnabled, isFalse);
   });
 

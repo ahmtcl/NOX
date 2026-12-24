@@ -204,7 +204,7 @@ async function person(id,age,gender,preferences) {
   if(preferences) await db.doc(`preferences/${id}`).set({uid:id,...preferences});
 }
 const listed=async(user,extra={})=>ok(await call('getAnonymousProfiles',user,{limit:30,...extra})).profiles;
-test('discovery respects both people\'s gender and age preferences',async()=>{
+test('discovery respects both people\'s gender preference; an old age preference has no effect',async()=>{
   await db.doc('publicProfiles/b').delete();
   await person('a',30,'woman',{preferredGender:'man',preferredAgeRange:[25,40]});
   await person('fits',35,'man',{preferredGender:'woman',preferredAgeRange:[28,80]});
@@ -214,7 +214,7 @@ test('discovery respects both people\'s gender and age preferences',async()=>{
   await person('wantsMen',33,'man',{preferredGender:'man'});
   await person('wantsYounger',33,'man',{preferredAgeRange:[18,25]});
   const result=await listed('a');
-  assert.deepEqual(result.map(p=>p.uid),['fits','open']);
+  assert.deepEqual(result.map(p=>p.uid),['fits','open','tooOld','wantsYounger']);
   assert.equal(result[0].age,35);
   for(const p of result) assert.ok(!('gender' in p) && !('birthDate' in p));
 });

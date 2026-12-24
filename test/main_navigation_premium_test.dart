@@ -27,7 +27,7 @@ import 'package:nox/features/profile/presentation/personal_profile_page.dart';
 import 'package:nox/features/discovery/presentation/discovery_page.dart';
 import 'package:nox/features/discovery/presentation/discovery_room_page.dart';
 import 'package:nox/features/discovery/presentation/incoming_interests_page.dart';
-import 'package:nox/features/discovery/presentation/interest_categories_page.dart';
+import 'package:nox/features/discovery/presentation/discovery_filter_page.dart';
 import 'package:nox/features/match/presentation/match_page.dart';
 import 'package:nox/features/premium/application/membership_controller.dart';
 import 'package:nox/features/premium/domain/membership.dart';
@@ -188,14 +188,14 @@ void main() {
     final c = await open(t);
     await t.pumpAndSettle();
     await t.tap(find.descendant(
-        of: find.byKey(nav), matching: find.text('Keşif Odası')));
+        of: find.byKey(nav), matching: find.text('Sohbet Odası')));
     await t.pumpAndSettle();
     expect(path(c), '/discovery/room');
     expect(find.byType(DiscoveryRoomPage), findsOneWidget);
     final room = t
         .widgetList<Semantics>(find.descendant(
             of: find.byKey(nav), matching: find.byType(Semantics)))
-        .singleWhere((w) => w.properties.label == 'Keşif Odası');
+        .singleWhere((w) => w.properties.label == 'Sohbet Odası');
     expect(room.properties.selected, isTrue);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -282,7 +282,13 @@ void main() {
     final c = await open(t);
     await t.pumpAndSettle();
     final semantics = t.ensureSemantics();
-    final labels = ['Keşfet', 'Keşif Odası', 'Eşleşmeler', 'Premium', 'Profil'];
+    final labels = [
+      'Keşfet',
+      'Sohbet Odası',
+      'Eşleşmeler',
+      'Premium',
+      'Profil'
+    ];
     final types = [
       DiscoveryPage,
       DiscoveryRoomPage,
@@ -394,19 +400,18 @@ void main() {
     expect(path(c), '/auth/login');
     expect(find.byKey(nav), findsNothing);
   });
-  testWidgets(
-      'interest categories and incoming interests remain separate outside shell',
+  testWidgets('filters and incoming interests remain separate outside shell',
       (t) async {
     final c = await open(t);
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('İlgi Alanları'));
+    await t.tap(find.byTooltip('Filtreler'));
     await t.pumpAndSettle();
-    expect(find.byType(InterestCategoriesPage), findsOneWidget);
+    expect(find.byType(DiscoveryFilterPage), findsOneWidget);
     expect(find.byKey(nav), findsNothing);
     c.read(appRouterProvider).go('/discovery/interests');
     await t.pumpAndSettle();
     expect(find.byType(IncomingInterestsPage), findsOneWidget);
-    expect(find.byType(InterestCategoriesPage), findsNothing);
+    expect(find.byType(DiscoveryFilterPage), findsNothing);
     await t.tap(find.text("Premium'u Keşfet"));
     await t.pumpAndSettle();
     expect(path(c), '/premium');
@@ -443,10 +448,8 @@ void main() {
               ? '7 kaydırma hakkın kaldı.'
               : 'Kaydırman sınırsız. Bugün 3 Özel İlgi hakkın var.'),
           findsOneWidget);
-      expect(
-          find.textContaining('₺149,99', findRichText: true), findsOneWidget);
-      expect(
-          find.textContaining('₺299,99', findRichText: true), findsOneWidget);
+      expect(find.textContaining('₺249', findRichText: true), findsOneWidget);
+      expect(find.textContaining('₺449', findRichText: true), findsOneWidget);
       expect(find.byType(Image), findsNothing);
       expect(c.read(premiumStateProvider), plan != MembershipPlan.free);
       expect(c.read(incomingAccessProvider), plan == MembershipPlan.deluxe);

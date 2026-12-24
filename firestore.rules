@@ -159,9 +159,12 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if false;
     }
-    // Plans and swipe allowances belong to the server alone.
+    // Plans, allowances, packs, boosts and activity belong to the server alone.
     match /memberships/{uid} { allow read, write: if false; }
     match /swipeQuotas/{uid} { allow read, write: if false; }
+    match /wallets/{uid} { allow read, write: if false; }
+    match /boosts/{uid} { allow read, write: if false; }
+    match /activity/{uid} { allow read, write: if false; }
     match /interactions/{interactionId} {
       // Interactions are created by the submitDiscoveryInteraction callable,
       // which owns the canonical `fromUid_toUid` id and match creation.

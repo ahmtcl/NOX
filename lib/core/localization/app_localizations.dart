@@ -640,8 +640,26 @@ class AppLocalizations {
       ? 'Bu kişiye diğerlerinden farklı olduğunu hissettir.'
       : 'Let this person know they stand out from the rest.';
   String get discoverySpecialInterestPremiumNote => isTurkish
-      ? 'Özel İlgi, Basic ve Deluxe planlarında var.'
-      : 'Special Interest comes with the Basic and Deluxe plans.';
+      ? 'Özel İlgi, Basic ve Deluxe planlarında var. Tek seferlik paketle de alabilirsin.'
+      : 'Special Interest comes with the Basic and Deluxe plans, or as a one-time pack.';
+  String discoveryFilters(int count) => isTurkish
+      ? count == 0
+          ? 'Filtreler'
+          : 'Filtreler, $count açık'
+      : count == 0
+          ? 'Filters'
+          : 'Filters, $count on';
+  String get discoveryBoostOn =>
+      isTurkish ? 'NOX, şu an öne çıkıyorsun' : 'NOX, you are boosted now';
+  String get discoveryBoosted => isTurkish ? 'Öne çıkan' : 'Boosted';
+  String get discoveryFilteredEmpty => isTurkish
+      ? 'Bu filtrelere uyan kimse çıkmadı.'
+      : 'Nobody matches these filters.';
+  String get discoveryFilteredEmptyBody => isTurkish
+      ? 'Birini gevşetirsen yeni kişiler görebilirsin.'
+      : 'Loosen one of them to see more people.';
+  String get discoveryChangeFilters =>
+      isTurkish ? 'Filtreleri Değiştir' : 'Change filters';
   String discoverySwipesLeft(int count) =>
       isTurkish ? 'Kalan kaydırma hakkın: $count' : 'Swipes left: $count';
   String discoverySpecialLimit(int limit) => isTurkish

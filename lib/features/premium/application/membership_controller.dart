@@ -16,6 +16,11 @@ final membershipProvider =
 final premiumStateProvider = Provider<bool>(
     (ref) => ref.watch(membershipProvider).valueOrNull?.paid ?? false);
 
+/// Special Interest comes with a plan or from a bought pack.
+final canSendSpecialProvider = Provider<bool>((ref) =>
+    ref.watch(premiumStateProvider) ||
+    (ref.watch(membershipProvider).valueOrNull?.extraSpecials ?? 0) > 0);
+
 /// Seeing who is interested belongs to Deluxe.
 final incomingAccessProvider = Provider<bool>((ref) =>
     ref.watch(membershipProvider).valueOrNull?.plan == MembershipPlan.deluxe);
@@ -45,6 +50,10 @@ class MembershipController extends AsyncNotifier<Membership> {
     } catch (_) {}
     return state.valueOrNull;
   }
+
+  /// Starts a boost; a [BoostFailure] reaches the caller.
+  Future<void> boost() async =>
+      state = AsyncData(await ref.read(membershipApiProvider).boost());
 
   void swiped() => _change((m) => m.afterSwipe());
   void sentSpecial() => _change((m) => m.afterSpecial());

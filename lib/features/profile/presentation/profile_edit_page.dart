@@ -18,6 +18,7 @@ import '../domain/profile_setup_draft.dart';
 import '../domain/user_profile.dart';
 import 'birth_date_picker.dart';
 import 'personal_profile_page.dart';
+import 'city_field.dart';
 import 'profile_option_chips.dart';
 
 class ProfileEditPage extends ConsumerWidget {
@@ -176,21 +177,14 @@ class _EditorState extends ConsumerState<_Editor> {
                     helperMaxLines: 3,
                     errorMaxLines: 3)),
             const SizedBox(height: 16),
-            for (final field in [
-              ('Ad', _name),
-              ('Şehir', _city),
-              ('Hakkımda', _bio)
-            ]) ...[
+            for (final field in [('Ad', _name), ('Hakkımda', _bio)]) ...[
               TextFormField(
                   controller: field.$2,
                   enabled: !_saving,
                   minLines: 1,
                   maxLines: field.$1 == 'Hakkımda' ? 5 : 1,
-                  maxLength: switch (field.$1) {
-                    'Ad' => maximumNameLength,
-                    'Şehir' => maximumCityLength,
-                    _ => maximumBioLength
-                  },
+                  maxLength:
+                      field.$1 == 'Ad' ? maximumNameLength : maximumBioLength,
                   validator: (value) => field.$1 != 'Ad'
                       ? null
                       : (value ?? '').trim().isEmpty
@@ -202,7 +196,15 @@ class _EditorState extends ConsumerState<_Editor> {
                       labelText: field.$1,
                       helperText:
                           field.$1 == 'Hakkımda' ? l.profileBioHelp : null)),
-              const SizedBox(height: 16)
+              const SizedBox(height: 16),
+              if (field.$1 == 'Ad') ...[
+                CityField(
+                    controller: _city,
+                    label: 'Şehir',
+                    maxLength: maximumCityLength,
+                    enabled: !_saving),
+                const SizedBox(height: 16)
+              ]
             ],
             Text(l.profileGenderLabel,
                 style: Theme.of(context).textTheme.titleSmall),

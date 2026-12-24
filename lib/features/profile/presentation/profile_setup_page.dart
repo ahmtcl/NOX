@@ -15,6 +15,7 @@ import '../application/profile_setup_controller.dart';
 import '../domain/profile_setup_catalog.dart';
 import '../domain/profile_setup_draft.dart';
 import 'birth_date_picker.dart';
+import 'city_field.dart';
 import 'profile_option_chips.dart';
 
 class ProfileSetupPage extends ConsumerStatefulWidget {
@@ -415,12 +416,11 @@ class _IdentityStep extends StatelessWidget {
           label: l10n.genderPreference,
           onSelected: onPreference),
       const SizedBox(height: 20),
-      TextField(
+      CityField(
           controller: city,
+          label: l10n.profileCityLabel,
           maxLength: maximumCityLength,
-          textCapitalization: TextCapitalization.words,
-          onChanged: onCityChanged,
-          decoration: InputDecoration(labelText: l10n.profileCityLabel)),
+          onChanged: onCityChanged),
       const SizedBox(height: 12),
       TextField(
           key: const Key('profileBioField'),

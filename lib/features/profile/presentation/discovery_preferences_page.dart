@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/nox_ui.dart';
 import '../../../core/localization/app_localizations.dart';
@@ -11,9 +12,6 @@ import '../domain/profile_setup_draft.dart';
 import '../domain/user_profile.dart';
 import 'personal_profile_page.dart';
 import 'profile_option_chips.dart';
-
-/// 80 is the open upper end; keep in sync with `wants` in functions/reveal.js.
-const _minAge = 18, _maxAge = 80;
 
 final discoveryPreferencesProvider =
     FutureProvider.autoDispose<UserPreferences?>((ref) async {
@@ -52,17 +50,7 @@ class _Form extends ConsumerStatefulWidget {
 class _FormState extends ConsumerState<_Form> {
   late String _gender = widget.preferences?.preferredGender ?? 'everyone';
   late bool _visible = widget.preferences?.discoveryEnabled ?? true;
-  late RangeValues _age = _initialAge();
   bool _saving = false;
-
-  RangeValues _initialAge() {
-    final range = widget.preferences?.preferredAgeRange;
-    if (range == null || range.length != 2 || range[0] > range[1]) {
-      return RangeValues(_minAge.toDouble(), _maxAge.toDouble());
-    }
-    double fit(int age) => age.clamp(_minAge, _maxAge).toDouble();
-    return RangeValues(fit(range[0]), fit(range[1]));
-  }
 
   Future<void> _save() async {
     final uid = ref.read(authControllerProvider).user?.id;
@@ -72,10 +60,7 @@ class _FormState extends ConsumerState<_Form> {
     try {
       await ref.read(profileRepositoryProvider).updatePreferences(
           UserPreferences(
-              uid: uid,
-              preferredGender: _gender,
-              preferredAgeRange: [_age.start.round(), _age.end.round()],
-              discoveryEnabled: _visible));
+              uid: uid, preferredGender: _gender, discoveryEnabled: _visible));
       ref.invalidate(discoveryPreferencesProvider);
       ref.invalidate(discoveryControllerProvider);
       messenger.showSnackBar(
@@ -92,7 +77,6 @@ class _FormState extends ConsumerState<_Form> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final end = _age.end.round();
     final title = Theme.of(context).textTheme.titleSmall;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       NoxCard(
@@ -109,21 +93,14 @@ class _FormState extends ConsumerState<_Form> {
                     ? null
                     : (value) => setState(() => _gender = value)),
           ])),
-      NoxCard(
-          margin: const EdgeInsets.only(bottom: 12),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(
-                'Yaş aralığı: ${_age.start.round()} – $end'
-                '${end == _maxAge ? '+' : ''}',
-                style: title),
-            RangeSlider(
-                min: _minAge.toDouble(),
-                max: _maxAge.toDouble(),
-                divisions: _maxAge - _minAge,
-                values: _age,
-                onChanged:
-                    _saving ? null : (value) => setState(() => _age = value)),
+      Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: NoxMenu(items: [
+            (
+              Icons.tune_rounded,
+              'Yakınlık, yaş ve diğer filtreler',
+              () => context.push('/discovery/filters')
+            )
           ])),
       NoxCard(
           padding: const EdgeInsets.symmetric(vertical: 6),

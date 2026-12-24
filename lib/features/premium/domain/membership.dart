@@ -8,20 +8,31 @@ class Membership {
       this.swipesLeft,
       this.refreshAt,
       this.specialLimit = 0,
-      this.specialLeft = 0});
+      this.specialLeft = 0,
+      this.extraSwipes = 0,
+      this.extraSpecials = 0,
+      this.boosts = 0,
+      this.boostUntil});
 
-  /// [now] turns the remaining time into this phone's own clock.
+  /// [now] turns the remaining times into this phone's own clock.
   factory Membership.fromServer(Map<String, dynamic> data, {DateTime? now}) {
-    final wait = data['refreshInMs'] as num?;
+    int count(String key) => (data[key] as num? ?? 0).toInt();
+    DateTime? after(String key) => switch (data[key]) {
+          final num ms =>
+            (now ?? DateTime.now()).add(Duration(milliseconds: ms.toInt())),
+          _ => null
+        };
     return Membership(
         plan: MembershipPlan.values.byName(data['plan'] as String),
         swipeLimit: (data['swipeLimit'] as num?)?.toInt(),
         swipesLeft: (data['swipesLeft'] as num?)?.toInt(),
-        refreshAt: wait == null
-            ? null
-            : (now ?? DateTime.now()).add(Duration(milliseconds: wait.toInt())),
-        specialLimit: (data['specialLimit'] as num? ?? 0).toInt(),
-        specialLeft: (data['specialLeft'] as num? ?? 0).toInt());
+        refreshAt: after('refreshInMs'),
+        specialLimit: count('specialLimit'),
+        specialLeft: count('specialLeft'),
+        extraSwipes: count('extraSwipes'),
+        extraSpecials: count('extraSpecials'),
+        boosts: count('boosts'),
+        boostUntil: after('boostInMs'));
   }
 
   /// How long a free member waits after the last swipe.
@@ -33,38 +44,70 @@ class Membership {
   final DateTime? refreshAt;
   final int specialLimit, specialLeft;
 
+  /// Bought one-time packs. They are used after the plan's own allowance.
+  final int extraSwipes, extraSpecials;
+
+  /// Boosts ready to use, with the monthly one of Deluxe.
+  final int boosts;
+  final DateTime? boostUntil;
+
   bool get paid => plan != MembershipPlan.free;
 
+  /// Special Interests that can be sent now.
+  int get specials => specialLeft + extraSpecials;
+
+  /// How long the running boost still lasts.
+  Duration? boostLeft([DateTime? now]) {
+    final left = boostUntil?.difference(now ?? DateTime.now());
+    return left == null || left <= Duration.zero ? null : left;
+  }
+
+  bool _resting(DateTime? now) =>
+      refreshAt?.isAfter(now ?? DateTime.now()) ?? false;
+
   /// Whether the member is waiting for new swipes.
-  bool locked([DateTime? now]) =>
-      !paid && (refreshAt?.isAfter(now ?? DateTime.now()) ?? false);
+  bool locked([DateTime? now]) => !paid && extraSwipes == 0 && _resting(now);
+
+  int? _own([DateTime? now]) =>
+      swipesLeft == 0 && !_resting(now) ? swipeLimit : swipesLeft;
 
   /// Swipes to show; a finished pause already counts as refilled.
   int? left([DateTime? now]) =>
-      swipesLeft == 0 && !locked(now) ? swipeLimit : swipesLeft;
+      switch (_own(now)) { final own? => own + extraSwipes, null => null };
 
   Membership afterSwipe() {
-    final before = left();
-    if (paid || before == null) return this;
-    final rest = before > 0 ? before - 1 : 0;
-    return _with(rest, rest == 0 ? DateTime.now().add(pause) : null);
+    final own = _own();
+    if (paid || own == null) return this;
+    if (own == 0) return _with(extraSwipes: _less(extraSwipes));
+    return _with(
+        swipesLeft: own - 1,
+        refreshAt: () => own == 1 ? DateTime.now().add(pause) : null);
   }
 
-  Membership waiting(Duration time) => _with(0, DateTime.now().add(time));
+  Membership waiting(Duration time) => _with(
+      swipesLeft: 0, extraSwipes: 0, refreshAt: () => DateTime.now().add(time));
 
-  Membership _with(int left, DateTime? refreshAt) => Membership(
-      plan: plan,
-      swipeLimit: swipeLimit ?? freeSwipes,
-      swipesLeft: left,
-      refreshAt: refreshAt,
-      specialLimit: specialLimit,
-      specialLeft: specialLeft);
+  Membership afterSpecial() => specialLeft > 0
+      ? _with(specialLeft: specialLeft - 1)
+      : _with(extraSpecials: _less(extraSpecials));
 
-  Membership afterSpecial() => Membership(
-      plan: plan,
-      swipeLimit: swipeLimit,
-      swipesLeft: swipesLeft,
-      refreshAt: refreshAt,
-      specialLimit: specialLimit,
-      specialLeft: specialLeft > 0 ? specialLeft - 1 : 0);
+  static int _less(int n) => n > 0 ? n - 1 : 0;
+
+  Membership _with(
+          {int? swipesLeft,
+          DateTime? Function()? refreshAt,
+          int? specialLeft,
+          int? extraSwipes,
+          int? extraSpecials}) =>
+      Membership(
+          plan: plan,
+          swipeLimit: swipeLimit ?? (swipesLeft == null ? null : freeSwipes),
+          swipesLeft: swipesLeft ?? this.swipesLeft,
+          refreshAt: refreshAt == null ? this.refreshAt : refreshAt(),
+          specialLimit: specialLimit,
+          specialLeft: specialLeft ?? this.specialLeft,
+          extraSwipes: extraSwipes ?? this.extraSwipes,
+          extraSpecials: extraSpecials ?? this.extraSpecials,
+          boosts: boosts,
+          boostUntil: boostUntil);
 }

@@ -1,7 +1,10 @@
 'use strict';
-const {getFirestore,FieldValue,FieldPath} = require('firebase-admin/firestore');
+const {getFirestore,FieldValue,FieldPath,Timestamp} = require('firebase-admin/firestore');
 const {getStorage} = require('firebase-admin/storage');
 const {onCall,HttpsError} = require('firebase-functions/v2/https');
+const {parse,passes} = require('./filters');
+const {planOf} = require('./membership');
+const BOOSTED = 5;
 const options = {region:'europe-west1',maxInstances:10,enforceAppCheck:process.env.FUNCTIONS_EMULATOR !== 'true'};
 const db = () => getFirestore();
 function caller(r) {if(!r.auth?.uid) throw new HttpsError('unauthenticated','Sign in required');return r.auth.uid;}
@@ -127,12 +130,10 @@ exports.getRevealedPhoto=onCall(options,async r=>{
   return {bytes:bytes.toString('base64')};
 });
 
-// Unset preferences mean "no filter". 80 is the open upper end of the range.
+// Who someone wants to meet counts both ways. Age is a filter, not a preference.
 function wants(preferences,person) {
-  const gender=preferences?.preferredGender,range=preferences?.preferredAgeRange;
-  if(['woman','man'].includes(gender) && person.gender!==gender) return false;
-  if(!Array.isArray(range) || range.length!==2 || !range.every(Number.isInteger) || !Number.isInteger(person.age)) return true;
-  return person.age>=range[0] && (range[1]>=80 || person.age<=range[1]);
+  const gender=preferences?.preferredGender;
+  return !['woman','man'].includes(gender) || person.gender===gender;
 }
 
 // Replace public document access with an anonymous allowlist gateway.
@@ -141,7 +142,7 @@ const anonymous=['uid','age','city','personalityTraits','freeTimePreferences','d
 // the mutual reveal.
 const matchedOnly=['bio','attractionPreferences','weekendStyles'];
 exports.getAnonymousProfiles=onCall(options,async r=>{
-  const user=caller(r);input(r.data,['uids','limit','cursor','blocked']);
+  const user=caller(r);input(r.data,['uids','limit','cursor','blocked','filter']);
   const limit=r.data.limit ?? 10,cursor=r.data.cursor ?? null,ids=r.data.uids;
   if(!Number.isInteger(limit)||limit<1||limit>30 || (cursor!==null && !validId(cursor)) || (ids!==undefined && (!Array.isArray(ids)||ids.length>10||ids.some(id=>!validId(id))))) throw new HttpsError('invalid-argument','Invalid page');
   return db().runTransaction(async tx=>{
@@ -157,11 +158,11 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       };
     };
     const people=async docs=>{
-      const paths=id=>[`profiles/${id}`,`preferences/${id}`,`blocks/${user}_${id}`,`blocks/${id}_${user}`,`interactions/${user}_${id}`];
+      const paths=id=>[`profiles/${id}`,`preferences/${id}`,`blocks/${user}_${id}`,`blocks/${id}_${user}`,`interactions/${user}_${id}`,`activity/${id}`];
       const rows=docs.length ? await tx.getAll(...docs.flatMap(d=>paths(d.id)).map(path=>db().doc(path))) : [];
       return docs.map((doc,i)=>{
-        const [profile,preferences,ab,ba,own]=rows.slice(i*5,i*5+5);
-        return {doc,profile:profile.data(),preferences:preferences.data(),blocked:ab.exists||ba.exists,blockedByCaller:ab.exists,answered:own.exists};
+        const [profile,preferences,ab,ba,own,activity]=rows.slice(i*6,i*6+6);
+        return {doc,profile:profile.data(),preferences:preferences.data(),blocked:ab.exists||ba.exists,blockedByCaller:ab.exists,answered:own.exists,activeAt:activity.data()?.at};
       });
     };
     if(ids!==undefined) {
@@ -182,9 +183,26 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       };
       return {profiles:found.map((f,i)=>f.blocked ? null : present(f.doc,f.profile,matched(i))).filter(Boolean),nextCursor:null};
     }
-    const [mine,myPreferences]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`));
-    const me={gender:mine.data()?.gender,age:currentAge(mine.data(),mine.data()?.age)};
-    const profiles=[];let last=cursor,more=true;
+    const [mine,myPreferences,membership]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`),db().doc(`memberships/${user}`));
+    const me={gender:mine.data()?.gender},filter=parse(r.data.filter,planOf(membership));
+    const suits=f=>{
+      const person=present(f.doc,f.profile);
+      // Adults-only discovery: legacy profiles without a verified-at-write age stay hidden.
+      return f.doc.id!==user && !f.blocked && !f.answered && Number.isInteger(person.age) && person.age>=18 &&
+        wants(myPreferences.data(),{gender:f.profile?.gender}) && wants(f.preferences,me) &&
+        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? person : null;
+    };
+    const profiles=[],boosted=[];let last=cursor,more=true;
+    if(cursor===null) {
+      // Boosted people come first, on top of the page, and only if they suit.
+      const ids=(await tx.get(db().collection('boosts').where('until','>',Timestamp.now()).orderBy('until').limit(30))).docs.map(d=>d.id);
+      const cards=ids.length ? await tx.getAll(...ids.map(id=>db().doc(`publicProfiles/${id}`))) : [];
+      for(const f of await people(cards.filter(d=>d.data()?.discoveryEnabled===true))) {
+        const person=suits(f);
+        if(person && boosted.length<BOOSTED) boosted.push({...person,boosted:true});
+      }
+    }
+    const first=new Set(boosted.map(p=>p.uid));
     // Filters can empty a page, so keep reading, but only a bounded amount.
     for(let page=0;page<5 && more && profiles.length<limit;page++) {
       let q=db().collection('publicProfiles').where('discoveryEnabled','==',true).orderBy(FieldPath.documentId()).limit(31);
@@ -193,14 +211,12 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       more=docs.length>30;
       for(const [index,f] of (await people(batch)).entries()) {
         last=f.doc.id;
-        const person=present(f.doc,f.profile);
-        // Adults-only discovery: legacy profiles without a verified-at-write age stay hidden.
-        if(f.doc.id===user || f.blocked || f.answered || !(Number.isInteger(person.age) && person.age>=18) ||
-           !wants(myPreferences.data(),{gender:f.profile?.gender,age:person.age}) || !wants(f.preferences,me)) continue;
+        const person=first.has(f.doc.id) ? null : suits(f);
+        if(!person) continue;
         profiles.push(person);
         if(profiles.length===limit) {more=more || index<batch.length-1;break;}
       }
     }
-    return {profiles,nextCursor:more ? last : null};
+    return {profiles:[...boosted,...profiles],nextCursor:more ? last : null};
   });
 });

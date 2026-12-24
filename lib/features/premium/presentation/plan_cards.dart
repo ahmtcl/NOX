@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_ui.dart';
 import '../domain/membership.dart';
+import 'packs.dart';
 
-/// The two plans on offer. Prices are examples until the store products exist;
-/// then the store's own localized price replaces them.
+/// The two plans on offer. Once the store products exist, the store's own
+/// localized price replaces these.
 class PlanOffer {
   const PlanOffer(
       this.plan, this.name, this.price, this.pitch, this.tone, this.features);
@@ -14,17 +15,20 @@ class PlanOffer {
   final NoxTone tone;
   final List<String> features;
 
-  static const basic = PlanOffer(MembershipPlan.basic, 'Basic', '₺149,99',
+  static const basic = PlanOffer(MembershipPlan.basic, 'Basic', '₺249',
       'Beklemeden keşfet.', NoxTone.lilac, [
     'Sınırsız kaydırma, 12 saat bekleme yok',
     'Son “Geç”ini geri alma',
+    'Yaş, şehir ve ilgi alanı filtreleri',
     'Günde 1 Özel İlgi',
   ]);
-  static const deluxe = PlanOffer(MembershipPlan.deluxe, 'Deluxe', '₺299,99',
+  static const deluxe = PlanOffer(MembershipPlan.deluxe, 'Deluxe', '₺449',
       'Kimin ilgilendiğini de gör.', NoxTone.lime, [
     'Basic’teki her şey',
     'Sana ilgi gösterenleri görme',
+    'Bütün filtreler: aktif kişiler, ortak noktalar ve dahası',
     'Günde 1 yerine 5 Özel İlgi',
+    'Her ay 1 Boost hediye',
   ]);
   static const all = [basic, deluxe];
 }
@@ -41,19 +45,7 @@ class PlanChooser extends StatefulWidget {
 class _PlanChooserState extends State<PlanChooser> {
   PlanOffer _chosen = PlanOffer.deluxe;
 
-  void _continue() => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-          child: SingleChildScrollView(
-              child: NoxStatus(
-                  icon: Icons.schedule_rounded,
-                  title: 'Satış henüz açılmadı',
-                  body:
-                      '${_chosen.name} planını yakında buradan alabileceksin. Şu an hiçbir ücret alınmadı.',
-                  actionLabel: 'Tamam',
-                  primary: true,
-                  onAction: () => Navigator.pop(context)))));
+  void _continue() => showSaleClosed(context, '${_chosen.name} planı');
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +60,7 @@ class _PlanChooserState extends State<PlanChooser> {
         const SizedBox(height: 12),
       ],
       const Text(
-          'Fiyatlar örnektir, satış açılınca kesinleşir. Abonelik her ay yenilenir, istediğin zaman iptal edebilirsin.',
+          'Abonelik her ay yenilenir, istediğin zaman iptal edebilirsin.',
           style:
               TextStyle(color: NoxPalette.muted, fontSize: 13, height: 1.45)),
       const SizedBox(height: 16),

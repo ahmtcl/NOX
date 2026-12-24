@@ -8,6 +8,7 @@ import '../../../core/widgets/nox_ui.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../application/membership_controller.dart';
 import '../domain/membership.dart';
+import 'packs.dart';
 import 'plan_cards.dart';
 
 /// Shown when a free member swipes without any swipes left: when the next ones
@@ -87,6 +88,13 @@ class _SwipeLimitPageState extends ConsumerState<SwipeLimitPage> {
                                                 height: 1.4)),
                                         const SizedBox(height: 16),
                                         const PlanChooser(),
+                                        const SizedBox(height: 24),
+                                        Text('Ya da yalnızca bu seferlik',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleLarge),
+                                        const SizedBox(height: 12),
+                                        const PackTile(Pack.swipes),
                                       ])
                                 : NoxStatus(
                                     icon: Icons.refresh_rounded,

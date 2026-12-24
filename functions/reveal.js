@@ -20,35 +20,27 @@ async function access(tx,id,user,requireRevealed=false) {
   if(s.status==='hiddenChat' && (s.userAWantsReveal!==false || s.userBWantsReveal!==false)) throw new HttpsError('failed-precondition','Session migration required');
   return {ref,s,other:s.userAUid===user ? s.userBUid : s.userAUid};
 }
-// Talk first: photos open only after both people have really talked.
-const REQUIRED_MESSAGES=5;
-async function messageCount(tx,id,user) {
-  const sent=await tx.get(db().collection(`discoveryConversations/discovery_${id}/messages`).where('senderUid','==',user).limit(REQUIRED_MESSAGES).select());
-  return sent.size;
-}
+// Photos open only when both people have agreed; nothing else opens them.
 async function revealState(r,write) {
   const user=caller(r); input(r.data,['sessionId']);
   return db().runTransaction(async tx=>{
-    const {ref,s,other}=await access(tx,r.data.sessionId,user);
+    const {ref,s}=await access(tx,r.data.sessionId,user);
     const privateRef=ref.collection('serverPrivate').doc('reveal');
     const privateDoc=await tx.get(privateRef);
     const state=privateDoc.data() ?? {userAWantsReveal:false,userBWantsReveal:false};
     const ownKey=s.userAUid===user ? 'userAWantsReveal' : 'userBWantsReveal';
-    const ownMessages=await messageCount(tx,r.data.sessionId,user),otherMessages=await messageCount(tx,r.data.sessionId,other);
-    const progress={ownMessages,otherMessages,requiredMessages:REQUIRED_MESSAGES};
-    if(s.status==='revealed') return {requested:true,revealed:true,...progress};
+    if(s.status==='revealed') return {requested:true,revealed:true};
     if(write && state[ownKey]!==true) {
-      if(ownMessages<REQUIRED_MESSAGES || otherMessages<REQUIRED_MESSAGES) throw new HttpsError('failed-precondition','Keep talking first');
       const next={...state,[ownKey]:true};
       tx.set(privateRef,next);
       if(next.userAWantsReveal===true && next.userBWantsReveal===true) {
         tx.update(ref,{status:'revealed',userAWantsReveal:true,userBWantsReveal:true,updatedAt:FieldValue.serverTimestamp()});
-        return {requested:true,revealed:true,...progress};
+        return {requested:true,revealed:true};
       }
       // Do not touch public session timestamps/snapshots on a one-sided request.
-      return {requested:true,revealed:false,...progress};
+      return {requested:true,revealed:false};
     }
-    return {requested:state[ownKey]===true,revealed:false,...progress};
+    return {requested:state[ownKey]===true,revealed:false};
   });
 }
 exports.requestProfileReveal=onCall(options,r=>revealState(r,true));

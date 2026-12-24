@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
@@ -29,82 +30,97 @@ class MatchCelebration extends StatelessWidget {
             data: NoxTheme.on(tone),
             child: Dialog.fullscreen(
                 backgroundColor: tone.slab,
-                child: SafeArea(
-                    child: LayoutBuilder(
-                        builder: (context, box) => SingleChildScrollView(
-                            child: ConstrainedBox(
-                                constraints:
-                                    BoxConstraints(minHeight: box.maxHeight),
-                                child: Padding(
-                                    padding: const EdgeInsets.all(20),
-                                    child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Align(
-                                              alignment: Alignment.centerLeft,
-                                              child: _Arrival(
-                                                  child: SizedBox.square(
-                                                      dimension: 180,
-                                                      child: NoxAvatar(
-                                                          uid: otherUid,
-                                                          avatar: avatar)))),
-                                          Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      vertical: 28),
-                                              child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment
-                                                          .stretch,
-                                                  children: [
-                                                    FittedBox(
-                                                        fit: BoxFit.scaleDown,
-                                                        alignment: Alignment
-                                                            .centerLeft,
-                                                        child: Text(
-                                                            l
-                                                                .matchFeedbackTitle,
-                                                            style:
-                                                                NoxType.display(
+                child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: ThemeData.estimateBrightnessForColor(tone.slab) ==
+                            Brightness.dark
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark,
+                    child: SafeArea(
+                        child: LayoutBuilder(
+                            builder: (context, box) => SingleChildScrollView(
+                                child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                        minHeight: box.maxHeight),
+                                    child: Padding(
+                                        padding: const EdgeInsets.all(20),
+                                        child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Align(
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  child: _Arrival(
+                                                      child: SizedBox.square(
+                                                          dimension: 180,
+                                                          child: NoxAvatar(
+                                                              uid: otherUid,
+                                                              avatar:
+                                                                  avatar)))),
+                                              Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(vertical: 28),
+                                                  child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .stretch,
+                                                      children: [
+                                                        FittedBox(
+                                                            fit: BoxFit
+                                                                .scaleDown,
+                                                            alignment: Alignment
+                                                                .centerLeft,
+                                                            child: Text(
+                                                                l
+                                                                    .matchFeedbackTitle,
+                                                                style: NoxType.display(
                                                                     84,
                                                                     width: 75,
                                                                     color: tone
                                                                         .punch))),
-                                                    const SizedBox(height: 8),
-                                                    Text(
-                                                        anonymousAlias(otherUid,
-                                                            turkish:
-                                                                l.isTurkish),
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .headlineMedium),
-                                                    const SizedBox(height: 10),
-                                                    Text(l.matchFeedbackBody,
-                                                        style: const TextStyle(
-                                                            fontSize: 17,
-                                                            height: 1.4)),
-                                                  ])),
-                                          Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                FilledButton(
-                                                    onPressed: () {
-                                                      close();
-                                                      onViewMatches();
-                                                    },
-                                                    child: Text(l
-                                                        .matchFeedbackViewMatches)),
-                                                const SizedBox(height: 6),
-                                                TextButton(
-                                                    onPressed: close,
-                                                    child: Text(l
-                                                        .matchFeedbackContinue)),
-                                              ]),
-                                        ])))))))));
+                                                        const SizedBox(
+                                                            height: 8),
+                                                        Text(
+                                                            anonymousAlias(
+                                                                otherUid,
+                                                                turkish: l
+                                                                    .isTurkish),
+                                                            style: Theme.of(
+                                                                    context)
+                                                                .textTheme
+                                                                .headlineMedium),
+                                                        const SizedBox(
+                                                            height: 10),
+                                                        Text(
+                                                            l.matchFeedbackBody,
+                                                            style:
+                                                                const TextStyle(
+                                                                    fontSize:
+                                                                        17,
+                                                                    height:
+                                                                        1.4)),
+                                                      ])),
+                                              Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .stretch,
+                                                  children: [
+                                                    FilledButton(
+                                                        onPressed: () {
+                                                          close();
+                                                          onViewMatches();
+                                                        },
+                                                        child: Text(l
+                                                            .matchFeedbackViewMatches)),
+                                                    const SizedBox(height: 6),
+                                                    TextButton(
+                                                        onPressed: close,
+                                                        child: Text(l
+                                                            .matchFeedbackContinue)),
+                                                  ]),
+                                            ]))))))))));
   }
 }
 

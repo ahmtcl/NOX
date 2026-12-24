@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox/core/localization/app_localizations.dart';
+import 'package:nox/core/theme/nox_theme.dart';
+import 'package:nox/core/widgets/nox_talk.dart';
+import 'package:nox/features/discovery/application/profile_guesses.dart';
+import 'package:nox/features/discovery/domain/member_guess.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/account_repository.dart';
 import 'package:nox/features/auth/domain/auth_failure.dart';
@@ -194,19 +199,13 @@ void main() {
     expect(repo.calls.last.$1, 'b');
   });
 
-  test('reveal state reads message progress and rejects unknown fields',
+  test('reveal state reads own consent only and rejects unknown fields',
       () async {
     final api = CallableProfileRevealApi(
-        invoke: (_, __) async => {
-              'requested': false,
-              'revealed': false,
-              'ownMessages': 5,
-              'otherMessages': 3,
-              'requiredMessages': 5
-            });
+        invoke: (_, __) async => {'requested': true, 'revealed': false});
     final state = await api.state('a_b');
-    expect(state.ownMessages, 5);
-    expect(state.canRequest, isFalse);
+    expect(state.requested, isTrue);
+    expect(state.revealed, isFalse);
     final unsafe = CallableProfileRevealApi(
         invoke: (_, __) async =>
             {'requested': false, 'revealed': false, 'otherRequested': true});
@@ -232,27 +231,64 @@ void main() {
     expect(c.read(authControllerProvider).isLoading, isFalse);
   });
 
-  testWidgets('photos stay locked until both people have talked', (t) async {
+  testWidgets('photos need consent that is asked for, not messages', (t) async {
     final f = hidden.Fixture();
-    f.reveals.result = const ProfileRevealState(
-        requested: false,
-        revealed: false,
-        ownMessages: 4,
-        otherMessages: 5,
-        requiredMessages: 5);
     await f.open(t);
-    expect(find.text(anonymousAlias('b')), findsOneWidget);
-    expect(find.textContaining('Sen 4/5 · O 5/5'), findsOneWidget);
-    expect(find.text('Görmek İstiyorum'), findsNothing);
-    f.reveals.result = const ProfileRevealState(
-        requested: false,
-        revealed: false,
-        ownMessages: 5,
-        otherMessages: 5,
-        requiredMessages: 5);
-    await t.enterText(find.byType(TextField), 'beşinci mesaj');
+    await t.enterText(find.byType(TextField), 'mesaj');
     await hidden.tap(t, 'Gönder');
-    expect(find.text('Görmek İstiyorum'), findsOneWidget);
+    expect(find.text('Fotoğraflar yalnızca ikiniz de onaylarsanız açılır.'),
+        findsOneWidget);
+    await hidden.tap(t, 'Fotoğrafları Aç');
+    await hidden.tap(t, 'Vazgeç');
+    expect(f.reveals.requests, 0);
+    await hidden.tap(t, 'Fotoğrafları Aç');
+    await hidden.tap(t, 'Onay Ver');
+    expect(f.reveals.requests, 1);
+  });
+
+  testWidgets('chat messages keep one calm size', (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Column(children: [
+      for (final text in ['Selam', 'Bugün nasıl geçti senin için acaba?'])
+        NoxMessage(text: text, own: false, tone: NoxTone.tomato)
+    ]))));
+    for (final text in ['Selam', 'Bugün nasıl geçti senin için acaba?']) {
+      expect(t.widget<Text>(find.text(text)).style!.fontSize, 16);
+    }
+  });
+
+  testWidgets('a match profile opens by guessing and feeds the chat',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    const other = PublicProfile(
+        uid: 'b',
+        displayName: 'Gizli Ad',
+        musicPreferences: ['jazz'],
+        travelStyles: ['nature']);
+    final f = hidden.Fixture();
+    final c = await f.open(t,
+        extra: [memberProfileProvider.overrideWith((_, __) async => other)]);
+    await t.tap(find.text(anonymousAlias('b')));
+    await t.pumpAndSettle();
+    final l = AppLocalizations(const Locale('tr'));
+    expect(find.text('Gizli Ad'), findsNothing);
+    expect(find.text(l.guessProgress(2, 0)), findsOneWidget);
+    expect(find.text(l.guessAsk), findsNothing);
+    final guess = guessesAbout(other).first;
+    final right = find.text(l.profileOption(guess.answer));
+    await t.scrollUntilVisible(right, 200,
+        scrollable: find.byType(Scrollable).last);
+    await t.tap(right);
+    await t.pumpAndSettle();
+    expect(c.read(profileGuessesProvider((uid: 'a', otherUid: 'b'))).value,
+        {guess.question.name: guess.answer});
+    await t.ensureVisible(find.text(l.guessAsk));
+    await t.tap(find.text(l.guessAsk));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
+        l.guessTopic(guess.answer));
+    expect(f.conversations.writes, 0);
   });
 
   testWidgets('a suggested question fills the composer without sending',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme/nox_theme.dart';
 
@@ -247,4 +248,14 @@ class NoxSteps extends StatelessWidget {
                       shape: const StadiumBorder(),
                       color: i < done ? color : color.withValues(alpha: .24)))),
       ]));
+}
+
+/// A way back that also works when the page was opened without one below it.
+class NoxBack extends StatelessWidget {
+  const NoxBack({super.key});
+
+  @override
+  Widget build(BuildContext context) => BackButton(
+      onPressed: () =>
+          context.canPop() ? context.pop() : context.go('/matches'));
 }

@@ -419,6 +419,19 @@ class AppLocalizations {
   String get guessRight =>
       isTurkish ? 'Beni tanıyor gibisin!' : 'You seem to know me!';
   String get guessWrong => isTurkish ? 'Şaşırttım mı?' : 'Surprised?';
+  String get guessTitle =>
+      isTurkish ? 'Onu ne kadar tanıyorsun?' : 'How well do you know them?';
+  String guessProgress(int left, int right) => left > 0
+      ? isTurkish
+          ? '$left cevap kapalı. Tahmin et, açılsın.'
+          : '$left answers are closed. Guess to open them.'
+      : isTurkish
+          ? 'Hepsi açıldı. $right doğru tahmin.'
+          : 'All open. $right guessed right.';
+  String get guessAsk => isTurkish ? 'Bunu ona sor' : 'Ask about it';
+  String guessTopic(String option) => isTurkish
+      ? '“${profileOption(option)}” demişsin. Biraz anlatsana?'
+      : 'You said “${profileOption(option)}”. Tell me more?';
   String get reasonTogether => isTurkish ? 'Birleştiren' : 'In common';
   String get reasonApart => isTurkish ? 'Ayıran' : 'Different';
   String reasonShared(String key, String option) => isTurkish

@@ -34,7 +34,7 @@ class ThreeQuestionsPage extends ConsumerWidget {
     final state = ref.watch(threeQuestionsProvider(key));
     return OpeningTheme(
         child: Scaffold(
-      appBar: AppBar(actions: [
+      appBar: AppBar(leading: const NoxBack(), actions: [
         MemberSafetyActions(
             otherUid: key.userUid == userAUid ? userBUid : userAUid,
             canEndMatch: true)
@@ -73,7 +73,7 @@ class ThreeQuestionsPage extends ConsumerWidget {
                                   body: 'Şimdi sıra konuşmakta.',
                                   actionLabel: 'Gizli Sohbete Geç',
                                   primary: true,
-                                  onAction: () => context.go(
+                                  onAction: () => context.pushReplacement(
                                       discoverySessionLocation(
                                           value.session!)));
                             }

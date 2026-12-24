@@ -63,11 +63,47 @@ class _SplashPageState extends ConsumerState<SplashPage> {
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: NoxPalette.tomato,
-        body: const Center(
-          child: SizedBox.square(
-              dimension: 190, child: NoxEyes(semanticsLabel: 'NOX')),
-        ),
+        body: const _Name(),
       ),
     );
   }
+}
+
+/// The name grows out of the native launch image, then its promise appears.
+class _Name extends StatelessWidget {
+  const _Name();
+
+  /// As wide as the native launch image, so nothing jumps.
+  static const _launch = 160.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final full = (box.maxWidth - 48).clamp(_launch, 420.0);
+        return TweenAnimationBuilder<double>(
+            tween: Tween(
+                begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
+            duration: const Duration(milliseconds: 900),
+            curve: const Interval(.15, 1, curve: Curves.easeInOutCubic),
+            builder: (context, t, name) => Stack(children: [
+                  Center(
+                      child: SizedBox(
+                          width: _launch + (full - _launch) * t,
+                          height: _launch,
+                          child: name)),
+                  Positioned(
+                      top: box.maxHeight / 2 + full * .2 + 16,
+                      left: 24,
+                      right: 24,
+                      child: Opacity(
+                          opacity: ((t - .6) / .4).clamp(0.0, 1.0),
+                          child: Text('Önce söz, sonra göz.',
+                              textAlign: TextAlign.center,
+                              style: NoxType.style(800,
+                                  width: 105,
+                                  size: 20,
+                                  height: 1.2,
+                                  color: NoxPalette.ground)))),
+                ]),
+            child: const NoxEyes.wordmark(semanticsLabel: 'NOX'));
+      });
 }

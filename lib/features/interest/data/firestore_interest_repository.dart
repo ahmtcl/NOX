@@ -76,15 +76,60 @@ class FirestoreInterestRepository implements AtomicInterestRepository {
           .count ??
       0;
 
+  Query<Map<String, dynamic>> _incoming(String uid) => _db
+          .collection('interactions')
+          .where('toUid', isEqualTo: uid)
+          .where('type', whereIn: [
+        InteractionType.like.name,
+        InteractionType.specialInterest.name
+      ]).orderBy('createdAt', descending: true);
+
+  /// Senders among [docs] who still wait: not blocked and not answered.
+  Future<Set<String>> _waiting(String uid,
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) async {
+    final blocked =
+        _safety == null ? <String>{} : await _safety.getBlockedUserIds(uid);
+    final ids = [
+      for (final doc in docs)
+        if (doc.data()['fromUid'] case final String id
+            when id != uid && !blocked.contains(id))
+          id
+    ];
+    final answered = await Future.wait([
+      for (var i = 0; i < ids.length; i += 30)
+        _db
+            .collection('interactions')
+            .where('fromUid', isEqualTo: uid)
+            .where('toUid', whereIn: ids.skip(i).take(30).toList())
+            .get()
+    ]);
+    return ids.toSet().difference({
+      for (final page in answered)
+        for (final doc in page.docs) doc.data()['toUid']
+    });
+  }
+
+  /// Exact for the newest hundred; older ones are only counted.
+  static const _summaryLimit = 100;
+
   @override
   Future<IncomingInterestSummary> incomingSummary(String uid) async {
     try {
-      final blocked =
-          _safety == null ? <String>{} : await _safety.getBlockedUserIds(uid);
+      final docs = (await _incoming(uid).limit(_summaryLimit).get()).docs;
+      final waiting = await _waiting(uid, docs);
+      Future<int> count(InteractionType type) async {
+        final mine =
+            docs.where((doc) => doc.data()['type'] == type.name).toList();
+        final newest =
+            mine.where((doc) => waiting.contains(doc.data()['fromUid'])).length;
+        if (docs.length < _summaryLimit) return newest;
+        final older = await incomingCount(uid, type) - mine.length;
+        return newest + (older < 0 ? 0 : older);
+      }
+
       final counts = await Future.wait([
-        _incomingCountExcludingBlocked(uid, InteractionType.like, blocked),
-        _incomingCountExcludingBlocked(
-            uid, InteractionType.specialInterest, blocked)
+        count(InteractionType.like),
+        count(InteractionType.specialInterest)
       ]);
       return IncomingInterestSummary(
           likes: counts[0], specialInterests: counts[1]);
@@ -94,66 +139,42 @@ class FirestoreInterestRepository implements AtomicInterestRepository {
     }
   }
 
-  Future<int> _incomingCountExcludingBlocked(
-      String uid, InteractionType type, Set<String> blocked) async {
-    final query = _db
-        .collection('interactions')
-        .where('toUid', isEqualTo: uid)
-        .where('type', isEqualTo: type.name);
-    final total = (await query.count().get()).count ?? 0;
-    if (blocked.isEmpty || total == 0) return total;
-    var excluded = 0;
-    final ids = blocked.toList();
-    for (var index = 0; index < ids.length; index += 10) {
-      final batch = ids.sublist(index, (index + 10).clamp(0, ids.length));
-      excluded +=
-          (await query.where('fromUid', whereIn: batch).count().get()).count ??
-              0;
-    }
-    return (total - excluded).clamp(0, total).toInt();
-  }
-
   @override
   Future<IncomingInteractionPage> getIncomingInteractions(String uid,
       {Object? cursor, int pageSize = 10}) async {
     try {
-      Query<Map<String, dynamic>> query = _db
-          .collection('interactions')
-          .where('toUid', isEqualTo: uid)
-          .where('type', whereIn: [
-            InteractionType.like.name,
-            InteractionType.specialInterest.name
-          ])
-          .orderBy('createdAt', descending: true)
-          .limit(pageSize);
-      if (cursor is DocumentSnapshot<Map<String, dynamic>>) {
-        query = query.startAfterDocument(cursor);
-      }
-      final blocked =
-          _safety == null ? <String>{} : await _safety.getBlockedUserIds(uid);
-      final result = await query.get();
       final items = <Interaction>[];
-      for (final doc in result.docs) {
-        final data = doc.data();
-        final fromUid = data['fromUid'];
-        if (fromUid is! String || fromUid == uid || blocked.contains(fromUid))
-          continue;
-        final type = data['type'] == InteractionType.specialInterest.name
-            ? InteractionType.specialInterest
-            : InteractionType.like;
-        final reason = SpecialInterestReason.values
-            .cast<SpecialInterestReason?>()
-            .firstWhere((value) => value?.name == data['specialInterestReason'],
-                orElse: () => null);
-        items.add(Interaction(
-            fromUid: fromUid,
-            toUid: uid,
-            type: type,
-            reason: type == InteractionType.specialInterest ? reason : null));
+      Object? next = cursor;
+      // Answered people can empty a page, so read on, but only a bounded amount.
+      for (var page = 0; page < 5 && items.isEmpty; page++) {
+        var query = _incoming(uid).limit(pageSize);
+        if (next is DocumentSnapshot<Map<String, dynamic>>) {
+          query = query.startAfterDocument(next);
+        }
+        final docs = (await query.get()).docs;
+        final waiting = await _waiting(uid, docs);
+        for (final doc in docs) {
+          final data = doc.data();
+          final fromUid = data['fromUid'];
+          if (fromUid is! String || !waiting.contains(fromUid)) continue;
+          final type = data['type'] == InteractionType.specialInterest.name
+              ? InteractionType.specialInterest
+              : InteractionType.like;
+          final reason = SpecialInterestReason.values
+              .cast<SpecialInterestReason?>()
+              .firstWhere(
+                  (value) => value?.name == data['specialInterestReason'],
+                  orElse: () => null);
+          items.add(Interaction(
+              fromUid: fromUid,
+              toUid: uid,
+              type: type,
+              reason: type == InteractionType.specialInterest ? reason : null));
+        }
+        next = docs.length == pageSize ? docs.last : null;
+        if (next == null) break;
       }
-      return IncomingInteractionPage(
-          items: items,
-          cursor: result.docs.length == pageSize ? result.docs.last : null);
+      return IncomingInteractionPage(items: items, cursor: next);
     } on FirebaseException catch (e) {
       throw InterestFailure(
           e.code == 'unavailable' ? 'networkError' : 'loadFailed');

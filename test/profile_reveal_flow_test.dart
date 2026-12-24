@@ -46,10 +46,13 @@ void main() {
     final f = hidden.Fixture();
     f.reveals.pending = Completer();
     await f.open(t);
-    expect(find.text('Görmek İstiyorum'), findsOneWidget);
+    expect(find.text('Fotoğrafları Aç'), findsOneWidget);
     expect(find.text('Deniz'), findsNothing);
-    await t.ensureVisible(find.text('Görmek İstiyorum'));
-    await t.tap(find.text('Görmek İstiyorum'));
+    await t.ensureVisible(find.text('Fotoğrafları Aç'));
+    await t.tap(find.text('Fotoğrafları Aç'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Onay Ver'));
+    await t.pump();
     await t.pump();
     expect(f.reveals.requests, 1);
     expect(
@@ -60,8 +63,8 @@ void main() {
     f.reveals.pending!
         .complete(const ProfileRevealState(requested: true, revealed: false));
     await t.pumpAndSettle();
-    expect(find.textContaining('Seçimin kaydedildi.'), findsOneWidget);
-    expect(find.text('Görmek İstiyorum'), findsNothing);
+    expect(find.textContaining('Onayın kaydedildi.'), findsOneWidget);
+    expect(find.text('Fotoğrafları Aç'), findsNothing);
     expect(find.byType(PhotoRevealPage), findsNothing);
     expect(f.reveals.profiles, 0);
     expect(find.byType(Image), findsNothing);
@@ -71,13 +74,15 @@ void main() {
     final f = hidden.Fixture();
     f.reveals.failRequest = true;
     await f.open(t);
-    await hidden.tap(t, 'Görmek İstiyorum');
+    await hidden.tap(t, 'Fotoğrafları Aç');
+    await hidden.tap(t, 'Onay Ver');
     expect(find.text('İstek durumuna erişilemedi.'), findsOneWidget);
     f.reveals.failRequest = false;
     await hidden.tap(t, 'Tekrar dene');
-    await hidden.tap(t, 'Görmek İstiyorum');
+    await hidden.tap(t, 'Fotoğrafları Aç');
+    await hidden.tap(t, 'Onay Ver');
     expect(f.reveals.requests, 2);
-    expect(find.textContaining('Seçimin kaydedildi.'), findsOneWidget);
+    expect(find.textContaining('Onayın kaydedildi.'), findsOneWidget);
   });
   testWidgets(
       'mutual response opens Photo Reveal and returns to same persisted conversation',
@@ -94,8 +99,11 @@ void main() {
     };
     await f.open(t);
     expect(f.conversations.creates, 1);
-    await t.ensureVisible(find.text('Görmek İstiyorum'));
-    await t.tap(find.text('Görmek İstiyorum'));
+    await t.ensureVisible(find.text('Fotoğrafları Aç'));
+    await t.tap(find.text('Fotoğrafları Aç'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Onay Ver'));
+    await t.pump();
     await t.pump();
     f.reveals.pending!
         .complete(const ProfileRevealState(requested: true, revealed: true));
@@ -129,8 +137,8 @@ void main() {
     f.reveals.result =
         const ProfileRevealState(requested: true, revealed: false);
     await f.open(t);
-    expect(find.textContaining('Seçimin kaydedildi.'), findsOneWidget);
-    expect(find.text('Görmek İstiyorum'), findsNothing);
+    expect(find.textContaining('Onayın kaydedildi.'), findsOneWidget);
+    expect(find.text('Fotoğrafları Aç'), findsNothing);
     expect(f.reveals.requests, 0);
   });
   testWidgets(

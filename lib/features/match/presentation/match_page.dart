@@ -13,7 +13,6 @@ import '../../auth/application/auth_controller.dart';
 import '../../discovery/application/profile_reveal_controller.dart';
 import '../../discovery/domain/anonymous_alias.dart';
 import '../../discovery/domain/discovery_session.dart';
-import '../../safety/presentation/member_safety_actions.dart';
 import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/domain/public_profile.dart';
 import '../../discovery/presentation/public_profile_detail_page.dart';
@@ -184,36 +183,53 @@ class _MatchCard extends ConsumerWidget {
       if (visible?.age != null) '${visible!.age}',
       if (visible?.city != null) visible!.city!,
     ];
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      button: identity != null,
-      label: l.matchesCardSemantics(name, visible?.age, visible?.city),
-      child: InkWell(
-        onTap: identity == null
-            ? null
-            : () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => PublicProfileDetailPage(profile: visible!))),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _ProfilePhoto(
-                uid: profile.uid, avatar: profile.avatar, identity: identity),
-            const Spacer(),
-            MemberSafetyActions(
-                otherUid: profile.uid, canEndMatch: true, closesPage: false),
-          ]),
-          const SizedBox(height: 10),
-          NoxTitle(name),
-          if (details.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(details.join(' · ')),
-          ],
-          const SizedBox(height: 16),
-          _DiscoveryAction(match: match, currentUid: currentUid),
-        ]),
-      ),
-    );
+    final sentence = profile.sentence?.trim() ?? '';
+    final about = details.isNotEmpty ? details.join(' · ') : sentence;
+    final person = Semantics(
+        container: true,
+        button: true,
+        excludeSemantics: true,
+        label: l.matchesCardSemantics(name, visible?.age, visible?.city),
+        child: InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => PublicProfileDetailPage(
+                    profile: visible ?? profile,
+                    matched: true,
+                    name: visible?.displayName))),
+            child: Row(children: [
+              _ProfilePhoto(
+                  uid: profile.uid, avatar: profile.avatar, identity: identity),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NoxType.style(800,
+                            size: 18,
+                            height: 1.25,
+                            color: noxToneOf(profile.uid).ink)),
+                    if (about.isNotEmpty)
+                      Text(about,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14, height: 1.3)),
+                  ])),
+            ])));
+    final action = _DiscoveryAction(match: match, currentUid: currentUid);
+    // Very large text needs the whole width for the name.
+    return MediaQuery.textScalerOf(context).scale(10) > 14
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [person, const SizedBox(height: 10), action])
+        : Row(children: [
+            Expanded(child: person),
+            const SizedBox(width: 10),
+            action
+          ]);
   }
 }
 
@@ -230,11 +246,11 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
 
   /// One path per match: questions, hidden chat, then the open chat.
   String _label(DiscoverySessionStatus? status) => switch (status) {
-        DiscoverySessionStatus.questions => 'Sorulara Devam Et',
-        DiscoverySessionStatus.hiddenChat => 'Gizli Sohbete Devam Et',
-        DiscoverySessionStatus.revealed => 'Sohbete Devam Et',
-        DiscoverySessionStatus.closed => 'Oturumu Gör',
-        null => 'Keşfe Başla',
+        DiscoverySessionStatus.questions => 'Sorular',
+        DiscoverySessionStatus.hiddenChat => 'Sohbet',
+        DiscoverySessionStatus.revealed => 'Sohbet',
+        DiscoverySessionStatus.closed => 'Gör',
+        null => 'Başla',
       };
 
   @override
@@ -243,6 +259,9 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
         widget.match.userAUid, widget.match.userBUid, widget.currentUid);
     final session = ref.watch(revealSessionProvider(key));
     return FilledButton(
+        style: FilledButton.styleFrom(
+            minimumSize: const Size(64, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 18)),
         onPressed: _busy
             ? null
             : () async {
@@ -274,7 +293,7 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
               },
         child: Text(
             _busy
-                ? 'Açılıyor…'
+                ? '…'
                 : _label(session.hasError ? null : session.valueOrNull?.status),
             textAlign: TextAlign.center));
   }
@@ -289,13 +308,13 @@ class _ProfilePhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final emblem = NoxEmblem(uid: uid, avatar: avatar, size: 72, inverse: true);
+    final emblem = NoxEmblem(uid: uid, avatar: avatar, size: 56, inverse: true);
     if (identity == null || identity!.photos.isEmpty) return emblem;
     return ClipOval(
         child: Image.memory(identity!.photos.first,
-            width: 72,
-            height: 72,
-            cacheWidth: 192,
+            width: 56,
+            height: 56,
+            cacheWidth: 168,
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => emblem));
   }
@@ -311,7 +330,7 @@ class _CardSkeleton extends StatelessWidget {
         children: List.generate(
             3,
             (_) => Container(
-                  height: 160,
+                  height: 92,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
                     color: NoxPalette.card.withValues(alpha: .7),

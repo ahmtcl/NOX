@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../theme/nox_theme.dart';
 
 /// "göz", or only its "ö", whose dots are eyes. They look around and blink
-/// once when the widget appears, then stay calm.
+/// once when the widget appears, then stay calm. [NoxEyes.wordmark] is the
+/// name itself: "NOX" with one big eye for its O.
 class NoxEyes extends StatefulWidget {
   const NoxEyes(
       {super.key,
@@ -13,7 +14,17 @@ class NoxEyes extends StatefulWidget {
       this.after = '',
       this.color = NoxPalette.ground,
       this.animate = true,
-      this.semanticsLabel});
+      this.semanticsLabel})
+      : wordmark = false;
+  const NoxEyes.wordmark(
+      {super.key,
+      this.color = NoxPalette.ground,
+      this.animate = true,
+      this.semanticsLabel})
+      : wordmark = true,
+        before = 'N',
+        after = 'X';
+  final bool wordmark;
   final String before, after;
   final Color color;
   final bool animate;
@@ -49,8 +60,71 @@ class _NoxEyesState extends State<NoxEyes> with SingleTickerProviderStateMixin {
       image: widget.semanticsLabel != null,
       child: CustomPaint(
           size: Size.infinite,
-          painter:
-              _EyesPainter(widget.before, widget.after, widget.color, _look)));
+          painter: widget.wordmark
+              ? _WordmarkPainter(widget.color, _look)
+              : _EyesPainter(
+                  widget.before, widget.after, widget.color, _look)));
+}
+
+/// Where the pupils look (-1 to 1) and how far the lids are open.
+(double side, double open) _glance(double t) {
+  double between(double from, double to) =>
+      Curves.easeInOut.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
+  return (
+    -between(.12, .2) + 2 * between(.42, .5) - between(.8, .88),
+    1 - math.sin(math.pi * ((t - .62) / .08).clamp(0.0, 1.0)) * .94
+  );
+}
+
+class _WordmarkPainter extends CustomPainter {
+  _WordmarkPainter(this.color, this.look) : super(repaint: look);
+  final Color color;
+  final Animation<double> look;
+
+  /// Cap height, eye size and gaps as parts of the font size.
+  static const _cap = .686, _eye = .80, _gap = .015;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    double width(String t) {
+      final p = _EyesPainter._text(t, 100, color);
+      final w = p.width / 100;
+      p.dispose();
+      return w;
+    }
+
+    final n = width('N'), x = width('X');
+    final wide = n + x + _eye + _gap * 2;
+    final em = math.min(size.width / wide, size.height / _eye);
+    final left = (size.width - wide * em) / 2;
+    final baseline = (size.height + _cap * em) / 2;
+    void letter(String t, double at) {
+      final p = _EyesPainter._text(t, em, color);
+      p.paint(
+          canvas,
+          Offset(
+              at,
+              baseline -
+                  p.computeDistanceToActualBaseline(TextBaseline.alphabetic)));
+      p.dispose();
+    }
+
+    letter('N', left);
+    letter('X', left + (n + _gap * 2 + _eye) * em);
+    final (side, open) = _glance(look.value);
+    final radius = _eye * em / 2;
+    canvas
+      ..translate(left + (n + _gap) * em + radius, size.height / 2)
+      ..drawCircle(Offset.zero, radius, Paint()..color = color)
+      ..scale(1, open)
+      ..drawCircle(Offset.zero, radius * .70, Paint()..color = Colors.white)
+      ..drawCircle(Offset(side * radius * .28, radius * .04), radius * .36,
+          Paint()..color = NoxPalette.ground);
+  }
+
+  @override
+  bool shouldRepaint(_WordmarkPainter old) => old.color != color;
 }
 
 class _EyesPainter extends CustomPainter {
@@ -97,12 +171,7 @@ class _EyesPainter extends CustomPainter {
     }
     final radius = em * .115;
     final y = baseline - em * .56 - radius * 1.12;
-    final t = look.value;
-    double between(double from, double to) =>
-        Curves.easeInOut.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
-    final side = -between(.12, .2) + 2 * between(.42, .5) - between(.8, .88);
-    final open =
-        1 - math.sin(math.pi * ((t - .62) / .08).clamp(0.0, 1.0)) * .94;
+    final (side, open) = _glance(look.value);
     for (final direction in const [-1, 1]) {
       canvas
         ..save()

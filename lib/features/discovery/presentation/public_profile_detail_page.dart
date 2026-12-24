@@ -8,7 +8,10 @@ import '../../auth/application/auth_controller.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../safety/presentation/member_safety_actions.dart';
 import '../domain/anonymous_alias.dart';
+import '../domain/member_guess.dart';
 import '../domain/public_profile.dart';
+import '../application/profile_guesses.dart';
+import '../../profile/domain/profile_setup_draft.dart';
 import 'member_poster.dart';
 import 'package:go_router/go_router.dart';
 import '../application/profile_reveal_controller.dart';
@@ -18,8 +21,22 @@ import '../domain/discovery_session.dart';
 /// Before the mutual reveal this shows only what discovery already shares:
 /// nickname, age, city and answers. Never a name, bio or photo.
 class PublicProfileDetailPage extends ConsumerWidget {
-  const PublicProfileDetailPage({super.key, required this.profile});
+  const PublicProfileDetailPage(
+      {super.key,
+      required this.profile,
+      this.matched = false,
+      this.name,
+      this.canAsk = false});
   final PublicProfile profile;
+
+  /// With a match the answers stay closed until they are guessed.
+  final bool matched;
+
+  /// Shown only while the server confirms the mutual reveal.
+  final String? name;
+
+  /// Whether an answer can be sent back to an open chat as its next topic.
+  final bool canAsk;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,15 +58,26 @@ class PublicProfileDetailPage extends ConsumerWidget {
       userUid: uid
     );
     final access = ref.watch(profileRevealProvider(key));
+    final GuessKey guessKey = (uid: uid, otherUid: other);
+    final picked = matched ? ref.watch(profileGuessesProvider(guessKey)) : null;
+    final guesses = {
+      if (matched)
+        for (final guess in guessesAbout(profile)) guess.question: guess
+    };
+    final made = picked?.valueOrNull ?? const <String, String>{};
+    final left =
+        guesses.keys.where((question) => !made.containsKey(question.name));
+    final right = guesses.values
+        .where((guess) => made[guess.question.name] == guess.answer);
     final muted = Theme.of(context)
         .textTheme
         .bodyMedium
         ?.copyWith(color: NoxPalette.muted);
     return OpeningTheme(
         child: Scaffold(
-            appBar: AppBar(
-                title: Text(l.discoveryProfile),
-                actions: [MemberSafetyActions(otherUid: other)]),
+            appBar: AppBar(title: Text(l.discoveryProfile), actions: [
+              MemberSafetyActions(otherUid: other, canEndMatch: matched)
+            ]),
             body: NoxBackdrop(
                 child: ListView(padding: const EdgeInsets.all(20), children: [
               NoxSlab(
@@ -61,14 +89,18 @@ class PublicProfileDetailPage extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 SizedBox(
-                                    height: 380,
+                                    height: matched ? 260 : 380,
                                     child: MemberFace(
                                         uid: other,
                                         avatar: profile.avatar,
                                         text: memberPosterText(l, profile))),
                                 const SizedBox(height: 18),
                                 Text(
-                                    anonymousAlias(other, turkish: l.isTurkish),
+                                    (access.valueOrNull?.revealed == true
+                                            ? name
+                                            : null) ??
+                                        anonymousAlias(other,
+                                            turkish: l.isTurkish),
                                     style:
                                         Theme.of(context).textTheme.titleLarge),
                                 if (profile.age != null || profile.city != null)
@@ -117,27 +149,114 @@ class PublicProfileDetailPage extends ConsumerWidget {
                                 ]),
                     )),
                   ])),
-              for (final (title, answers) in [
-                (l.discoveryPersonality, profile.personalityTraits),
-                (l.discoveryFreeTime, profile.freeTimePreferences),
-                (l.discoveryDate, profile.datePreferences),
-                (l.discoveryConversation, profile.conversationStyles),
-                (l.discoveryLifeGoals, profile.lifeGoals),
-                (l.discoveryMusic, profile.musicPreferences),
-                (l.discoveryTravel, profile.travelStyles),
-                (l.discoveryConnection, profile.connectionValues),
+              if (guesses.isNotEmpty)
+                NoxCard(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(l.guessTitle,
+                              style: Theme.of(context).textTheme.titleLarge),
+                          const SizedBox(height: 4),
+                          Text(l.guessProgress(left.length, right.length),
+                              style: muted),
+                          const SizedBox(height: 12),
+                          NoxSteps(
+                              done: guesses.length - left.length,
+                              total: guesses.length),
+                        ])),
+              for (final (question, title) in [
+                (ProfileQuestion.personality, l.discoveryPersonality),
+                (ProfileQuestion.freeEvening, l.discoveryFreeTime),
+                (ProfileQuestion.firstDate, l.discoveryDate),
+                (ProfileQuestion.conversation, l.discoveryConversation),
+                (ProfileQuestion.lifeGoals, l.discoveryLifeGoals),
+                (ProfileQuestion.music, l.discoveryMusic),
+                (ProfileQuestion.travel, l.discoveryTravel),
+                (ProfileQuestion.connection, l.discoveryConnection),
               ])
-                if (answers != null && answers.isNotEmpty)
-                  NoxCard(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(title,
-                                style: Theme.of(context).textTheme.titleSmall),
-                            const SizedBox(height: 10),
-                            NoxTags(answers.map(l.profileOption)),
-                          ])),
+                if (publicAnswers(profile)[question] case final answers?
+                    when answers.isNotEmpty)
+                  if (guesses[question] case final guess?
+                      when !made.containsKey(question.name))
+                    _ClosedAnswer(
+                        guess: guess,
+                        tone: noxToneOf(other),
+                        onPick: picked?.hasValue != true
+                            ? null
+                            : (option) => ref
+                                .read(profileGuessesProvider(guessKey).notifier)
+                                .guess(question.name, option))
+                  else
+                    NoxCard(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(title,
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall),
+                              if (guesses[question] case final guess?)
+                                Text(
+                                    made[question.name] == guess.answer
+                                        ? l.guessRight
+                                        : l.guessWrong,
+                                    style: const TextStyle(
+                                        color: NoxPalette.lime)),
+                              const SizedBox(height: 10),
+                              NoxTags(answers.map(l.profileOption)),
+                              if (canAsk)
+                                Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                        onPressed: () => Navigator.pop(
+                                            context,
+                                            l.guessTopic(
+                                                guesses[question]?.answer ??
+                                                    answers.first)),
+                                        icon: const Icon(
+                                            Icons.chat_bubble_outline_rounded),
+                                        label: Text(l.guessAsk))),
+                            ])),
             ]))));
+  }
+}
+
+/// An answer that opens once the member has guessed, rightly or not.
+class _ClosedAnswer extends StatelessWidget {
+  const _ClosedAnswer(
+      {required this.guess, required this.tone, required this.onPick});
+  final MemberGuess guess;
+  final NoxTone tone;
+  final ValueChanged<String>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: NoxSlab(
+            tone: tone,
+            radius: BorderRadius.circular(NoxRadius.card),
+            padding: const EdgeInsets.all(18),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l.guessQuestion(guess.question.name),
+                  style: NoxType.style(800,
+                      size: 18, height: 1.2, color: tone.ink)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final option in guess.options)
+                  FilledButton(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 15),
+                          backgroundColor: tone.ink,
+                          foregroundColor: tone.slab,
+                          textStyle: NoxType.style(700, size: 15)),
+                      onPressed: onPick == null ? null : () => onPick!(option),
+                      child: Text(l.profileOption(option)))
+              ]),
+            ])));
   }
 }

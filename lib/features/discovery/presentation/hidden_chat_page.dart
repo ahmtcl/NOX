@@ -17,7 +17,9 @@ import '../../safety/presentation/member_safety_actions.dart';
 import '../domain/anonymous_alias.dart';
 import '../domain/discovery_conversation_repository.dart';
 import '../domain/discovery_question_pool.dart';
+import '../domain/public_profile.dart';
 import 'profile_reveal_action.dart';
+import 'public_profile_detail_page.dart';
 
 class HiddenChatPage extends ConsumerStatefulWidget {
   const HiddenChatPage(
@@ -43,6 +45,32 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
   void _suggest() {
     final questions = discoveryQuestionPool.questions;
     final next = questions[Random().nextInt(questions.length)].text;
+    setState(() => _text.value = TextEditingValue(
+        text: next, selection: TextSelection.collapsed(offset: next.length)));
+  }
+
+  /// What they answered can become the next thing to talk about.
+  Future<void> _openProfile(
+      ThreeQuestionsKey key, String otherUid, String? name) async {
+    PublicProfile? profile;
+    try {
+      profile = await ref.read(memberProfileProvider(otherUid).future);
+    } catch (_) {
+      // Shown as unavailable below.
+    }
+    if (!mounted) return;
+    if (profile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profil şu anda açılamıyor.')));
+      return;
+    }
+    final found = profile;
+    final topic = await Navigator.of(context).push<String>(MaterialPageRoute(
+        builder: (_) => PublicProfileDetailPage(
+            profile: found, matched: true, name: name, canAsk: true)));
+    if (!mounted || topic == null || _draftKey != key) return;
+    final draft = _text.text.trimRight();
+    final next = draft.isEmpty ? topic : '$draft $topic';
     setState(() => _text.value = TextEditingValue(
         text: next, selection: TextSelection.collapsed(offset: next.length)));
   }
@@ -73,51 +101,63 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
     return OpeningTheme(
         child: Scaffold(
       appBar: AppBar(
+          leading: const NoxBack(),
           titleSpacing: 0,
-          title: Padding(
-              padding: EdgeInsets.only(left: context.canPop() ? 0 : 16),
-              child: Row(children: [
-                if (identity == null || identity.photos.isEmpty)
-                  NoxEmblem(
-                      uid: otherUid,
-                      avatar:
-                          ref.watch(memberAvatarProvider(otherUid)).valueOrNull,
-                      size: 40)
-                else
-                  ClipOval(
-                      child: Image.memory(identity.photos.first,
-                          width: 40,
-                          height: 40,
-                          cacheWidth: 120,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => NoxEmblem(
+          title: Semantics(
+              button: true,
+              hint: 'Profili gör',
+              child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => _openProfile(
+                      key, otherUid, identity?.profile.displayName),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(children: [
+                        if (identity == null || identity.photos.isEmpty)
+                          NoxEmblem(
                               uid: otherUid,
                               avatar: ref
                                   .watch(memberAvatarProvider(otherUid))
                                   .valueOrNull,
-                              size: 40))),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                      Text(
-                          identity?.profile.displayName ??
-                              anonymousAlias(otherUid),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontSize: 19)),
-                      Text(identity == null ? 'Gizli Sohbet' : 'Profil açıldı',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, color: NoxPalette.muted)),
-                    ])),
-              ])),
+                              size: 40)
+                        else
+                          ClipOval(
+                              child: Image.memory(identity.photos.first,
+                                  width: 40,
+                                  height: 40,
+                                  cacheWidth: 120,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => NoxEmblem(
+                                      uid: otherUid,
+                                      avatar: ref
+                                          .watch(memberAvatarProvider(otherUid))
+                                          .valueOrNull,
+                                      size: 40))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                              Text(
+                                  identity?.profile.displayName ??
+                                      anonymousAlias(otherUid),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(fontSize: 19)),
+                              Text(
+                                  identity == null
+                                      ? 'Profilini keşfet'
+                                      : 'Profil açıldı',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: NoxPalette.muted)),
+                            ])),
+                      ])))),
           actions: [
             MemberSafetyActions(otherUid: otherUid, canEndMatch: true)
           ]),
@@ -145,7 +185,7 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                 },
                 primary: true,
                 actionLabel: questions ? 'Üç Soru' : null,
-                onAction: () => context.go(Uri(
+                onAction: () => context.pushReplacement(Uri(
                         path: '/discovery/sessions/${widget.sessionId}/questions',
                         queryParameters: {
                           'userA': widget.userAUid,

@@ -97,9 +97,12 @@ class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
 
 /// The character of someone met earlier, for places that only know the id.
 /// Null while unknown; the emblem then shows the member's stable default.
-final memberAvatarProvider =
-    FutureProvider.autoDispose.family<String?, String>((ref, uid) async {
-  final found =
-      await ref.read(discoveryRepositoryProvider).getPublicProfilesByIds({uid});
-  return found[uid]?.avatar;
-});
+final memberAvatarProvider = FutureProvider.autoDispose.family<String?, String>(
+    (ref, uid) async =>
+        (await ref.watch(memberProfileProvider(uid).future))?.avatar);
+
+/// The card any member may see: never a name, bio or photo.
+final memberProfileProvider = FutureProvider.autoDispose
+    .family<PublicProfile?, String>((ref, uid) async => (await ref
+        .read(discoveryRepositoryProvider)
+        .getPublicProfilesByIds({uid}))[uid]);

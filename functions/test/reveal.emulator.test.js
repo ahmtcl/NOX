@@ -39,7 +39,6 @@ beforeEach(async()=>{
   await db.doc('profiles/a').set({uid:'a',displayName:'Ece',photoUrls:[]});
   await db.doc('profiles/b').set({uid:'b',displayName:'Deniz',age:28,city:'İstanbul',bio:'Kitap ve müzik',photoUrls:[`gs://${project}.appspot.com/users/b/photo.png`],birthDate:born,personalAnswer:'secret'});
   await db.doc('publicProfiles/b').set({uid:'b',displayName:'Deniz',bio:'private bio',photoUrls:['https://secret-token.invalid'],age:28,discoveryEnabled:true});
-  await say('a',5);await say('b',5);
 });
 after(()=>deleteApp(app));
 test('unilateral request is hidden in document reads, public snapshots and callable responses',async()=>{
@@ -154,17 +153,17 @@ test('closure after mutual reveal denies all protected data and keeps history',a
   for(const name of ['requestProfileReveal','getProfileRevealState','getRevealedProfile']) denied(await call(name,'a'));
   denied(await call('getRevealedPhoto','a',{sessionId:'a_b',index:0}));
 });
-test('photos stay closed until both people have sent five messages',async()=>{
+test('messages never open photos; only both consents do',async()=>{
+  await say('a',8);await say('b',8);
+  assert.deepEqual(ok(await call('getProfileRevealState','a')),{requested:false,revealed:false});
+  denied(await call('getRevealedProfile','a'));
   await db.recursiveDelete(db.collection('discoveryConversations/discovery_a_b/messages'));
-  await say('a',5);await say('b',4);
-  const state=ok(await call('getProfileRevealState','a'));
-  assert.deepEqual(state,{requested:false,revealed:false,ownMessages:5,otherMessages:4,requiredMessages:5});
-  assert.equal((await call('requestProfileReveal','a')).status,400);
-  assert.equal((await privateRef.get()).exists,false);
-  await say('b',1,4);
-  assert.equal(ok(await call('requestProfileReveal','a')).requested,true);
-  // One person's request still never leaks through the progress numbers.
-  assert.deepEqual(core(ok(await call('getProfileRevealState','b'))),{requested:false,revealed:false});
+  assert.deepEqual(ok(await call('requestProfileReveal','a')),{requested:true,revealed:false});
+  // One person's consent never leaks to the other.
+  assert.deepEqual(ok(await call('getProfileRevealState','b')),{requested:false,revealed:false});
+  denied(await call('getRevealedProfile','a'));
+  assert.deepEqual(ok(await call('requestProfileReveal','b')),{requested:true,revealed:true});
+  ok(await call('getRevealedProfile','a'));
 });
 const years=n=>Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear()-n,0,1)));
 async function person(id,age,gender,preferences) {

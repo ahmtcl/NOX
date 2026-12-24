@@ -66,7 +66,16 @@ class _Motto extends StatelessWidget {
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _Line('Önce'),
+                              Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _Line('Önce'),
+                                    SizedBox(
+                                        width: 104,
+                                        height: 42,
+                                        child: NoxEyes.wordmark()),
+                                  ]),
                               SizedBox(height: 6),
                               Expanded(
                                   child: NoxPoster('söz',

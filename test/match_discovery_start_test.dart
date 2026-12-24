@@ -100,10 +100,10 @@ void main() {
   setUp(() =>
       SharedPreferences.setMockInitialValues({'onboarding_completed': true}));
   const labels = {
-    DiscoverySessionStatus.questions: 'Sorulara Devam Et',
-    DiscoverySessionStatus.hiddenChat: 'Gizli Sohbete Devam Et',
-    DiscoverySessionStatus.revealed: 'Sohbete Devam Et',
-    DiscoverySessionStatus.closed: 'Oturumu Gör',
+    DiscoverySessionStatus.questions: 'Sorular',
+    DiscoverySessionStatus.hiddenChat: 'Sohbet',
+    DiscoverySessionStatus.revealed: 'Sohbet',
+    DiscoverySessionStatus.closed: 'Gör',
   };
   for (final status in DiscoverySessionStatus.values) {
     testWidgets(
@@ -139,13 +139,12 @@ void main() {
       ..values['a_b'] = hidden.session(status: DiscoverySessionStatus.questions)
       ..pending = Completer();
     await open(t, s);
-    await t.tap(find.text('Sorulara Devam Et'));
+    await t.tap(find.text('Sorular'));
     await t.pump();
     expect(s.calls, 1);
     expect(
         t
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Açılıyor…'))
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '…'))
             .onPressed,
         isNull);
     s.pending!.completeError(const DiscoverySessionFailure('accessDenied'));
@@ -155,7 +154,7 @@ void main() {
         findsOneWidget);
     s.pending = null;
     s.startDenied = true;
-    await hidden.tap(t, 'Sorulara Devam Et');
+    await hidden.tap(t, 'Sorular');
     expect(s.calls, 2);
     expect(find.byType(MatchPage), findsOneWidget);
   });

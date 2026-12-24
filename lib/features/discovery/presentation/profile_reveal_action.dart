@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_ui.dart';
-import '../application/hidden_chat_controller.dart';
 import '../application/profile_reveal_controller.dart';
 import '../application/three_questions_controller.dart';
 import '../domain/discovery_session.dart';
@@ -32,6 +31,29 @@ class _ProfileRevealActionState extends ConsumerState<ProfileRevealAction> {
         .whenComplete(() => _opened = false);
   }
 
+  /// Consent shows the member's own face too and cannot be taken back.
+  Future<void> _consent() async {
+    final key = widget.sessionKey;
+    final agreed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+                title: const Text('Fotoğraflar açılsın mı?'),
+                content: const Text(
+                    'O da onaylarsa adınız ve fotoğraflarınız karşılıklı görünür. '
+                    'Onayladığın ona söylenmez ve onayını geri alamazsın.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Vazgeç')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Onay Ver')),
+                ]));
+    if (agreed == true && mounted && widget.sessionKey == key) {
+      await ref.read(profileRevealProvider(key).notifier).request();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final key = widget.sessionKey;
@@ -42,14 +64,6 @@ class _ProfileRevealActionState extends ConsumerState<ProfileRevealAction> {
     });
     ref.listen(profileRevealProvider(key), (_, next) {
       if (next.valueOrNull?.revealed == true) _open();
-    });
-    ref.listen(
-        hiddenChatProvider(key)
-            .select((chat) => chat.valueOrNull?.messages.length),
-        (previous, next) {
-      if (previous != null && next != null && next > previous) {
-        ref.read(profileRevealProvider(key).notifier).refreshProgress();
-      }
     });
     final state = ref.watch(profileRevealProvider(key));
     if (live.hasError ||
@@ -78,40 +92,19 @@ class _ProfileRevealActionState extends ConsumerState<ProfileRevealAction> {
             ])
           : value.requested
               ? const _Panel(icon: Icons.hourglass_top_rounded, children: [
-                  Text('Seçimin kaydedildi. O da isterse profilleriniz açılır.')
+                  Text(
+                      'Onayın kaydedildi. O da onaylarsa fotoğraflarınız açılır.')
                 ])
-              : !value.canRequest
-                  ? _Panel(icon: Icons.lock_outline_rounded, children: [
-                      Text('Fotoğraflar konuştukça açılır. '
-                          'Sen ${value.ownMessages}/${value.requiredMessages} · '
-                          'O ${value.otherMessages}/${value.requiredMessages} mesaj'),
-                      const SizedBox(height: 8),
-                      Row(children: [
-                        for (final (index, sent) in [
-                          value.ownMessages,
-                          value.otherMessages
-                        ].indexed) ...[
-                          if (index > 0) const SizedBox(width: 12),
-                          Expanded(
-                              child: NoxSteps(
-                                  done: sent, total: value.requiredMessages)),
-                        ]
-                      ]),
-                    ])
-                  : _Panel(icon: Icons.lock_open_rounded, children: [
-                      const Text('Yeterince konuştunuz. Hazırsan sen de iste.'),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                          style: FilledButton.styleFrom(
-                              backgroundColor: NoxPalette.lime,
-                              foregroundColor: NoxPalette.ground,
-                              minimumSize: const Size(double.infinity, 54)),
-                          onPressed: () => ref
-                              .read(profileRevealProvider(key).notifier)
-                              .request(),
-                          child: const Text('Görmek İstiyorum',
-                              textAlign: TextAlign.center)),
-                    ]),
+              : _Panel(icon: Icons.lock_outline_rounded, children: [
+                  const Text(
+                      'Fotoğraflar yalnızca ikiniz de onaylarsanız açılır.'),
+                  TextButton(
+                      style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          foregroundColor: NoxPalette.lime),
+                      onPressed: _consent,
+                      child: const Text('Fotoğrafları Aç'))
+                ]),
     );
   }
 }

@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../theme/nox_theme.dart';
 
-/// Type that follows the length of what was said: short words are loud, long
-/// ones stay easy to read.
+/// Type for the answers to a question: short words are loud, long ones stay
+/// easy to read. Chat messages keep one calm size instead.
 TextStyle noxVoice(String text, Color color) {
   final length = text.characters.length;
   if (length <= 16) {
@@ -34,16 +34,16 @@ class NoxMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = own ? tone.mine : tone;
-    const round = Radius.circular(26);
+    const round = Radius.circular(22);
     return Align(
         alignment: own ? Alignment.centerRight : Alignment.centerLeft,
         child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 6),
             child: ConstrainedBox(
                 constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * .87),
+                    maxWidth: MediaQuery.sizeOf(context).width * .8),
                 child: Container(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
                     decoration: BoxDecoration(
                         color: color.slab,
                         borderRadius: own
@@ -52,14 +52,16 @@ class NoxMessage extends StatelessWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(text, style: noxVoice(text, color.ink)),
+                          Text(text,
+                              style: NoxType.style(500,
+                                  size: 16, height: 1.35, color: color.ink)),
                           if (time != null) ...[
-                            const SizedBox(height: 5),
+                            const SizedBox(height: 3),
                             Text(
                                 TimeOfDay.fromDateTime(time!.toLocal())
                                     .format(context),
                                 style: NoxType.style(600,
-                                    size: 12, height: 1.2, color: color.ink)),
+                                    size: 11, height: 1.2, color: color.ink)),
                           ],
                         ])))));
   }
@@ -104,7 +106,7 @@ class NoxComposer extends StatelessWidget {
                   maxLengthEnforcement: MaxLengthEnforcement.none,
                   textCapitalization: TextCapitalization.sentences,
                   style: NoxType.style(600,
-                      size: 17, height: 1.3, color: NoxPalette.text),
+                      size: 16, height: 1.3, color: NoxPalette.text),
                   // The limit only matters near the end.
                   buildCounter: (_,
                           {required currentLength,
@@ -117,18 +119,18 @@ class NoxComposer extends StatelessWidget {
                   decoration: InputDecoration(
                       hintText: hint,
                       filled: false,
-                      contentPadding: const EdgeInsets.fromLTRB(24, 20, 8, 20),
+                      contentPadding: const EdgeInsets.fromLTRB(20, 15, 8, 15),
                       border: border,
                       enabledBorder: border,
                       disabledBorder: border,
                       focusedBorder: border))),
           Padding(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(4),
               child: IconButton.filled(
                   key: sendKey,
                   tooltip: 'Gönder',
                   style: IconButton.styleFrom(
-                      fixedSize: const Size(52, 52),
+                      fixedSize: const Size(48, 48),
                       backgroundColor: NoxPalette.lilac,
                       foregroundColor: NoxPalette.ground,
                       disabledBackgroundColor: NoxPalette.line,

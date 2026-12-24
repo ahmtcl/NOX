@@ -41,11 +41,14 @@ class PhotoRevealPage extends ConsumerWidget {
     final value = ref.watch(revealedProfileProvider(key));
     return OpeningTheme(
         child: Scaffold(
-            appBar: AppBar(title: const Text('Profil Açıldı'), actions: [
-              MemberSafetyActions(
-                  otherUid: key.userUid == userAUid ? userBUid : userAUid,
-                  canEndMatch: true)
-            ]),
+            appBar: AppBar(
+                leading: const NoxBack(),
+                title: const Text('Profil Açıldı'),
+                actions: [
+                  MemberSafetyActions(
+                      otherUid: key.userUid == userAUid ? userBUid : userAUid,
+                      canEndMatch: true)
+                ]),
             body: NoxBackdrop(
                 child: SingleChildScrollView(
                     child: denied

@@ -92,7 +92,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets(
-      'before reveal ignores names, details and token URLs and cannot open profile',
+      'before reveal the card and the profile hide name, bio and token URLs',
       (tester) async {
     await tester.pumpWidget(_pageApp(
         _FakeMatches(items: const [NoxMatch(userAUid: 'a', userBUid: 'b')]),
@@ -113,8 +113,12 @@ void main() {
     expect(find.byType(Image), findsNothing);
     await tester.tap(find.text(anonymous));
     await tester.pumpAndSettle();
-    expect(find.byType(MatchPage), findsOneWidget);
-    expect(find.text('Profil'), findsNothing);
+    expect(find.text('Profil'), findsOneWidget);
+    expect(find.text(anonymous), findsWidgets);
+    for (final secret in ['Secret name', 'Secret bio']) {
+      expect(find.textContaining(secret), findsNothing);
+    }
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('match cards fit small screens with large text', (tester) async {
@@ -129,7 +133,7 @@ void main() {
         profiles: {'b': const PublicProfile(uid: 'b')}));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Keşfe Başla'));
+    await tester.ensureVisible(find.text('Başla'));
     expect(tester.takeException(), isNull);
   });
   testWidgets('MatchPage shows loading', (tester) async {

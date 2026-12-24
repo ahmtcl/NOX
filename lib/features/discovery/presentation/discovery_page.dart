@@ -141,6 +141,7 @@ class _DiscoveryContent extends ConsumerWidget {
     if (result.sent) {
       _advance(ref, profile.uid);
       if (result.createdMatch != null && context.mounted) {
+        _retryIncoming(ref, fromUid);
         _showMatchFeedback(context, profile);
       }
     } else if (context.mounted) {
@@ -166,6 +167,7 @@ class _DiscoveryContent extends ConsumerWidget {
               }));
       if (sent == true && context.mounted) {
         if (createdMatch != null) {
+          _retryIncoming(ref, ref.read(authControllerProvider).user?.id);
           _showMatchFeedback(context, profile);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -224,6 +226,7 @@ class _DiscoveryContent extends ConsumerWidget {
   void _showMatchFeedback(BuildContext context, PublicProfile other) =>
       showDialog<void>(
           context: context,
+          useSafeArea: false,
           builder: (_) => MatchCelebration(
               otherUid: other.uid,
               avatar: other.avatar,
@@ -615,6 +618,15 @@ class _SwipeCardState extends State<_SwipeCard>
                           angle: share * .16,
                           alignment: Alignment.bottomCenter,
                           child: Stack(fit: StackFit.expand, children: [
+                            // Two people can share a colour; a dark rim keeps
+                            // the moving card apart from the waiting one.
+                            const DecoratedBox(
+                                decoration: BoxDecoration(
+                                    borderRadius: _Deck._round,
+                                    boxShadow: [
+                                  BoxShadow(
+                                      color: NoxPalette.ground, spreadRadius: 5)
+                                ])),
                             _PersonCard(
                                 profile: widget.profile,
                                 mine: widget.mine,
@@ -693,6 +705,7 @@ class _PersonCard extends StatelessWidget {
     void open() => Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => PublicProfileDetailPage(profile: profile)));
     final person = Semantics(
+        container: true,
         button: true,
         label: '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
               if (common > 0) l.discoveryCommonGround(common)

@@ -150,7 +150,8 @@ class Fixture {
   final safety = Safety();
   final conversations = Conversations();
   late final sessions = Sessions(answers)..values['a_b'] = session();
-  ProviderContainer container({String uid = 'a'}) {
+  ProviderContainer container(
+      {String uid = 'a', List<Override> extra = const []}) {
     final c = ProviderContainer(overrides: [
       onboardingCompletionStoreProvider
           .overrideWithValue(CompletedOnboarding()),
@@ -160,7 +161,8 @@ class Fixture {
       discoveryAnswerRepositoryProvider.overrideWithValue(answers),
       profileRevealApiProvider.overrideWithValue(reveals),
       safetyRepositoryProvider.overrideWithValue(safety),
-      discoveryConversationRepositoryProvider.overrideWithValue(conversations)
+      discoveryConversationRepositoryProvider.overrideWithValue(conversations),
+      ...extra
     ]);
     addTearDown(c.dispose);
     addTearDown(() => sessions.changes.close());
@@ -174,8 +176,9 @@ class Fixture {
 
   Future<ProviderContainer> open(WidgetTester t,
       {String path = '/discovery/sessions/a_b/hidden-chat?userA=a&userB=b',
-      bool keyboard = false}) async {
-    final c = container();
+      bool keyboard = false,
+      List<Override> extra = const []}) async {
+    final c = container(extra: extra);
     await c.read(profileCompletionProvider.future);
     final router = c.read(appRouterProvider);
     router.go(path);

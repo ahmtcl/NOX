@@ -28,8 +28,18 @@ class MemberGuess {
 /// The same member always asks the same question. Null when their answers
 /// leave nothing to guess.
 MemberGuess? guessAbout(PublicProfile other) {
+  final possible = guessesAbout(other);
+  return possible.isEmpty ? null : possible[_seedOf(other) % possible.length];
+}
+
+int _seedOf(PublicProfile other) {
   final (tone, motif) = anonymousMark(other.uid);
-  final seed = tone * 16 + motif;
+  return tone * 16 + motif;
+}
+
+/// Every question whose answer can be guessed, one for each part of a profile.
+List<MemberGuess> guessesAbout(PublicProfile other) {
+  final seed = _seedOf(other);
   final answers = publicAnswers(other);
   final possible = <MemberGuess>[];
   for (final step in profileQuestions) {
@@ -49,7 +59,7 @@ MemberGuess? guessAbout(PublicProfile other) {
       ..insert(seed % 3, answer);
     possible.add(MemberGuess(step.question, options, answer));
   }
-  return possible.isEmpty ? null : possible[seed % possible.length];
+  return possible;
 }
 
 /// What two people share and where they differ, from their own answers only.

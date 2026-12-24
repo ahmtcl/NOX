@@ -27,7 +27,7 @@ service cloud.firestore {
     }
     // Same list as member_avatar.dart and functions/reveal.js.
     function validAvatar(data) {
-      return !('avatar' in data) || data.avatar in ['cloud', 'star', 'moon', 'sun', 'ghost', 'cat', 'owl', 'mushroom', 'cactus', 'robot', 'frog', 'flame'];
+      return !('avatar' in data) || data.avatar in ['womanBun', 'womanLong', 'womanBob', 'womanCurls', 'womanPonytail', 'womanFringe', 'womanWaves', 'womanScarf', 'manQuiff', 'manBeard', 'manShort', 'manCurls', 'manGlasses', 'manCap', 'manLong', 'manMoustache'];
     }
     function validIdentity(data) {
       return validText(data, 'displayName', 40) && validText(data, 'city', 60)
@@ -159,6 +159,9 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if false;
     }
+    // Plans and swipe allowances belong to the server alone.
+    match /memberships/{uid} { allow read, write: if false; }
+    match /swipeQuotas/{uid} { allow read, write: if false; }
     match /interactions/{interactionId} {
       // Interactions are created by the submitDiscoveryInteraction callable,
       // which owns the canonical `fromUid_toUid` id and match creation.

@@ -57,10 +57,19 @@ function currentAge(profile,fallback) {
 // The one line a member writes for strangers. Lines carrying a way to reach
 // them outside NOX are dropped. Same patterns as member_sentence.dart.
 const hasContact=text=>/@|https?:|www\.|\.(com|net|org|me|io|app|tr)\b|(\d[\s().-]*){7,}/i.test(text);
-// Same list as member_avatar.dart and firestore.rules.
-const avatars=['cloud','star','moon','sun','ghost','cat','owl','mushroom','cactus','robot','frog','flame'];
-function publicCard(data) {
-  const face=avatars.includes(data?.avatar) ? {avatar:data.avatar} : {};
+// Same lists and default as member_avatar.dart; firestore.rules has the ids too.
+const womanAvatars=['womanBun','womanLong','womanBob','womanCurls','womanPonytail','womanFringe','womanWaves','womanScarf'];
+const manAvatars=['manQuiff','manBeard','manShort','manCurls','manGlasses','manCap','manLong','manMoustache'];
+// Women always stand behind a woman's figure and men behind a man's.
+function avatarFor(uid,chosen,gender) {
+  const fitting=gender==='woman' ? womanAvatars : gender==='man' ? manAvatars : [...womanAvatars,...manAvatars];
+  if(fitting.includes(chosen)) return chosen;
+  let hash=0x811c9dc5;
+  for(let i=0;i<uid.length;i++) hash=Math.imul(hash^uid.charCodeAt(i),0x01000193)>>>0;
+  return fitting[hash%fitting.length];
+}
+function publicCard(data,uid,gender) {
+  const face={avatar:avatarFor(uid,data?.avatar,gender)};
   const text=typeof data?.sentence==='string' ? data.sentence.trim() : '';
   return text && text.length<=100 && !hasContact(text) ? {sentence:text,...face} : face;
 }
@@ -74,7 +83,7 @@ exports.getRevealedProfile=onCall(options,async r=>{
     const profile=own.data();
     if(!profile) throw new HttpsError('not-found','Profile unavailable');
     const shown={...profile,age:currentAge(profile,profile.age)};
-    return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),...publicCard(open.data()),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
+    return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),...publicCard(open.data(),other,profile.gender),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
   });
 });
 function photoFile(url,owner) {
@@ -128,28 +137,50 @@ function wants(preferences,person) {
 
 // Replace public document access with an anonymous allowlist gateway.
 const anonymous=['uid','age','city','personalityTraits','freeTimePreferences','datePreferences','conversationStyles','lifeGoals','musicPreferences','travelStyles','connectionValues','discoveryEnabled'];
+// People in an active match read the rest of the profile; photos stay behind
+// the mutual reveal.
+const matchedOnly=['bio','attractionPreferences','weekendStyles'];
 exports.getAnonymousProfiles=onCall(options,async r=>{
-  const user=caller(r);input(r.data,['uids','limit','cursor']);
+  const user=caller(r);input(r.data,['uids','limit','cursor','blocked']);
   const limit=r.data.limit ?? 10,cursor=r.data.cursor ?? null,ids=r.data.uids;
   if(!Number.isInteger(limit)||limit<1||limit>30 || (cursor!==null && !validId(cursor)) || (ids!==undefined && (!Array.isArray(ids)||ids.length>10||ids.some(id=>!validId(id))))) throw new HttpsError('invalid-argument','Invalid page');
   return db().runTransaction(async tx=>{
-    const present=(doc,profile)=>{
+    const present=(doc,profile,matched=false)=>{
       const p={...doc.data()},age=currentAge(profile,p.age);
       if(age!==undefined) p.age=age;
-      return {...Object.fromEntries(anonymous.filter(k=>p[k]!==undefined).map(k=>[k,p[k]])),...publicCard(p),uid:doc.id};
+      const name=typeof profile?.displayName==='string' ? profile.displayName.trim() : '';
+      return {
+        ...Object.fromEntries(anonymous.filter(k=>p[k]!==undefined).map(k=>[k,p[k]])),
+        ...(name && name.length<=40 && !hasContact(name) ? {displayName:name} : {}),
+        ...(matched ? Object.fromEntries(matchedOnly.filter(k=>profile?.[k]!==undefined).map(k=>[k,profile[k]])) : {}),
+        ...publicCard(p,doc.id,profile?.gender),uid:doc.id
+      };
     };
     const people=async docs=>{
       const paths=id=>[`profiles/${id}`,`preferences/${id}`,`blocks/${user}_${id}`,`blocks/${id}_${user}`,`interactions/${user}_${id}`];
       const rows=docs.length ? await tx.getAll(...docs.flatMap(d=>paths(d.id)).map(path=>db().doc(path))) : [];
       return docs.map((doc,i)=>{
         const [profile,preferences,ab,ba,own]=rows.slice(i*5,i*5+5);
-        return {doc,profile:profile.data(),preferences:preferences.data(),blocked:ab.exists||ba.exists,answered:own.exists};
+        return {doc,profile:profile.data(),preferences:preferences.data(),blocked:ab.exists||ba.exists,blockedByCaller:ab.exists,answered:own.exists};
       });
     };
     if(ids!==undefined) {
       const docs=ids.length ? await tx.getAll(...ids.map(id=>db().doc(`publicProfiles/${id}`))) : [];
       const found=await people(docs.filter(d=>d.exists && d.id!==user));
-      return {profiles:found.filter(f=>!f.blocked).map(f=>present(f.doc,f.profile)),nextCursor:null};
+      // For the caller's own block list: who it was, and nothing more.
+      if(r.data.blocked===true) return {profiles:found.filter(f=>f.blockedByCaller).map(f=>{
+        const {uid,displayName,avatar}=present(f.doc,f.profile);
+        return {uid,avatar,...(displayName ? {displayName} : {})};
+      }),nextCursor:null};
+      const pair=id=>[user,id].sort();
+      const proof=found.length ? await tx.getAll(...found.flatMap(({doc:{id}})=>[`matches/${pair(id).join('_')}`,`interactions/${user}_${id}`,`interactions/${id}_${user}`]).map(path=>db().doc(path))) : [];
+      // A match document alone is not proof: both people must have said yes.
+      const matched=i=>{
+        const [match,mine,theirs]=proof.slice(i*3,i*3+3),[a,b]=pair(found[i].doc.id),m=match.data();
+        const yes=doc=>['like','specialInterest'].includes(doc.data()?.type);
+        return m?.status==='active' && m.userAUid===a && m.userBUid===b && yes(mine) && yes(theirs);
+      };
+      return {profiles:found.map((f,i)=>f.blocked ? null : present(f.doc,f.profile,matched(i))).filter(Boolean),nextCursor:null};
     }
     const [mine,myPreferences]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`));
     const me={gender:mine.data()?.gender,age:currentAge(mine.data(),mine.data()?.age)};

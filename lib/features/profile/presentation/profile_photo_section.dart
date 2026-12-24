@@ -57,16 +57,19 @@ class ProfilePhotoSection extends ConsumerWidget {
           style: TextStyle(color: NoxPalette.muted, height: 1.45)),
       const SizedBox(height: 12),
       if (references.isNotEmpty) ...[
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (index, reference) in references.indexed)
-            _Thumbnail(
-                key: ValueKey(reference),
-                number: index + 1,
-                reference: reference,
-                onRemove: state.busy
-                    ? null
-                    : () => _confirmRemove(context, ref, reference)),
-        ]),
+        // One row, so photos never stretch the page.
+        SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(spacing: 8, children: [
+              for (final (index, reference) in references.indexed)
+                _Thumbnail(
+                    key: ValueKey(reference),
+                    number: index + 1,
+                    reference: reference,
+                    onRemove: state.busy
+                        ? null
+                        : () => _confirmRemove(context, ref, reference)),
+            ])),
         const SizedBox(height: 12),
       ],
       OutlinedButton.icon(

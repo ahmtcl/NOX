@@ -1,3 +1,4 @@
+import '../../../core/firebase/functions_error.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../domain/discovery_session.dart';
 import '../domain/discovery_session_repository.dart';
@@ -23,7 +24,7 @@ class CallableDiscoverySessionServerApi implements DiscoverySessionServerApi {
               .data;
       return Map<String, dynamic>.from(result as Map);
     } on FirebaseFunctionsException catch (error) {
-      throw DiscoverySessionFailure(switch (error.code) {
+      throw DiscoverySessionFailure(switch (error.plainCode) {
         'unauthenticated' || 'permission-denied' => 'accessDenied',
         'unavailable' || 'deadline-exceeded' => 'networkError',
         'not-found' || 'unimplemented' => 'backendUnavailable',

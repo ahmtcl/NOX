@@ -1,15 +1,31 @@
-import 'anonymous_alias.dart';
-
-/// Characters a member can stand behind until the reveal. Keep in sync with
-/// `avatars` in functions/reveal.js and `validAvatar` in firestore.rules.
-const memberAvatars = [
-  'cloud', 'star', 'moon', 'sun', 'ghost', 'cat', //
-  'owl', 'mushroom', 'cactus', 'robot', 'frog', 'flame'
+/// Figures a member can stand behind until the reveal. Women pick from the
+/// first list, men from the second. Keep in sync with functions/reveal.js and
+/// `validAvatar` in firestore.rules.
+const womanAvatars = [
+  'womanBun', 'womanLong', 'womanBob', 'womanCurls', //
+  'womanPonytail', 'womanFringe', 'womanWaves', 'womanScarf'
 ];
+const manAvatars = [
+  'manQuiff', 'manBeard', 'manShort', 'manCurls', //
+  'manGlasses', 'manCap', 'manLong', 'manMoustache'
+];
+const memberAvatars = [...womanAvatars, ...manAvatars];
 
-/// The chosen character, or a stable one for members who have not chosen.
-String avatarOf(String uid, String? chosen) {
-  if (chosen != null && memberAvatars.contains(chosen)) return chosen;
-  final (tone, motif) = anonymousMark(uid);
-  return memberAvatars[(tone * 7 + motif) % memberAvatars.length];
+List<String> avatarsFor(String? gender) => switch (gender) {
+      'woman' => womanAvatars,
+      'man' => manAvatars,
+      _ => memberAvatars,
+    };
+
+/// The chosen figure when it fits [gender], or a stable fitting one. The
+/// server picks the same way, so members see what others see.
+String avatarFor(String uid, String? chosen, String? gender) {
+  final fitting = avatarsFor(gender);
+  if (fitting.contains(chosen)) return chosen!;
+  // FNV-1a, as in functions/reveal.js.
+  var hash = 0x811c9dc5;
+  for (final unit in uid.codeUnits) {
+    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+  }
+  return fitting[hash % fitting.length];
 }

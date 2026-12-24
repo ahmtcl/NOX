@@ -7,7 +7,7 @@ import '../../../core/widgets/nox_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../application/discovery_room_controller.dart';
-import '../domain/anonymous_alias.dart';
+import '../application/discovery_controller.dart';
 import '../domain/discovery_session.dart';
 import '../domain/discovery_session_repository.dart';
 
@@ -78,13 +78,13 @@ const _closedTone = NoxTone(NoxPalette.raised, Colors.white, Colors.white);
 String _other(DiscoverySession session, String uid) =>
     session.userAUid == uid ? session.userBUid : session.userAUid;
 
-class _SessionCard extends StatelessWidget {
+class _SessionCard extends ConsumerWidget {
   const _SessionCard({super.key, required this.session, required this.uid});
   final DiscoverySession session;
   final String uid;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final other = _other(session, uid);
     final closed = session.status == DiscoverySessionStatus.closed;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -98,7 +98,7 @@ class _SessionCard extends StatelessWidget {
           },
           style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 4),
-      NoxTitle(anonymousAlias(other)),
+      NoxTitle(watchMemberName(ref, other)),
       if (!closed) ...[
         const SizedBox(height: 16),
         // Three questions, the hidden chat, then the reveal.

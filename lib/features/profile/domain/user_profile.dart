@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../discovery/domain/member_avatar.dart';
 import 'profile_setup_draft.dart';
 
 class UserMetadata {
@@ -97,6 +98,7 @@ class UserProfile {
         displayName:
             draft.displayName.trim().isEmpty ? null : draft.displayName.trim(),
         city: draft.city.trim().isEmpty ? null : draft.city.trim(),
+        bio: draft.bio.trim().isEmpty ? null : draft.bio.trim(),
         gender: draft.gender,
         birthDate: draft.birthDate,
         age: draft.birthDate == null
@@ -116,7 +118,7 @@ class UserProfile {
             ? null
             : draft.personalAnswer.trim(),
         sentence: draft.sentence.trim().isEmpty ? null : draft.sentence.trim(),
-        avatar: draft.avatar,
+        avatar: avatarFor(uid, draft.avatar, draft.gender),
       );
 
   Map<String, Object?> toFirestore() => {

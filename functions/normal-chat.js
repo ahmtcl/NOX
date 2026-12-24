@@ -3,7 +3,7 @@ const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {onCall, HttpsError} = require('firebase-functions/v2/https');
 
 // Use the existing authenticated/App Check callable configuration.
-module.exports = ({options, uid, validUid, input}) => {
+module.exports = ({options, uid, validUid, input, membership}) => {
   const db = getFirestore();
   class LegacyBlock extends Error {}
   function deny() { throw new HttpsError('permission-denied', 'Operation not permitted'); }
@@ -111,10 +111,10 @@ module.exports = ({options, uid, validUid, input}) => {
       const reverse = db.doc(`interactions/${data.toUid}_${data.fromUid}`);
       const matchRef = db.doc(`matches/${p.id}`);
       const created = await run(async tx => {
-        const [policy, ab, ba, own, other, match, target] = await tx.getAll(
+        const [policy, ab, ba, own, other, match, target, plan, quota] = await tx.getAll(
           db.doc('serverSecurity/normalChat'), db.doc(`blocks/${a}_${b}`),
           db.doc(`blocks/${b}_${a}`), outgoing, reverse, matchRef,
-          db.doc(`publicProfiles/${data.toUid}`));
+          db.doc(`publicProfiles/${data.toUid}`), ...membership.refs(caller));
         if (policy.data()?.canonicalBlocksReady !== true || ab.exists || ba.exists) deny();
         const legacy = await Promise.all([a, b].map(from => tx.get(
           db.collection('blocks').where('blockerUid', '==', from)
@@ -124,9 +124,13 @@ module.exports = ({options, uid, validUid, input}) => {
         if (match.exists && !validMatch(match, p)) deny();
         // Deleted accounts and made-up ids cannot receive interest.
         if (!target.exists) deny();
+        // A retry of the same answer costs nothing.
+        const repeated = own.exists && own.data().type === data.type;
+        const spend = repeated ? () => {} : membership.spend(plan, quota, data.type);
         const mutual = data.type !== 'pass' && other.exists &&
           other.data().fromUid === data.toUid && other.data().toUid === caller &&
           ['like', 'specialInterest'].includes(other.data().type);
+        spend(tx);
         tx.set(outgoing, {...data,
           createdAt: own.data()?.createdAt ?? FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp()});

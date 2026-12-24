@@ -6,9 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/theme/nox_theme.dart';
 import 'package:nox/core/widgets/nox_talk.dart';
-import 'package:nox/features/discovery/application/profile_guesses.dart';
-import 'package:nox/features/discovery/domain/member_guess.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/account_repository.dart';
 import 'package:nox/features/auth/domain/auth_failure.dart';
@@ -258,36 +255,40 @@ void main() {
     }
   });
 
-  testWidgets('a match profile opens by guessing and feeds the chat',
+  testWidgets('a match profile shows everything but photos and feeds the chat',
       (t) async {
-    SharedPreferences.setMockInitialValues({});
     const other = PublicProfile(
         uid: 'b',
-        displayName: 'Gizli Ad',
+        displayName: 'Deniz',
+        age: 28,
+        city: 'İzmir',
+        bio: 'Plak topluyorum.',
         musicPreferences: ['jazz'],
-        travelStyles: ['nature']);
+        weekendStyles: ['market'],
+        attractionPreferences: ['voice']);
     final f = hidden.Fixture();
-    final c = await f.open(t,
+    await f.open(t,
         extra: [memberProfileProvider.overrideWith((_, __) async => other)]);
-    await t.tap(find.text(anonymousAlias('b')));
+    expect(find.text(anonymousAlias('b')), findsNothing);
+    await t.tap(find.text('Deniz'));
     await t.pumpAndSettle();
     final l = AppLocalizations(const Locale('tr'));
-    expect(find.text('Gizli Ad'), findsNothing);
-    expect(find.text(l.guessProgress(2, 0)), findsOneWidget);
-    expect(find.text(l.guessAsk), findsNothing);
-    final guess = guessesAbout(other).first;
-    final right = find.text(l.profileOption(guess.answer));
-    await t.scrollUntilVisible(right, 200,
-        scrollable: find.byType(Scrollable).last);
-    await t.tap(right);
-    await t.pumpAndSettle();
-    expect(c.read(profileGuessesProvider((uid: 'a', otherUid: 'b'))).value,
-        {guess.question.name: guess.answer});
-    await t.ensureVisible(find.text(l.guessAsk));
-    await t.tap(find.text(l.guessAsk));
+    expect(find.text('Deniz'), findsWidgets);
+    expect(find.text('28 · İzmir'), findsOneWidget);
+    expect(find.text('Fotoğraflar kapalı.'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    final page = find.byType(Scrollable).last;
+    await t.scrollUntilVisible(find.text('Plak topluyorum.'), 200,
+        scrollable: page);
+    for (final id in ['voice', 'market', 'jazz']) {
+      await t.scrollUntilVisible(find.text(l.profileOption(id)), 200,
+          scrollable: page);
+    }
+    await t.ensureVisible(find.text(l.guessAsk).last);
+    await t.tap(find.text(l.guessAsk).last);
     await t.pumpAndSettle();
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
-        l.guessTopic(guess.answer));
+        l.guessTopic('jazz'));
     expect(f.conversations.writes, 0);
   });
 

@@ -30,7 +30,7 @@ class NoxEmblem extends StatelessWidget {
     return Container(
         width: size,
         height: size,
-        padding: EdgeInsets.all(size * .16),
+        padding: EdgeInsets.all(size * .12),
         decoration: BoxDecoration(
             color: inverse ? tone.ink.withValues(alpha: .14) : tone.slab,
             shape: BoxShape.circle),

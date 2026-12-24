@@ -11,7 +11,6 @@ import '../../discovery/data/profile_reveal_api.dart';
 import 'match_identity.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../discovery/application/profile_reveal_controller.dart';
-import '../../discovery/domain/anonymous_alias.dart';
 import '../../discovery/domain/discovery_session.dart';
 import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/domain/public_profile.dart';
@@ -176,12 +175,10 @@ class _MatchCard extends ConsumerWidget {
         matchIdentityKey(match.userAUid, match.userBUid, currentUid)));
     final identity =
         !access.isLoading && !access.hasError ? access.valueOrNull : null;
-    final visible = identity?.profile;
-    final name = visible?.displayName ??
-        anonymousAlias(profile.uid, turkish: l.isTurkish);
+    final name = profile.nameOr(l.isTurkish);
     final details = [
-      if (visible?.age != null) '${visible!.age}',
-      if (visible?.city != null) visible!.city!,
+      if (profile.age != null) '${profile.age}',
+      if (profile.city?.isNotEmpty == true) profile.city!,
     ];
     final sentence = profile.sentence?.trim() ?? '';
     final about = details.isNotEmpty ? details.join(' · ') : sentence;
@@ -189,14 +186,12 @@ class _MatchCard extends ConsumerWidget {
         container: true,
         button: true,
         excludeSemantics: true,
-        label: l.matchesCardSemantics(name, visible?.age, visible?.city),
+        label: l.matchesCardSemantics(name, profile.age, profile.city),
         child: InkWell(
             borderRadius: BorderRadius.circular(28),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => PublicProfileDetailPage(
-                    profile: visible ?? profile,
-                    matched: true,
-                    name: visible?.displayName))),
+                builder: (_) =>
+                    PublicProfileDetailPage(profile: profile, matched: true))),
             child: Row(children: [
               _ProfilePhoto(
                   uid: profile.uid, avatar: profile.avatar, identity: identity),

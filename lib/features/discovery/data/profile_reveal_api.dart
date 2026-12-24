@@ -1,3 +1,4 @@
+import '../../../core/firebase/functions_error.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -44,7 +45,7 @@ class CallableProfileRevealApi implements ProfileRevealApi {
       return Map<String, dynamic>.from(raw as Map);
     } on FirebaseFunctionsException catch (e) {
       throw ProfileRevealFailure(
-          ['permission-denied', 'unauthenticated'].contains(e.code)
+          ['permission-denied', 'unauthenticated'].contains(e.plainCode)
               ? 'accessDenied'
               : 'unavailable');
     } catch (_) {

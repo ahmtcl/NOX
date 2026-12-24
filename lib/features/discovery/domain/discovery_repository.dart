@@ -19,3 +19,8 @@ class DiscoveryFailure implements Exception {
   const DiscoveryFailure(this.code);
   final String code;
 }
+
+/// Lets members recognise the people they blocked.
+abstract interface class BlockedMembers {
+  Future<Map<String, PublicProfile>> getBlockedMembers(Set<String> uids);
+}

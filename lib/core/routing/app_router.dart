@@ -81,7 +81,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (auth.status == AuthStatus.verificationRequired)
         return location == '/auth/verify-email' ? null : '/auth/verify-email';
       if (auth.status == AuthStatus.authenticated &&
-          (mainTabPaths.contains(location) || location == '/premium')) {
+          mainTabPaths.contains(location)) {
         try {
           if (!await ref.read(onboardingCompletionStoreProvider).isCompleted())
             return '/onboarding';
@@ -164,12 +164,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               path: '/discovery/room',
               builder: (_, __) => const DiscoveryRoomPage()),
           GoRoute(path: '/matches', builder: (_, __) => const MatchPage()),
+          GoRoute(path: '/premium', builder: (_, __) => const PremiumPage()),
           GoRoute(
               path: '/profile',
               builder: (_, __) => const PersonalProfilePage()),
         ],
       ),
-      GoRoute(path: '/premium', builder: (_, __) => const PremiumPage()),
       GoRoute(
           path: '/discovery/interests',
           builder: (_, __) => const IncomingInterestsPage()),

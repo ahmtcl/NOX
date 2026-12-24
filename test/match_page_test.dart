@@ -7,7 +7,6 @@ import 'package:nox/core/widgets/nox_emblem.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox/features/discovery/application/profile_reveal_controller.dart';
-import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox/app.dart';
 import 'package:nox/core/localization/app_localizations.dart';
@@ -27,24 +26,23 @@ import 'package:nox/features/profile/application/profile_completion_provider.dar
 
 void main() {
   testWidgets(
-      'open Match screen updates anonymously and hides old data on error, retry and UID change',
+      'open Match screen updates live and hides old data on error, retry and UID change',
       (tester) async {
     final repo = _LiveMatches();
     await tester.pumpWidget(_pageApp(repo,
         revealed: false,
-        profiles: {'b': const PublicProfile(uid: 'b', displayName: 'Secret')}));
+        profiles: {'b': const PublicProfile(uid: 'b', displayName: 'Mira')}));
     await tester.pump();
     repo.feed.add([]);
     await tester.pumpAndSettle();
     expect(find.text('Henüz bir eşleşmen yok.'), findsOneWidget);
     repo.feed.add([const NoxMatch(userAUid: 'a', userBUid: 'b')]);
     await tester.pumpAndSettle();
-    expect(find.text(anonymousAlias('b')), findsOneWidget);
-    expect(find.text('Secret'), findsNothing);
+    expect(find.text('Mira'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     repo.feed.addError(const MatchFailure('accessDenied'));
     await tester.pumpAndSettle();
-    expect(find.text(anonymousAlias('b')), findsNothing);
+    expect(find.text('Mira'), findsNothing);
     expect(find.text('Eşleşmeler şu anda yüklenemiyor.'), findsOneWidget);
     await tester.tap(find.text('Tekrar Dene'));
     await tester.pump();
@@ -55,7 +53,7 @@ void main() {
         const AuthState.authenticated(
             AuthUser(id: 'c', email: null, emailVerified: true)));
     await tester.pump();
-    expect(find.text(anonymousAlias('b')), findsNothing);
+    expect(find.text('Mira'), findsNothing);
     repo.feed.add([]);
     await tester.pumpAndSettle();
     expect(find.text('Henüz bir eşleşmen yok.'), findsOneWidget);
@@ -92,7 +90,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets(
-      'before reveal the card and the profile hide name, bio and token URLs',
+      'before reveal the match shows name and bio but never a photo or its URL',
       (tester) async {
     await tester.pumpWidget(_pageApp(
         _FakeMatches(items: const [NoxMatch(userAUid: 'a', userBUid: 'b')]),
@@ -100,24 +98,21 @@ void main() {
         profiles: {
           'b': const PublicProfile(
               uid: 'b',
-              displayName: 'Secret name',
+              displayName: 'Deniz',
               age: 28,
-              city: 'Secret city',
-              bio: 'Secret bio',
+              city: 'İzmir',
+              bio: 'Plak topluyorum.',
               photoUrls: ['https://example.com/private?token=secret'])
         }));
     await tester.pumpAndSettle();
-    final anonymous = anonymousAlias('b');
-    expect(find.text(anonymous), findsOneWidget);
-    expect(find.textContaining('Secret'), findsNothing);
+    expect(find.text('28 · İzmir'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
-    await tester.tap(find.text(anonymous));
+    await tester.tap(find.text('Deniz'));
     await tester.pumpAndSettle();
     expect(find.text('Profil'), findsOneWidget);
-    expect(find.text(anonymous), findsWidgets);
-    for (final secret in ['Secret name', 'Secret bio']) {
-      expect(find.textContaining(secret), findsNothing);
-    }
+    expect(find.text('Deniz'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Plak topluyorum.'), 200,
+        scrollable: find.byType(Scrollable).last);
     expect(find.byType(Image), findsNothing);
   });
 

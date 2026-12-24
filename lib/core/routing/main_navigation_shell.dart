@@ -6,7 +6,13 @@ import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../theme/nox_theme.dart';
 
-const mainTabPaths = ['/home', '/discovery/room', '/matches', '/profile'];
+const mainTabPaths = [
+  '/home',
+  '/discovery/room',
+  '/matches',
+  '/premium',
+  '/profile'
+];
 
 class MainNavigationShell extends ConsumerWidget {
   const MainNavigationShell(
@@ -22,17 +28,19 @@ class MainNavigationShell extends ConsumerWidget {
           body: Center(child: CircularProgressIndicator()));
     }
     final selected = mainTabPaths.indexOf(location);
-    const labels = ['Keşfet', 'Keşif Odası', 'Eşleşmeler', 'Profil'];
+    const labels = ['Keşfet', 'Keşif Odası', 'Eşleşmeler', 'Premium', 'Profil'];
     const icons = [
       Icons.explore_outlined,
       Icons.forum_outlined,
       Icons.favorite_border,
+      Icons.workspace_premium_outlined,
       Icons.person_outline
     ];
     const activeIcons = [
       Icons.explore,
       Icons.forum,
       Icons.favorite,
+      Icons.workspace_premium,
       Icons.person
     ];
     return PopScope(
@@ -56,7 +64,7 @@ class MainNavigationShell extends ConsumerWidget {
                             child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  for (var i = 0; i < 4; i++)
+                                  for (var i = 0; i < labels.length; i++)
                                     Expanded(
                                         child: Semantics(
                                             label: labels[i],
@@ -119,7 +127,7 @@ class _TabIcon extends StatelessWidget {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: ShapeDecoration(
           color: active ? Colors.white : Colors.white.withValues(alpha: 0),
           shape: const StadiumBorder()),

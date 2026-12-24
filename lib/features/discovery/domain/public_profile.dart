@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../profile/domain/profile_setup_draft.dart';
 import '../../profile/domain/user_profile.dart';
-import 'member_avatar.dart';
+import 'anonymous_alias.dart';
 import 'member_sentence.dart';
 
 class PublicProfile {
@@ -23,15 +23,24 @@ class PublicProfile {
       this.musicPreferences,
       this.travelStyles,
       this.connectionValues,
+      this.attractionPreferences,
+      this.weekendStyles,
       this.discoveryEnabled = true,
       this.updatedAt});
   final String uid;
+
+  /// The real name, or a stable nickname for members who never gave one.
+  String nameOr(bool turkish) {
+    final name = displayName?.trim() ?? '';
+    return name.isEmpty ? anonymousAlias(uid, turkish: turkish) : name;
+  }
+
   final String? displayName, city, bio;
 
   /// The member's own words, shown to everyone in discovery.
   final String? sentence;
 
-  /// Character shown instead of a face; see [avatarOf].
+  /// Figure shown instead of a face; the server always sends a fitting one.
   final String? avatar;
   final int? age;
   final List<String>? photoUrls,
@@ -42,7 +51,9 @@ class PublicProfile {
       lifeGoals,
       musicPreferences,
       travelStyles,
-      connectionValues;
+      connectionValues,
+      attractionPreferences,
+      weekendStyles;
   final bool discoveryEnabled;
   final DateTime? updatedAt;
   factory PublicProfile.fromPrivateProfile(UserProfile profile,
@@ -107,6 +118,8 @@ class PublicProfile {
           musicPreferences: _strings(data['musicPreferences']),
           travelStyles: _strings(data['travelStyles']),
           connectionValues: _strings(data['connectionValues']),
+          attractionPreferences: _strings(data['attractionPreferences']),
+          weekendStyles: _strings(data['weekendStyles']),
           discoveryEnabled: data['discoveryEnabled'] as bool? ?? false,
           updatedAt: data['updatedAt'] is Timestamp
               ? (data['updatedAt'] as Timestamp).toDate()

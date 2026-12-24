@@ -17,7 +17,7 @@ import 'nox_emblem.dart';
       _ => (NoxPalette.cobalt, NoxPalette.pink),
     };
 
-/// The character a member chose, drawn in code. [gaze] turns the eyes from
+/// The figure a member chose, drawn in code; null draws a plain silhouette. [gaze] turns the eyes from
 /// left (-1) to right (1), [mood] the mouth from sad (-1) to happy (1), and
 /// [open] closes the eyes for a blink.
 class NoxAvatar extends StatelessWidget {
@@ -36,8 +36,12 @@ class NoxAvatar extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
       child: CustomPaint(
           size: Size.infinite,
-          painter: _AvatarPainter(avatarOf(uid, avatar), noxToneOf(uid),
-              gaze.clamp(-1.0, 1.0), mood.clamp(-1.0, 1.0), open)));
+          painter: _AvatarPainter(
+              memberAvatars.contains(avatar) ? avatar : null,
+              noxToneOf(uid),
+              gaze.clamp(-1.0, 1.0),
+              mood.clamp(-1.0, 1.0),
+              open)));
 }
 
 /// A [NoxAvatar] that breathes and blinks now and then. When [guessed] turns
@@ -129,7 +133,7 @@ class _NoxLiveAvatarState extends State<NoxLiveAvatar>
 
 class _AvatarPainter extends CustomPainter {
   const _AvatarPainter(this.id, this.tone, this.gaze, this.mood, this.open);
-  final String id;
+  final String? id;
   final NoxTone tone;
   final double gaze, mood, open;
 
@@ -167,20 +171,421 @@ class _Sketch {
   static final _dark = Paint()..color = NoxPalette.ground;
   static final _white = Paint()..color = Colors.white;
 
-  void draw(String id) => switch (id) {
-        'cloud' => _cloud(),
-        'star' => _star(),
-        'moon' => _moon(),
-        'sun' => _sun(),
-        'ghost' => _ghost(),
-        'cat' => _cat(),
-        'owl' => _owl(),
-        'mushroom' => _mushroom(),
-        'cactus' => _cactus(),
-        'robot' => _robot(),
-        'frog' => _frog(),
-        _ => _flame(),
-      };
+  /// Draws a person: hair behind, body, head, hair in front, then the face.
+  /// Without a known figure it is a plain silhouette that claims nothing.
+  void draw(String? id) {
+    if (id == null) return _silhouette();
+    final (tone, shade, hairColor) = _looks[id]!;
+    skin = Paint()..color = tone;
+    dusk = Paint()..color = shade;
+    hair = Paint()..color = hairColor;
+    final woman = womanAvatars.contains(id);
+    _hairBehind(id);
+    _bust(woman);
+    if (id == 'womanScarf') _scarf();
+    _head(woman, ears: !_earsCovered.contains(id));
+    _hairInFront(id);
+    _face(id, woman);
+  }
+
+  static const _earsCovered = {
+    'womanLong', 'womanBob', 'womanFringe', 'womanWaves', 'womanScarf' //
+  };
+  late Paint skin, dusk, hair;
+
+  static const _fair = Color(0xFFF8D0AE), _fairShade = Color(0xFFE9B28A);
+  static const _tan = Color(0xFFE6AC80), _tanShade = Color(0xFFCB8B5F);
+  static const _brown = Color(0xFFB97C53), _brownShade = Color(0xFF9A6240);
+  static const _black = Color(0xFF231C2B), _chestnut = Color(0xFF5E3521);
+  static const _copper = Color(0xFFB4532A), _blond = Color(0xFFEDBB58);
+  static const _looks = <String, (Color, Color, Color)>{
+    'womanBun': (_fair, _fairShade, _chestnut),
+    'womanLong': (_tan, _tanShade, _black),
+    'womanBob': (_fair, _fairShade, _copper),
+    'womanCurls': (_brown, _brownShade, _black),
+    'womanPonytail': (_fair, _fairShade, _blond),
+    'womanFringe': (_fair, _fairShade, _black),
+    'womanWaves': (_tan, _tanShade, _blond),
+    'womanScarf': (_tan, _tanShade, _black),
+    'manQuiff': (_fair, _fairShade, _chestnut),
+    'manBeard': (_fair, _fairShade, _copper),
+    'manShort': (_brown, _brownShade, _black),
+    'manCurls': (_tan, _tanShade, _black),
+    'manGlasses': (_fair, _fairShade, _black),
+    'manCap': (_tan, _tanShade, _chestnut),
+    'manLong': (_tan, _tanShade, _chestnut),
+    'manMoustache': (_tan, _tanShade, _black),
+  };
+
+  void _silhouette() {
+    canvas.drawPath(_shoulders(34), body);
+    _box(28, 18, 44, 54, 22, body);
+    _eyes(50, 46, 10, 6.5);
+    _mouth(50, 60, 7, () => _smile(50, 60, 6, 4));
+  }
+
+  Path _shoulders(double half) => Path()
+    ..moveTo(50 - half, 92)
+    ..quadraticBezierTo(50 - half, 76, 50 - half * .4, 74)
+    ..lineTo(50 + half * .4, 74)
+    ..quadraticBezierTo(50 + half, 76, 50 + half, 92)
+    ..quadraticBezierTo(50 + half, 99, 50 + half - 7, 99)
+    ..lineTo(50 - half + 7, 99)
+    ..quadraticBezierTo(50 - half, 99, 50 - half, 92)
+    ..close();
+
+  void _bust(bool woman) {
+    canvas.drawPath(_shoulders(woman ? 30 : 41), body);
+    final half = woman ? 6.5 : 10.5;
+    _box(50 - half, 60, half * 2, 22, half, dusk);
+    if (woman) {
+      // An open neckline.
+      canvas.drawArc(
+          const Rect.fromLTRB(38, 66, 62, 88), 0, math.pi, true, dusk);
+    } else {
+      // A collar.
+      for (final side in const [-1.0, 1.0]) {
+        canvas.drawPath(
+            Path()
+              ..moveTo(50, 87)
+              ..lineTo(50 + side * 12, 73)
+              ..lineTo(50 + side * 18, 81)
+              ..lineTo(50 + side * 9, 91)
+              ..close(),
+            detail);
+      }
+    }
+  }
+
+  void _head(bool woman, {bool ears = true}) {
+    if (ears) {
+      _dot(28, 49, 5, dusk);
+      _dot(72, 49, 5, dusk);
+    }
+    canvas.drawPath(
+        woman
+            ? (Path()
+              ..moveTo(29, 42)
+              ..cubicTo(29, 10, 71, 10, 71, 42)
+              ..cubicTo(71, 60, 60, 73, 50, 73)
+              ..cubicTo(40, 73, 29, 60, 29, 42)
+              ..close())
+            : (Path()
+              ..moveTo(28, 40)
+              ..cubicTo(28, 12, 72, 12, 72, 40)
+              ..lineTo(72, 56)
+              ..quadraticBezierTo(70, 68, 59, 73)
+              ..quadraticBezierTo(50, 76, 41, 73)
+              ..quadraticBezierTo(30, 68, 28, 56)
+              ..close()),
+        skin);
+  }
+
+  void _hairBehind(String id) {
+    switch (id) {
+      case 'womanBun':
+        _dot(50, 11, 11, hair);
+      case 'womanLong':
+        _box(20, 13, 60, 76, 28, hair);
+      case 'womanBob':
+        canvas.drawPath(
+            Path()
+              ..moveTo(22, 40)
+              ..cubicTo(22, 4, 78, 4, 78, 40)
+              ..lineTo(83, 66)
+              ..quadraticBezierTo(70, 74, 50, 70)
+              ..quadraticBezierTo(30, 74, 17, 66)
+              ..close(),
+            hair);
+      case 'womanCurls':
+        for (final (x, y, r) in const [
+          (50.0, 18.0, 15.0), (34.0, 21.0, 14.0), (66.0, 21.0, 14.0), //
+          (23.0, 33.0, 13.0), (77.0, 33.0, 13.0), (18.0, 48.0, 13.0),
+          (82.0, 48.0, 13.0), (21.0, 63.0, 12.0), (79.0, 63.0, 12.0)
+        ]) {
+          _dot(x, y, r, hair);
+        }
+      case 'womanPonytail':
+        canvas.drawPath(
+            Path()
+              ..moveTo(62, 14)
+              ..cubicTo(88, 6, 98, 34, 86, 54)
+              ..quadraticBezierTo(82, 64, 90, 72)
+              ..cubicTo(70, 72, 68, 50, 72, 36)
+              ..close(),
+            hair);
+        _dot(67, 18, 5, detail);
+      case 'womanFringe':
+        _box(22, 12, 56, 68, 26, hair);
+        _box(22, 50, 56, 30, 5, hair);
+      case 'womanWaves':
+        _box(22, 12, 56, 60, 27, hair);
+        for (final side in const [-1.0, 1.0]) {
+          for (final (x, y) in const [
+            (25.0, 42.0), (29.0, 56.0), (26.0, 70.0), (30.0, 82.0) //
+          ]) {
+            _dot(50 + side * x, y, 10, hair);
+          }
+        }
+      case 'manLong':
+        _box(22, 13, 56, 64, 25, hair);
+    }
+  }
+
+  /// Hair from ear to ear over the top; [line] shapes its lower edge from the
+  /// right temple back to the left one.
+  void _crown(void Function(Path path) line, {double top = 0, double y = 46}) {
+    final path = Path()
+      ..moveTo(26, y)
+      ..cubicTo(23, top, 77, top, 74, y);
+    line(path);
+    canvas.drawPath(path..close(), hair);
+  }
+
+  void _hairInFront(String id) {
+    switch (id) {
+      case 'womanBun':
+        _crown((p) => p
+          ..quadraticBezierTo(70, 28, 50, 27)
+          ..quadraticBezierTo(30, 28, 26, 46));
+        _dot(28, 57, 2.8, detail);
+        _dot(72, 57, 2.8, detail);
+      case 'womanLong':
+        // Parted in the middle.
+        _crown(
+            (p) => p
+              ..quadraticBezierTo(66, 36, 50, 22)
+              ..quadraticBezierTo(34, 36, 26, 56),
+            y: 56);
+      case 'womanBob':
+        _crown(
+            (p) => p
+              ..quadraticBezierTo(66, 40, 60, 23)
+              ..quadraticBezierTo(46, 38, 26, 48),
+            y: 48);
+      case 'womanCurls':
+        for (final (x, y, r) in const [
+          (36.0, 26.0, 8.0), (47.0, 23.0, 8.0), (58.0, 23.0, 8.0), //
+          (67.0, 28.0, 7.0), (30.0, 34.0, 6.0)
+        ]) {
+          _dot(x, y, r, hair);
+        }
+        canvas
+          ..drawCircle(const Offset(27, 60), 4, _ring(detail))
+          ..drawCircle(const Offset(73, 60), 4, _ring(detail));
+      case 'womanPonytail':
+        _crown((p) => p
+          ..quadraticBezierTo(72, 30, 56, 25)
+          ..quadraticBezierTo(36, 27, 26, 46));
+        _dot(28, 57, 2.8, detail);
+        _dot(72, 57, 2.8, detail);
+      case 'womanFringe':
+        _crown(
+            (p) => p
+              ..lineTo(69, 37)
+              ..lineTo(31, 37)
+              ..lineTo(26, 50),
+            y: 50);
+      case 'womanWaves':
+        _crown(
+            (p) => p
+              ..quadraticBezierTo(62, 40, 42, 22)
+              ..quadraticBezierTo(36, 36, 26, 52),
+            y: 52);
+      case 'manQuiff':
+        _crown(
+            (p) => p
+              ..lineTo(70, 34)
+              ..quadraticBezierTo(50, 28, 30, 34)
+              ..lineTo(26, 46),
+            top: 8);
+        _soft(
+            Path()
+              ..moveTo(28, 28)
+              ..cubicTo(24, 10, 44, 4, 74, 6)
+              ..quadraticBezierTo(80, 18, 72, 29)
+              ..close(),
+            4,
+            hair);
+      case 'manBeard':
+        _crown((p) => p
+          ..lineTo(70, 33)
+          ..quadraticBezierTo(52, 24, 30, 33)
+          ..lineTo(26, 46));
+        _beard();
+      case 'manShort':
+        _crown(
+            (p) => p
+              ..lineTo(70, 34)
+              ..quadraticBezierTo(64, 27, 50, 27)
+              ..quadraticBezierTo(36, 27, 30, 34)
+              ..lineTo(26, 44),
+            top: 5,
+            y: 44);
+      case 'manCurls':
+        for (final (x, y, r) in const [
+          (31.0, 28.0, 8.0), (40.0, 20.0, 10.0), (52.0, 17.0, 10.0), //
+          (63.0, 20.0, 9.0), (70.0, 29.0, 7.0), (46.0, 27.0, 7.0),
+          (58.0, 26.0, 7.0)
+        ]) {
+          _dot(x, y, r, hair);
+        }
+        _stubble();
+      case 'manGlasses':
+        _crown((p) => p
+          ..lineTo(70, 36)
+          ..quadraticBezierTo(48, 34, 38, 22)
+          ..quadraticBezierTo(34, 32, 30, 36)
+          ..lineTo(26, 46));
+      case 'manCap':
+        _box(26, 36, 5, 13, 2, hair);
+        _box(69, 36, 5, 13, 2, hair);
+        canvas.drawPath(
+            Path()
+              ..moveTo(25, 35)
+              ..cubicTo(25, 2, 75, 2, 75, 35)
+              ..close(),
+            detail);
+        _box(20, 30, 60, 8, 4, body);
+        _dot(50, 11, 3, body);
+      case 'manLong':
+        _crown(
+            (p) => p
+              ..quadraticBezierTo(68, 36, 50, 23)
+              ..quadraticBezierTo(32, 36, 26, 58),
+            y: 58);
+        _beard();
+      case 'manMoustache':
+        _crown((p) => p
+          ..lineTo(70, 32)
+          ..lineTo(50, 27)
+          ..lineTo(30, 32)
+          ..lineTo(26, 46));
+    }
+  }
+
+  Paint _ring(Paint paint) => Paint()
+    ..color = paint.color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.2;
+
+  void _beard() => canvas.drawPath(
+      Path()
+        ..moveTo(28, 48)
+        ..quadraticBezierTo(34, 58, 42, 56)
+        ..quadraticBezierTo(50, 52, 58, 56)
+        ..quadraticBezierTo(66, 58, 72, 48)
+        ..lineTo(72, 60)
+        ..cubicTo(70, 74, 60, 81, 50, 81)
+        ..cubicTo(40, 81, 30, 74, 28, 60)
+        ..close(),
+      hair);
+
+  void _stubble() => canvas.drawPath(
+      Path()
+        ..moveTo(28, 54)
+        ..quadraticBezierTo(38, 60, 50, 57)
+        ..quadraticBezierTo(62, 60, 72, 54)
+        ..quadraticBezierTo(70, 68, 59, 73)
+        ..quadraticBezierTo(50, 76, 41, 73)
+        ..quadraticBezierTo(30, 68, 28, 54)
+        ..close(),
+      Paint()..color = hair.color.withValues(alpha: .22));
+
+  void _scarf() {
+    canvas.drawPath(
+        Path()
+          ..moveTo(21, 44)
+          ..cubicTo(21, 2, 79, 2, 79, 44)
+          ..cubicTo(79, 66, 74, 74, 82, 88)
+          ..quadraticBezierTo(50, 98, 18, 88)
+          ..cubicTo(26, 74, 21, 66, 21, 44)
+          ..close(),
+        detail);
+    _stroke(
+        Path()
+          ..moveTo(33, 75)
+          ..quadraticBezierTo(52, 90, 76, 80),
+        2,
+        Paint()..color = _dark.color.withValues(alpha: .35));
+  }
+
+  void _face(String id, bool woman) {
+    final ink =
+        id == 'womanScarf' || id == 'womanPonytail' || id == 'womanWaves'
+            ? (Paint()..color = _chestnut)
+            : hair;
+    for (final side in const [-1.0, 1.0]) {
+      double x(double v) => 50 + side * v;
+      if (woman) {
+        // Lashes and thin raised brows.
+        _stroke(
+            Path()
+              ..moveTo(x(15.5), 43.5)
+              ..lineTo(x(18.8), 41),
+            2);
+        if (id != 'womanFringe') {
+          _stroke(
+              Path()
+                ..moveTo(x(6), 37)
+                ..quadraticBezierTo(x(11), 33.5, x(16), 36.5),
+              1.8,
+              ink);
+        }
+        _dot(x(15), 57, 3.6,
+            Paint()..color = const Color(0xFFE8475F).withValues(alpha: .3));
+      } else {
+        _stroke(
+            Path()
+              ..moveTo(x(5.5), 38)
+              ..lineTo(x(15.5), 37),
+            3.4,
+            ink);
+      }
+    }
+    _eyes(50, 46, 10, 6.2);
+    if (id == 'manGlasses') {
+      for (final x in const [40.0, 60.0]) {
+        canvas.drawCircle(Offset(x, 46), 8.6, _ring(_dark));
+      }
+      _stroke(
+          Path()
+            ..moveTo(48.6, 45)
+            ..lineTo(51.4, 45),
+          2.2);
+    }
+    _stroke(
+        Path()
+          ..moveTo(50 + gaze, 51)
+          ..quadraticBezierTo(52.5 + gaze, 55, 49.5 + gaze, 55),
+        1.7,
+        dusk);
+    if (id == 'manMoustache') {
+      canvas.drawPath(
+          Path()
+            ..moveTo(50, 58)
+            ..quadraticBezierTo(60, 55, 66, 62)
+            ..quadraticBezierTo(57, 66, 50, 62)
+            ..quadraticBezierTo(43, 66, 34, 62)
+            ..quadraticBezierTo(40, 55, 50, 58)
+            ..close(),
+          hair);
+      return _mouth(50, 67, 5, () => _smile(50, 67, 4, 2.5));
+    }
+    if (!woman) return _mouth(50, 63, 7, () => _smile(50, 63, 7, 4));
+    _mouth(
+        50,
+        62,
+        6.5,
+        () => canvas.drawPath(
+            Path()
+              ..moveTo(43.5, 61.5)
+              ..quadraticBezierTo(47, 59, 50, 60.8)
+              ..quadraticBezierTo(53, 59, 56.5, 61.5)
+              ..quadraticBezierTo(50, 68.5, 43.5, 61.5)
+              ..close(),
+            Paint()..color = const Color(0xFFD23B55)));
+  }
 
   void _dot(double x, double y, double r, Paint paint) =>
       canvas.drawCircle(Offset(x, y), r, paint);
@@ -238,277 +643,35 @@ class _Sketch {
         ..close(),
       _dark);
 
-  void _cheeks(double x, double y, double gap) {
-    _dot(x - gap, y, 4.5, detail);
-    _dot(x + gap, y, 4.5, detail);
-  }
-
-  /// A star or sun outline with soft corners.
-  Path _burst(int points, double outer, double inner, double cx, double cy) {
-    final path = Path();
-    for (var i = 0; i < points * 2; i++) {
-      final radius = i.isEven ? outer : inner;
-      final angle = -math.pi / 2 + i * math.pi / points;
-      final x = cx + radius * math.cos(angle),
-          y = cy + radius * math.sin(angle);
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
-    }
-    return path..close();
-  }
-
   void _soft(Path path, double round, Paint paint) {
     canvas.drawPath(path, paint);
     _stroke(path, round, paint);
   }
-
-  void _cloud() {
-    _dot(28, 60, 22, body);
-    _dot(50, 42, 28, body);
-    _dot(74, 58, 21, body);
-    _box(10, 54, 84, 32, 16, body);
-    _eyes(50, 50, 12, 9);
-    _mouth(50, 66, 10, () => _laugh(50, 66, 8));
-    _cheeks(50, 66, 25);
-  }
-
-  void _star() {
-    _soft(_burst(5, 43, 22, 50, 53), 9, body);
-    _eyes(50, 48, 10, 8);
-    _mouth(50, 62, 8, () => _smile(50, 62, 8));
-  }
-
-  void _moon() {
-    final disc = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(48, 50), radius: 44));
-    final bite = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(76, 34), radius: 32));
-    canvas.drawPath(Path.combine(PathOperation.difference, disc, bite), body);
-    canvas.drawPath(_burst(4, 11, 3.5, 78, 30), detail);
-    _eyes(27, 52, 8.5, 7);
-    _mouth(32, 68, 7, () => _smile(32, 68, 7));
-  }
-
-  void _sun() {
-    canvas.drawPath(_burst(12, 49, 34, 50, 50), detail);
-    _dot(50, 50, 35, body);
-    // Sunglasses.
-    _box(20, 38, 27, 17, 7, _dark);
-    _box(53, 38, 27, 17, 7, _dark);
-    _stroke(
-        Path()
-          ..moveTo(45, 43)
-          ..lineTo(55, 43),
-        4);
-    for (final x in const [26.0, 59.0]) {
-      _stroke(
-          Path()
-            ..moveTo(x + gaze * 3, 48)
-            ..lineTo(x + 6 + gaze * 3, 43),
-          2.6,
-          _white);
-    }
-    _mouth(50, 65, 11, () => _smile(50, 66, 12, 10));
-  }
-
-  void _ghost() {
-    final path = Path()
-      ..moveTo(16, 92)
-      ..lineTo(16, 44)
-      ..arcToPoint(const Offset(84, 44), radius: const Radius.circular(34))
-      ..lineTo(84, 92);
-    for (var i = 0; i < 3; i++) {
-      final x = 84 - i * 22.67;
-      path.quadraticBezierTo(x - 5.6, 78, x - 11.3, 88);
-      path.quadraticBezierTo(x - 17, 98, x - 22.67, 92 - (i == 2 ? 0 : 2));
-    }
-    canvas.drawPath(path..close(), body);
-    _eyes(50, 42, 13, 10);
-    _mouth(
-        50,
-        60,
-        10,
-        () => canvas.drawOval(
-            Rect.fromCenter(
-                center: const Offset(50, 63), width: 12, height: 15),
-            _dark));
-    _cheeks(50, 58, 25);
-  }
-
-  void _cat() {
-    for (final flip in const [1.0, -1.0]) {
-      double x(double v) => 50 + flip * v;
-      _soft(
-          Path()
-            ..moveTo(x(-34), 46)
-            ..lineTo(x(-33), 13)
-            ..lineTo(x(-8), 28)
-            ..close(),
-          7,
-          body);
-      canvas.drawPath(
-          Path()
-            ..moveTo(x(-28), 32)
-            ..lineTo(x(-28), 20)
-            ..lineTo(x(-18), 27)
-            ..close(),
-          detail);
-    }
-    _box(12, 24, 76, 68, 33, body);
-    _eyes(50, 52, 17, 11);
-    canvas.drawPath(
-        Path()
-          ..moveTo(45, 65)
-          ..lineTo(55, 65)
-          ..lineTo(50, 70)
-          ..close(),
-        detail);
-    _mouth(50, 74, 9, () {
-      _smile(44, 73, 6, 7);
-      _smile(56, 73, 6, 7);
-    });
-  }
-
-  void _owl() {
-    canvas.drawPath(
-        Path()
-          ..moveTo(14, 12)
-          ..quadraticBezierTo(50, 30, 86, 12)
-          ..lineTo(86, 60)
-          ..quadraticBezierTo(84, 94, 50, 94)
-          ..quadraticBezierTo(16, 94, 14, 60)
-          ..close(),
-        body);
-    _dot(32, 44, 19, detail);
-    _dot(68, 44, 19, detail);
-    _eyes(50, 44, 18, 14);
-    canvas.drawPath(
-        Path()
-          ..moveTo(43, 55)
-          ..lineTo(57, 55)
-          ..lineTo(50, 68)
-          ..close(),
-        _dark);
-    for (final x in const [38.0, 50.0, 62.0]) {
-      _smile(x, 78, 4, 5);
-    }
-  }
-
-  void _mushroom() {
-    _box(29, 46, 42, 47, 18, _white);
-    canvas.drawPath(
-        Path()
-          ..moveTo(6, 52)
-          ..quadraticBezierTo(8, 8, 50, 8)
-          ..quadraticBezierTo(92, 8, 94, 52)
-          ..quadraticBezierTo(94, 60, 84, 60)
-          ..lineTo(16, 60)
-          ..quadraticBezierTo(6, 60, 6, 52)
-          ..close(),
-        body);
-    _dot(30, 34, 8, detail);
-    _dot(56, 22, 7, detail);
-    _dot(76, 42, 6, detail);
-    _dot(42 + gaze * 2, 71, 4, _dark);
-    _dot(58 + gaze * 2, 71, 4, _dark);
-    _mouth(50, 79, 6, () => _smile(50, 79, 6, 5));
-  }
-
-  void _cactus() {
-    for (final path in [
-      Path()
-        ..moveTo(50, 70)
-        ..lineTo(26, 70)
-        ..quadraticBezierTo(16, 70, 16, 60)
-        ..lineTo(16, 48),
-      Path()
-        ..moveTo(50, 60)
-        ..lineTo(74, 60)
-        ..quadraticBezierTo(84, 60, 84, 50)
-        ..lineTo(84, 36)
-    ]) {
-      _stroke(path, 14, body);
-    }
-    _box(29, 14, 42, 80, 21, body);
-    canvas.drawPath(_burst(6, 12, 7, 50, 12), detail);
-    _dot(50, 12, 4, _white);
-    _eyes(50, 42, 10, 8.5);
-    _mouth(50, 57, 9, () => _laugh(50, 57, 7));
-  }
-
-  void _robot() {
-    _stroke(
-        Path()
-          ..moveTo(50, 24)
-          ..lineTo(50, 12),
-        5,
-        body);
-    _dot(50, 9, 7, detail);
-    _box(5, 46, 12, 22, 6, detail);
-    _box(83, 46, 12, 22, 6, detail);
-    _box(13, 22, 74, 70, 20, body);
-    _box(22, 34, 56, 28, 14, _dark);
-    _eyes(50, 48, 14, 8);
-    _mouth(50, 73, 10, () {
-      _box(34, 71, 32, 11, 5, _white);
-      for (final x in const [42.0, 50.0, 58.0]) {
-        _stroke(
-            Path()
-              ..moveTo(x, 72)
-              ..lineTo(x, 81),
-            2);
-      }
-    });
-  }
-
-  void _frog() {
-    _dot(28, 32, 19, body);
-    _dot(72, 32, 19, body);
-    canvas.drawOval(const Rect.fromLTRB(6, 30, 94, 92), body);
-    _eyes(50, 31, 22, 13);
-    _mouth(50, 62, 17, () => _smile(50, 60, 25, 18));
-    _cheeks(50, 58, 36);
-  }
-
-  void _flame() {
-    canvas.drawPath(
-        Path()
-          ..moveTo(54, 4)
-          ..cubicTo(60, 24, 86, 34, 86, 62)
-          ..cubicTo(86, 84, 70, 95, 50, 95)
-          ..cubicTo(30, 95, 14, 84, 14, 62)
-          ..cubicTo(14, 46, 24, 40, 27, 26)
-          ..cubicTo(34, 30, 38, 34, 39, 40)
-          ..cubicTo(50, 32, 54, 20, 54, 4)
-          ..close(),
-        body);
-    canvas.drawOval(const Rect.fromLTRB(32, 80, 68, 95), detail);
-    _eyes(50, 55, 13, 10);
-    _mouth(50, 69, 9, () => _laugh(50, 69, 7));
-  }
 }
 
-/// Choice of character for setup and editing.
+/// Choice of figure for setup and editing, limited to the member's [gender].
 class NoxAvatarPicker extends StatelessWidget {
   const NoxAvatarPicker(
       {super.key,
       required this.uid,
+      required this.gender,
       required this.selected,
       required this.label,
       required this.onSelected});
   final String uid;
-  final String? selected;
+  final String? gender, selected;
   final String Function(String id) label;
   final ValueChanged<String>? onSelected;
 
   @override
   Widget build(BuildContext context) {
     final tone = noxToneOf(uid);
-    final current = avatarOf(uid, selected);
+    final current = avatarFor(uid, selected, gender);
     return LayoutBuilder(builder: (context, box) {
       const gap = 10.0;
       final side = (box.maxWidth - gap * 3) / 4;
       return Wrap(spacing: gap, runSpacing: gap, children: [
-        for (final id in memberAvatars)
+        for (final id in avatarsFor(gender))
           Semantics(
               button: true,
               selected: id == current,
@@ -528,7 +691,7 @@ class NoxAvatarPicker extends StatelessWidget {
                           onTap:
                               onSelected == null ? null : () => onSelected!(id),
                           child: Padding(
-                              padding: EdgeInsets.all(side * .13),
+                              padding: EdgeInsets.all(side * .08),
                               child: NoxAvatar(uid: uid, avatar: id))))))
       ]);
     });

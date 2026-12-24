@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/theme/nox_theme.dart';
@@ -21,7 +20,7 @@ import 'package:nox/features/match/application/match_controller.dart';
 import 'package:nox/features/match/domain/match.dart';
 import 'package:nox/features/match/domain/match_repository.dart';
 
-final _card = '${anonymousAlias('profile-1')}, 26';
+const _card = 'Ada, 26';
 
 void main() {
   testWidgets('discovery card fits a small screen with large text',
@@ -181,6 +180,7 @@ void main() {
       final l = AppLocalizations(const Locale('tr'));
       const other = PublicProfile(
           uid: 'profile-1',
+          displayName: 'Ada',
           age: 26,
           sentence: 'Bir söz.',
           datePreferences: ['coffee']);
@@ -579,6 +579,7 @@ class _Harness {
           matchRepositoryProvider
               .overrideWithValue(match ?? _FakeMatchRepository()),
           premiumStateProvider.overrideWithValue(isPremium),
+          incomingAccessProvider.overrideWithValue(isPremium),
         ]));
   }
 

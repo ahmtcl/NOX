@@ -14,11 +14,12 @@ import '../../auth/application/auth_controller.dart';
 import '../../interest/application/interest_controller.dart';
 import '../../interest/domain/interaction.dart';
 import '../../interest/domain/interest_repository.dart';
+import '../../premium/application/membership_controller.dart';
+import '../../premium/presentation/swipe_limit_page.dart';
 import '../../match/domain/match.dart';
 import '../application/discovery_controller.dart';
 import '../../profile/application/personal_profile_provider.dart';
 import '../../profile/domain/user_profile.dart';
-import '../domain/anonymous_alias.dart';
 import '../domain/common_ground.dart';
 import '../domain/member_guess.dart';
 import '../domain/public_profile.dart';
@@ -43,7 +44,7 @@ class _DiscoveryContent extends ConsumerWidget {
     final incoming = uid == null
         ? const AsyncData<IncomingInterestSummary>(IncomingInterestSummary())
         : ref.watch(incomingInterestSummaryProvider(uid));
-    final isPremium = ref.watch(premiumStateProvider);
+    final isPremium = ref.watch(incomingAccessProvider);
     final interest = ref.watch(discoveryInterestProvider);
     final mine = ref.watch(personalProfileProvider).valueOrNull;
     final controller = ref.read(discoveryControllerProvider.notifier);
@@ -134,16 +135,28 @@ class _DiscoveryContent extends ConsumerWidget {
       PublicProfile profile, InteractionType type) async {
     final fromUid = ref.read(authControllerProvider).user?.id;
     if (fromUid == null) return false;
+    final membership = ref.read(membershipProvider.notifier);
+    if (ref.read(membershipProvider).valueOrNull?.locked() ?? false) {
+      SwipeLimitPage.open(context);
+      return false;
+    }
     final result = await ref
         .read(interestControllerProvider.notifier)
         .sendWithMatch(
             Interaction(fromUid: fromUid, toUid: profile.uid, type: type));
     if (result.sent) {
+      membership.swiped();
+      ref.read(lastPassedProvider.notifier).state =
+          type == InteractionType.pass ? profile : null;
       _advance(ref, profile.uid);
       if (result.createdMatch != null && context.mounted) {
         _retryIncoming(ref, fromUid);
         _showMatchFeedback(context, profile);
       }
+    } else if (ref.read(interestControllerProvider).error
+        case InterestFailure(code: 'swipeLimit', :final wait?)) {
+      membership.wait(wait);
+      if (context.mounted) SwipeLimitPage.open(context);
     } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).discoveryError)),
@@ -155,6 +168,20 @@ class _DiscoveryContent extends ConsumerWidget {
   Future<void> _handleSpecialInterest(
       BuildContext context, WidgetRef ref, PublicProfile profile) async {
     if (ref.read(premiumStateProvider)) {
+      final membership = ref.read(membershipProvider).valueOrNull;
+      // The day may have turned since the last look, so ask before refusing.
+      if (membership?.specialLeft == 0 &&
+          (await ref.read(membershipProvider.notifier).refresh())
+                  ?.specialLeft ==
+              0) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(AppLocalizations.of(context)
+                  .discoverySpecialLimit(membership!.specialLimit))));
+        }
+        return;
+      }
+      if (!context.mounted) return;
       NoxMatch? createdMatch;
       final sent = await showModalBottomSheet<bool>(
           context: context,
@@ -180,7 +207,8 @@ class _DiscoveryContent extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     showModalBottomSheet<void>(
         context: context,
-        builder: (sheetContext) => Padding(
+        isScrollControlled: true,
+        builder: (sheetContext) => SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(l.discoverySpecialInterest,
@@ -199,7 +227,7 @@ class _DiscoveryContent extends ConsumerWidget {
                   child: FilledButton(
                       onPressed: () {
                         Navigator.of(sheetContext).pop();
-                        context.push('/premium');
+                        context.go('/premium');
                       },
                       child: Text(l.discoveryExplorePremium))),
               TextButton(
@@ -219,7 +247,11 @@ class _DiscoveryContent extends ConsumerWidget {
             toUid: profile.uid,
             type: InteractionType.specialInterest,
             reason: reason));
-    if (result.sent) _advance(ref, profile.uid);
+    if (result.sent) {
+      ref.read(membershipProvider.notifier).sentSpecial();
+      ref.read(lastPassedProvider.notifier).state = null;
+      _advance(ref, profile.uid);
+    }
     return result;
   }
 
@@ -229,6 +261,7 @@ class _DiscoveryContent extends ConsumerWidget {
           useSafeArea: false,
           builder: (_) => MatchCelebration(
               otherUid: other.uid,
+              name: other.nameOr(AppLocalizations.of(context).isTurkish),
               avatar: other.avatar,
               onViewMatches: () => context.go('/matches')));
 }
@@ -341,6 +374,9 @@ class _Header extends ConsumerWidget {
     final waiting =
         summary == null ? 0 : summary.likes + summary.specialInterests;
     final failed = incoming.hasError;
+    final membership = ref.watch(membershipProvider).valueOrNull;
+    final left = membership?.left();
+    final passed = ref.watch(lastPassedProvider);
     final style = NoxType.style(800, size: 16, color: color);
     return MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
@@ -374,6 +410,42 @@ class _Header extends ConsumerWidget {
                               onDeleted: () => ref
                                   .read(discoveryInterestProvider.notifier)
                                   .state = null))),
+              if (membership != null && left != null)
+                Tooltip(
+                    message: l.discoverySwipesLeft(left),
+                    excludeFromSemantics: true,
+                    child: Semantics(
+                        label: l.discoverySwipesLeft(left),
+                        child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                                foregroundColor: color,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10)),
+                            onPressed: () => membership.locked()
+                                ? SwipeLimitPage.open(context)
+                                : context.go('/premium'),
+                            icon: const Icon(Icons.swipe_rounded, size: 20),
+                            label: ExcludeSemantics(
+                                child: Text('$left', style: style))))),
+              if (passed != null)
+                IconButton(
+                    tooltip: l.discoveryUndo,
+                    color: color,
+                    icon: const Icon(Icons.undo_rounded),
+                    onPressed: () {
+                      if (!ref.read(premiumStateProvider)) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(l.discoveryUndoPlans),
+                            action: SnackBarAction(
+                                label: l.discoveryPlans,
+                                onPressed: () => context.go('/premium'))));
+                        return;
+                      }
+                      ref.read(lastPassedProvider.notifier).state = null;
+                      ref
+                          .read(discoveryControllerProvider.notifier)
+                          .restoreProfile(passed);
+                    }),
               if (failed || waiting > 0)
                 Tooltip(
                     message: failed
@@ -438,6 +510,17 @@ class _DeckState extends State<_Deck> {
   int _exit = -1;
   bool _busy = false;
 
+  /// An undone pass puts its card straight on top; nobody leaves.
+  bool _restored = false;
+
+  @override
+  void didUpdateWidget(_Deck old) {
+    super.didUpdateWidget(old);
+    if (old.person.uid != widget.person.uid) {
+      _restored = old.person.uid == widget.next?.uid;
+    }
+  }
+
   Future<bool> _answer(int side) async {
     if (_busy) return false;
     _busy = true;
@@ -486,10 +569,13 @@ class _DeckState extends State<_Deck> {
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               layoutBuilder: (current, previous) => Stack(
-                  fit: StackFit.expand,
-                  clipBehavior: Clip.none,
-                  // The answered card leaves on top of the next one.
-                  children: [if (current != null) current, ...previous]),
+                      fit: StackFit.expand,
+                      clipBehavior: Clip.none,
+                      // The answered card leaves on top of the next one.
+                      children: [
+                        if (current != null) current,
+                        if (!_restored) ...previous
+                      ]),
               transitionBuilder: (child, animation) =>
                   child.key == ValueKey(person.uid)
                       ? child
@@ -697,7 +783,7 @@ class _PersonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final tone = noxToneOf(profile.uid);
-    final alias = anonymousAlias(profile.uid, turkish: l.isTurkish);
+    final alias = profile.nameOr(l.isTurkish);
     final text = memberPosterText(l, profile);
     final common = commonGround(mine, profile).length;
     final guess = guessAbout(profile);

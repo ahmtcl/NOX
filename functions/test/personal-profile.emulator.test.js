@@ -42,7 +42,8 @@ test('owner may store a short sentence but not a long one or another type',async
 test('owner may only pick an avatar from the list',async()=>{
   const save=(collection,avatar)=>request(`${collection}/profile-owner?updateMask.fieldPaths=avatar`,'profile-owner','PATCH',{fields:{avatar}});
   for(const collection of ['profiles','publicProfiles']) {
-    assert.equal((await save(collection,{stringValue:'owl'})).status,200,collection);
+    assert.equal((await save(collection,{stringValue:'womanBun'})).status,200,collection);
+    assert.equal((await save(collection,{stringValue:'owl'})).status,403,collection);
     assert.equal((await save(collection,{stringValue:'https://x.test/me.jpg'})).status,403,collection);
     assert.equal((await save(collection,{integerValue:'7'})).status,403,collection);
   }

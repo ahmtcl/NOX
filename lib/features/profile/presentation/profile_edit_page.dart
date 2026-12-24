@@ -9,6 +9,7 @@ import '../../../core/widgets/nox_ui.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
+import '../../discovery/domain/member_avatar.dart';
 import '../../discovery/domain/member_sentence.dart';
 import '../application/personal_profile_provider.dart';
 import '../application/profile_setup_controller.dart';
@@ -110,7 +111,7 @@ class _EditorState extends ConsumerState<_Editor> {
       'city': _city.text.trim(),
       'bio': _bio.text.trim(),
       'sentence': _sentence.text.trim(),
-      if (_avatar != null) 'avatar': _avatar,
+      'avatar': avatarFor(widget.profile.uid, _avatar, _gender),
       if (widget.profile.personalAnswer != null)
         'personalAnswer': _answer.text.trim()
     });
@@ -153,6 +154,7 @@ class _EditorState extends ConsumerState<_Editor> {
             const SizedBox(height: 14),
             NoxAvatarPicker(
                 uid: widget.profile.uid,
+                gender: _gender,
                 selected: _avatar,
                 label: l.avatarName,
                 onSelected:
@@ -187,13 +189,19 @@ class _EditorState extends ConsumerState<_Editor> {
                   maxLength: switch (field.$1) {
                     'Ad' => maximumNameLength,
                     'Şehir' => maximumCityLength,
-                    _ => 500
+                    _ => maximumBioLength
                   },
-                  validator: (value) =>
-                      field.$1 == 'Ad' && (value ?? '').trim().isEmpty
+                  validator: (value) => field.$1 != 'Ad'
+                      ? null
+                      : (value ?? '').trim().isEmpty
                           ? l.requiredField
-                          : null,
-                  decoration: InputDecoration(labelText: field.$1)),
+                          : sentenceHasContact(value!)
+                              ? l.sentenceContact
+                              : null,
+                  decoration: InputDecoration(
+                      labelText: field.$1,
+                      helperText:
+                          field.$1 == 'Hakkımda' ? l.profileBioHelp : null)),
               const SizedBox(height: 16)
             ],
             Text(l.profileGenderLabel,

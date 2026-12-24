@@ -1,3 +1,4 @@
+import '../../../core/firebase/functions_error.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../chat/domain/conversation.dart';
@@ -29,7 +30,7 @@ class CallableNormalMatchChatApi implements NormalMatchChatApi {
               .data;
       return Map<String, dynamic>.from(raw as Map);
     } on FirebaseFunctionsException catch (e) {
-      throw NormalBackendFailure(switch (e.code) {
+      throw NormalBackendFailure(switch (e.plainCode) {
         'unauthenticated' || 'permission-denied' => 'accessDenied',
         'unavailable' || 'deadline-exceeded' => 'networkError',
         'not-found' || 'unimplemented' => 'backendUnavailable',

@@ -24,21 +24,34 @@ void main() {
     expect(data['sentence'], '');
   });
 
-  test('the avatar is public and falls back to a stable character', () {
+  test('women stand behind women and men behind men, chosen or not', () {
     final shared = PublicProfile.fromPrivateProfile(
-        const UserProfile(uid: 'u1', avatar: 'owl'));
-    expect(shared.toFirestore()['avatar'], 'owl');
-    expect(PublicProfile.fromFirestore(shared.toFirestore()).avatar, 'owl');
-    expect(avatarOf('u1', 'owl'), 'owl');
-    expect(memberAvatars, contains(avatarOf('u1', null)));
-    expect(avatarOf('u1', 'https://x'), avatarOf('u1', null));
+        const UserProfile(uid: 'u1', avatar: 'womanBun'));
+    expect(shared.toFirestore()['avatar'], 'womanBun');
+    expect(
+        PublicProfile.fromFirestore(shared.toFirestore()).avatar, 'womanBun');
+    for (var i = 0; i < 100; i++) {
+      final uid = 'member-$i';
+      for (final chosen in [null, 'cat', 'manCap', 'https://x']) {
+        expect(womanAvatars, contains(avatarFor(uid, chosen, 'woman')));
+      }
+      for (final chosen in [null, 'cat', 'womanBun']) {
+        expect(manAvatars, contains(avatarFor(uid, chosen, 'man')));
+      }
+      expect(avatarFor(uid, null, 'man'), avatarFor(uid, 'cat', 'man'));
+    }
+    expect(avatarFor('u1', 'womanBun', 'woman'), 'womanBun');
+    expect(avatarFor('u1', 'manCap', 'nonbinary'), 'manCap');
+    // The same default as the server; reveal.emulator.test.js expects it too.
+    expect(avatarFor('b', null, null), 'womanFringe');
   });
 
   test('the avatar list is the same in the app, the rules and the server', () {
     for (final path in ['firestore.rules', 'functions/reveal.js']) {
       final source = File(path).readAsStringSync().replaceAll(' ', '');
-      expect(source, contains("['${memberAvatars.join("','")}']"),
-          reason: path);
+      for (final list in [womanAvatars, manAvatars]) {
+        expect(source, contains("'${list.join("','")}'"), reason: path);
+      }
     }
   });
 

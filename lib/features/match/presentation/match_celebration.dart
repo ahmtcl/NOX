@@ -5,18 +5,18 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_avatar.dart';
 import '../../../core/widgets/nox_emblem.dart';
-import '../../discovery/domain/anonymous_alias.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 
 /// Full-screen moment for a new match, in the other person's colour. Still no
-/// photo and no name, only their character.
+/// photo, only their figure.
 class MatchCelebration extends StatelessWidget {
   const MatchCelebration(
       {super.key,
       required this.otherUid,
+      required this.name,
       this.avatar,
       required this.onViewMatches});
-  final String otherUid;
+  final String otherUid, name;
   final String? avatar;
   final VoidCallback onViewMatches;
 
@@ -82,11 +82,7 @@ class MatchCelebration extends StatelessWidget {
                                                                         .punch))),
                                                         const SizedBox(
                                                             height: 8),
-                                                        Text(
-                                                            anonymousAlias(
-                                                                otherUid,
-                                                                turkish: l
-                                                                    .isTurkish),
+                                                        Text(name,
                                                             style: Theme.of(
                                                                     context)
                                                                 .textTheme

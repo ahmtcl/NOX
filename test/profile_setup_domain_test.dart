@@ -26,10 +26,24 @@ void main() {
       final personality = profileQuestions.first;
 
       expect(personality.question, ProfileQuestion.personality);
-      expect(personality.choices, hasLength(20));
+      expect(personality.choices, hasLength(32));
       expect(personality.minimum, 3);
       expect(personality.maximum, 5);
       expect(profileQuestions, hasLength(10));
+    });
+
+    test('every option is unique and named in both languages', () {
+      final turkish = AppLocalizations(const Locale('tr'));
+      final english = AppLocalizations(const Locale('en'));
+      final seen = <String>{};
+      for (final question in profileQuestions) {
+        expect(question.choices.length, greaterThanOrEqualTo(18));
+        for (final choice in question.choices) {
+          expect(seen.add(choice.id), isTrue, reason: choice.id);
+          expect(turkish.profileOption(choice.id), isNot(choice.id));
+          expect(english.profileOption(choice.id), isNot(choice.id));
+        }
+      }
     });
   });
 

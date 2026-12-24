@@ -14,7 +14,6 @@ import '../application/hidden_chat_controller.dart';
 import '../application/three_questions_controller.dart';
 import '../../match/presentation/match_identity.dart';
 import '../../safety/presentation/member_safety_actions.dart';
-import '../domain/anonymous_alias.dart';
 import '../domain/discovery_conversation_repository.dart';
 import '../domain/discovery_question_pool.dart';
 import '../domain/public_profile.dart';
@@ -50,8 +49,7 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
   }
 
   /// What they answered can become the next thing to talk about.
-  Future<void> _openProfile(
-      ThreeQuestionsKey key, String otherUid, String? name) async {
+  Future<void> _openProfile(ThreeQuestionsKey key, String otherUid) async {
     PublicProfile? profile;
     try {
       profile = await ref.read(memberProfileProvider(otherUid).future);
@@ -67,7 +65,7 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
     final found = profile;
     final topic = await Navigator.of(context).push<String>(MaterialPageRoute(
         builder: (_) => PublicProfileDetailPage(
-            profile: found, matched: true, name: name, canAsk: true)));
+            profile: found, matched: true, canAsk: true)));
     if (!mounted || topic == null || _draftKey != key) return;
     final draft = _text.text.trimRight();
     final next = draft.isEmpty ? topic : '$draft $topic';
@@ -94,6 +92,7 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
     _draftKey = key;
     final otherUid =
         key.userUid == widget.userAUid ? widget.userBUid : widget.userAUid;
+    final member = ref.watch(memberProfileProvider(otherUid)).valueOrNull;
     final access = ref.watch(matchIdentityProvider(key));
     final identity = chat.hasError || access.isLoading || access.hasError
         ? null
@@ -108,18 +107,13 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
               hint: 'Profili gör',
               child: InkWell(
                   borderRadius: BorderRadius.circular(24),
-                  onTap: () => _openProfile(
-                      key, otherUid, identity?.profile.displayName),
+                  onTap: () => _openProfile(key, otherUid),
                   child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Row(children: [
                         if (identity == null || identity.photos.isEmpty)
                           NoxEmblem(
-                              uid: otherUid,
-                              avatar: ref
-                                  .watch(memberAvatarProvider(otherUid))
-                                  .valueOrNull,
-                              size: 40)
+                              uid: otherUid, avatar: member?.avatar, size: 40)
                         else
                           ClipOval(
                               child: Image.memory(identity.photos.first,
@@ -129,9 +123,7 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => NoxEmblem(
                                       uid: otherUid,
-                                      avatar: ref
-                                          .watch(memberAvatarProvider(otherUid))
-                                          .valueOrNull,
+                                      avatar: member?.avatar,
                                       size: 40))),
                         const SizedBox(width: 12),
                         Expanded(
@@ -139,9 +131,7 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                              Text(
-                                  identity?.profile.displayName ??
-                                      anonymousAlias(otherUid),
+                              Text(watchMemberName(ref, otherUid),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context)
@@ -150,8 +140,8 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                       ?.copyWith(fontSize: 19)),
                               Text(
                                   identity == null
-                                      ? 'Profilini keşfet'
-                                      : 'Profil açıldı',
+                                      ? 'Profilini gör'
+                                      : 'Fotoğraflar açık',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(

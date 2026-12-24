@@ -1,3 +1,4 @@
+import '../../../core/firebase/functions_error.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../match/domain/match.dart';
@@ -47,7 +48,17 @@ class FirestoreInterestRepository implements AtomicInterestRepository {
       }
       return NoxMatch.fromFirestore(match);
     } on FirebaseFunctionsException catch (e) {
-      throw InterestFailure(switch (e.code) {
+      final details = e.details;
+      final reason = details is Map ? details['reason'] : null;
+      if (reason == 'swipeLimit') {
+        final wait = details['refreshInMs'];
+        throw InterestFailure('swipeLimit',
+            wait: Duration(milliseconds: wait is num ? wait.toInt() : 0));
+      }
+      if (reason == 'premiumRequired' || reason == 'specialLimit') {
+        throw InterestFailure(reason as String);
+      }
+      throw InterestFailure(switch (e.plainCode) {
         'unauthenticated' || 'permission-denied' => 'accessDenied',
         'unavailable' || 'deadline-exceeded' => 'networkError',
         _ => 'saveFailed',

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nox/features/discovery/application/profile_reveal_controller.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/features/discovery/domain/public_profile.dart';
 import 'package:nox/features/discovery/presentation/public_profile_detail_page.dart';
@@ -33,13 +34,30 @@ void main() {
                     photoUrls: ['secret URL'])),
           )));
       await t.pumpAndSettle();
-      expect(find.text('Protected name'), findsNothing);
+      expect(find.text('Protected name'), findsOneWidget);
       expect(find.text('Protected bio'), findsNothing);
       expect(find.byType(Image), findsNothing);
-      expect(find.text(revealed ? 'Profili Gör' : 'Profil henüz açılmadı.'),
+      expect(find.text(revealed ? 'Fotoğrafları Gör' : 'Fotoğraflar kapalı.'),
           findsOneWidget);
     });
   }
+  testWidgets('closed photos of someone not matched yet are not an error',
+      (t) async {
+    final c = hidden.Fixture().container(extra: [
+      profileRevealApiProvider.overrideWithValue(_NoAccess()),
+    ]);
+    await t.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: const MaterialApp(
+            locale: Locale('tr'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PublicProfileDetailPage(
+                profile: PublicProfile(uid: 'b', displayName: 'Deniz')))));
+    await t.pumpAndSettle();
+    expect(find.text('Fotoğraflar kapalı.'), findsOneWidget);
+    expect(find.text('Tekrar dene'), findsNothing);
+  });
   testWidgets(
       'independent request shows only own saved choice, loading prevents repeated requests',
       (t) async {
@@ -183,4 +201,14 @@ void main() {
     expect(t.takeException(), isNull);
     expect(find.text('Deniz, 28'), findsOneWidget);
   });
+}
+
+class _NoAccess implements ProfileRevealApi {
+  static const _denied = ProfileRevealFailure('accessDenied');
+  @override
+  Future<ProfileRevealState> state(String sessionId) async => throw _denied;
+  @override
+  Future<ProfileRevealState> request(String sessionId) async => throw _denied;
+  @override
+  Future<RevealedProfile> profile(String sessionId) async => throw _denied;
 }

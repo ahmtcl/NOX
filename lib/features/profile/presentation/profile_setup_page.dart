@@ -30,6 +30,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   final _answerController = TextEditingController();
   final _nameController = TextEditingController();
   final _cityController = TextEditingController();
+  final _bioController = TextEditingController();
   var _step = 0;
   var _didSeedAnswer = false;
 
@@ -38,6 +39,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     _answerController.dispose();
     _nameController.dispose();
     _cityController.dispose();
+    _bioController.dispose();
     super.dispose();
   }
 
@@ -75,6 +77,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       _answerController.text = draft.sentence;
       _nameController.text = draft.displayName;
       _cityController.text = draft.city;
+      _bioController.text = draft.bio;
       _didSeedAnswer = true;
     }
     const totalSteps = _summaryStep;
@@ -147,6 +150,8 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         draft: draft,
         name: _nameController,
         city: _cityController,
+        bio: _bioController,
+        onBioChanged: (value) => controller.setIdentity(bio: value),
         onNameChanged: (value) => controller.setIdentity(displayName: value),
         onCityChanged: (value) => controller.setIdentity(city: value),
         onGender: (value) => controller.setIdentity(gender: value),
@@ -160,6 +165,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         limit: maximumSentenceLength,
         uid: ref.watch(authControllerProvider).user?.id ?? '',
         avatar: draft.avatar,
+        gender: draft.gender,
         onAvatar: (id) =>
             ref.read(profileSetupControllerProvider.notifier).setAvatar(id),
         onChanged: (value) => ref
@@ -333,13 +339,16 @@ class _IdentityStep extends StatelessWidget {
       {required this.draft,
       required this.name,
       required this.city,
+      required this.bio,
+      required this.onBioChanged,
       required this.onNameChanged,
       required this.onCityChanged,
       required this.onGender,
       required this.onPreference,
       required this.onPickBirthDate});
   final ProfileSetupDraft draft;
-  final TextEditingController name, city;
+  final TextEditingController name, city, bio;
+  final ValueChanged<String> onBioChanged;
   final ValueChanged<String> onNameChanged, onCityChanged, onGender;
   final ValueChanged<String> onPreference;
   final VoidCallback onPickBirthDate;
@@ -364,7 +373,11 @@ class _IdentityStep extends StatelessWidget {
           textCapitalization: TextCapitalization.words,
           autofillHints: const [AutofillHints.givenName],
           onChanged: onNameChanged,
-          decoration: InputDecoration(labelText: l10n.profileNameLabel)),
+          decoration: InputDecoration(
+              labelText: l10n.profileNameLabel,
+              errorMaxLines: 3,
+              errorText:
+                  sentenceHasContact(name.text) ? l10n.sentenceContact : null)),
       const SizedBox(height: 12),
       Text(l10n.profileBirthDateLabel,
           style: Theme.of(context).textTheme.titleSmall),
@@ -408,6 +421,19 @@ class _IdentityStep extends StatelessWidget {
           textCapitalization: TextCapitalization.words,
           onChanged: onCityChanged,
           decoration: InputDecoration(labelText: l10n.profileCityLabel)),
+      const SizedBox(height: 12),
+      TextField(
+          key: const Key('profileBioField'),
+          controller: bio,
+          maxLength: maximumBioLength,
+          minLines: 3,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: onBioChanged,
+          decoration: InputDecoration(
+              labelText: l10n.profileBioLabel,
+              helperText: l10n.profileBioHelp,
+              helperMaxLines: 2)),
     ]);
   }
 }
@@ -418,10 +444,11 @@ class _PersonalStep extends StatelessWidget {
       required this.limit,
       required this.uid,
       required this.avatar,
+      required this.gender,
       required this.onAvatar,
       required this.onChanged});
   final String uid;
-  final String? avatar;
+  final String? avatar, gender;
   final ValueChanged<String> onAvatar;
   final TextEditingController controller;
   final int limit;
@@ -471,6 +498,7 @@ class _PersonalStep extends StatelessWidget {
       const SizedBox(height: 14),
       NoxAvatarPicker(
           uid: uid,
+          gender: gender,
           selected: avatar,
           label: l10n.avatarName,
           onSelected: onAvatar),

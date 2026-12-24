@@ -13,7 +13,6 @@ import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../safety/presentation/member_safety_actions.dart';
 import '../application/profile_reveal_controller.dart';
 import '../application/three_questions_controller.dart';
-import '../domain/anonymous_alias.dart';
 import '../domain/discovery_session.dart';
 import '../domain/public_profile.dart';
 import 'member_poster.dart';
@@ -154,7 +153,7 @@ class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
     final tone = noxToneOf(profile.uid);
     final screen = MediaQuery.sizeOf(context);
     final name = [
-      profile.displayName ?? anonymousAlias(profile.uid, turkish: l.isTurkish),
+      profile.nameOr(l.isTurkish),
       if (profile.age != null) '${profile.age}'
     ].join(', ');
     final sentence = profile.sentence?.trim() ?? '';

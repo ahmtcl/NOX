@@ -1,3 +1,4 @@
+import '../../../core/firebase/functions_error.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -38,7 +39,7 @@ class FirebaseAccountRepository implements AccountRepository {
       throw AuthFailure(mapFirebaseAuthErrorCode(error.code));
     } on FirebaseFunctionsException catch (error) {
       throw AuthFailure(
-          error.code == 'unavailable' ? 'networkError' : 'genericError');
+          error.plainCode == 'unavailable' ? 'networkError' : 'genericError');
     } catch (_) {
       throw const AuthFailure('genericError');
     }

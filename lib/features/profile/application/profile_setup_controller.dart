@@ -138,11 +138,13 @@ class ProfileSetupController extends AsyncNotifier<ProfileSetupDraft> {
   Future<void> setIdentity(
           {String? displayName,
           String? city,
+          String? bio,
           String? gender,
           String? preferredGender}) =>
       _save((state.valueOrNull ?? const ProfileSetupDraft()).copyWith(
           displayName: displayName,
           city: city,
+          bio: bio,
           gender: gender,
           preferredGender: preferredGender));
 

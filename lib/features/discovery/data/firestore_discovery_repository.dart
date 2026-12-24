@@ -1,9 +1,11 @@
+import '../../../core/firebase/functions_error.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/public_profile.dart';
 
-class FirestoreDiscoveryRepository implements DiscoveryRepository {
+class FirestoreDiscoveryRepository
+    implements DiscoveryRepository, BlockedMembers {
   FirestoreDiscoveryRepository(
       {FirebaseFirestore? firestore,
       Future<Object?> Function(Map<String, dynamic>)? anonymousInvoke})
@@ -22,7 +24,7 @@ class FirestoreDiscoveryRepository implements DiscoveryRepository {
       return Map<String, dynamic>.from(result.data as Map);
     } on FirebaseFunctionsException catch (error) {
       throw DiscoveryFailure(
-          error.code == 'unavailable' ? 'networkError' : 'loadFailed');
+          error.plainCode == 'unavailable' ? 'networkError' : 'loadFailed');
     } catch (_) {
       throw const DiscoveryFailure('loadFailed');
     }
@@ -32,7 +34,7 @@ class FirestoreDiscoveryRepository implements DiscoveryRepository {
     try {
       return (data['profiles'] as List).map((p) {
         final row = Map<String, dynamic>.from(p as Map);
-        if (['displayName', 'bio', 'photoUrls'].any(row.containsKey)) {
+        if (row.containsKey('photoUrls')) {
           throw const DiscoveryFailure('loadFailed');
         }
         return PublicProfile.fromFirestore(row);
@@ -56,15 +58,25 @@ class FirestoreDiscoveryRepository implements DiscoveryRepository {
   }
 
   @override
-  Future<Map<String, PublicProfile>> getPublicProfilesByIds(
-      Set<String> uids) async {
+  Future<Map<String, PublicProfile>> getPublicProfilesByIds(Set<String> uids) =>
+      _byIds(uids);
+
+  @override
+  Future<Map<String, PublicProfile>> getBlockedMembers(Set<String> uids) =>
+      _byIds(uids, blocked: true);
+
+  Future<Map<String, PublicProfile>> _byIds(Set<String> uids,
+      {bool blocked = false}) async {
     if (uids.isEmpty) return {};
     try {
       // The gateway answers at most ten ids per call.
       final ids = uids.toList();
       final pages = await Future.wait([
         for (var i = 0; i < ids.length; i += 10)
-          _anonymous({'uids': ids.skip(i).take(10).toList()})
+          _anonymous({
+            'uids': ids.skip(i).take(10).toList(),
+            if (blocked) 'blocked': true
+          })
       ]);
       final profiles = pages.expand(_profiles);
       return {for (final profile in profiles) profile.uid: profile};

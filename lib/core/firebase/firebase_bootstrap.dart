@@ -1,3 +1,4 @@
+import 'functions_error.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -56,7 +57,7 @@ abstract final class FirebaseBootstrap {
       } on FirebaseFunctionsException catch (error) {
         debugPrint(
             'NOX emulator Functions probe: ${error.code}: ${error.message}');
-        if (error.code.replaceAll('\u0131', 'i') != 'unauthenticated') rethrow;
+        if (error.plainCode != 'unauthenticated') rethrow;
       }
       debugPrint('NOX emulator services configured: demo-nox (debug only).');
       return;

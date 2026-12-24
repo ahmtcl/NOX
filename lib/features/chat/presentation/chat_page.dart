@@ -5,10 +5,9 @@ import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_talk.dart';
 import '../application/chat_controller.dart';
 import '../domain/chat_repository.dart';
-import '../../match/presentation/match_identity.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../safety/presentation/member_safety_actions.dart';
-import '../../discovery/domain/anonymous_alias.dart';
+import '../../discovery/application/discovery_controller.dart';
 
 bool _accessFailed(ChatState state) =>
     state.error != null &&
@@ -59,20 +58,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(chatControllerProvider(widget.args.session));
     final session = widget.args.session;
-    final access = ref.watch(matchIdentityProvider(matchIdentityKey(
-        session.userAUid, session.userBUid, session.currentUserUid)));
-    final identity =
-        !_accessFailed(state) && !access.isLoading && !access.hasError
-            ? access.valueOrNull
-            : null;
     return OpeningTheme(
         child: Scaffold(
       appBar: AppBar(
         leading: const BackButton(),
-        title: Text(
-            identity?.profile.displayName ?? anonymousAlias(session.otherUid),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis),
+        title: Text(watchMemberName(ref, session.otherUid),
+            maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           MemberSafetyActions(otherUid: session.otherUid, canEndMatch: true)
         ],

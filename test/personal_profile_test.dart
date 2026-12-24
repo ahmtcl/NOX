@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:nox/core/routing/app_router.dart';
 import 'package:nox/core/theme/nox_theme.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
+import 'package:nox/features/profile/application/profile_photo_controller.dart';
 import 'package:nox/features/auth/domain/auth_repository.dart';
 import 'package:nox/features/auth/domain/auth_failure.dart';
 import 'package:nox/features/profile/application/profile_completion_provider.dart';
@@ -133,6 +135,7 @@ Future<ProviderContainer> open(WidgetTester t,
     String path = '/profile',
     bool small = false,
     bool realRouter = false,
+    List<Override> extra = const [],
     LogoutRepository? realAuth}) async {
   if (small) {
     t.view.physicalSize = const Size(320, 480);
@@ -150,6 +153,7 @@ Future<ProviderContainer> open(WidgetTester t,
         profileRepositoryProvider.overrideWithValue(repo ?? Repository()),
         safetyRepositoryProvider.overrideWithValue(safety ?? Safety()),
         profileCompletionProvider.overrideWith((_) async => true),
+        ...extra,
       ],
       child: Consumer(builder: (context, ref, _) {
         final router = realRouter
@@ -274,18 +278,37 @@ void main() {
   });
   setUp(() =>
       SharedPreferences.setMockInitialValues({'onboarding_completed': true}));
-  testWidgets('own profile and setup answers load without rendering photo URLs',
+  testWidgets('own profile shows own photos and all answers on a short page',
       (t) async {
+    final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
     final repo = Repository();
-    await open(t, repo: repo);
+    await open(t,
+        repo: repo,
+        extra: [ownPhotoProvider.overrideWith((_, __) async => png)]);
     await t.pumpAndSettle();
     expect(repo.reads, ['a']);
     expect(find.text('Ece'), findsOneWidget);
-    // Nothing written yet: the card invites the member to write.
+    // Once in the large card and once in the row that manages photos.
+    expect(find.byType(Image), findsNWidgets(2));
+    // Nothing written yet: the page invites the member to write.
     expect(find.text('Sözünü Yaz'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('Kitaplar'), 300);
+    final position =
+        t.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final length = position.maxScrollExtent;
+    expect(length, lessThan(2 * position.viewportDimension));
+    // The end is fixed: scrolling far neither moves it nor passes it.
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -9000));
+    await t.pumpAndSettle();
+    expect(position.pixels, length);
+    expect(position.maxScrollExtent, length);
+    // Unanswered questions stay out of the short version.
     expect(find.text('Kitaplar'), findsOneWidget);
-    expect(find.byType(Image), findsNothing);
+    expect(find.text('Yanıt verilmedi'), findsNothing);
+    await tap(t, 'Tümünü Göster');
+    expect(find.text('Yanıt verilmedi'), findsNWidgets(9));
+    await tap(t, 'Daha Az Göster');
+    expect(find.text('Yanıt verilmedi'), findsNothing);
   });
   testWidgets(
       'profile edits save through current repository and refresh profile',
@@ -296,15 +319,15 @@ void main() {
     await tap(t, 'Profilini Düzenle');
     await t.enterText(find.byKey(const Key('profileSentenceField')),
         ' Kaybolmak en iyi plan. ');
-    await t.ensureVisible(find.byKey(const ValueKey('avatar-frog')));
-    await t.tap(find.byKey(const ValueKey('avatar-frog')));
+    await t.ensureVisible(find.byKey(const ValueKey('avatar-manCap')));
+    await t.tap(find.byKey(const ValueKey('avatar-manCap')));
     await t.enterText(find.byType(TextFormField).at(1), 'Yeni ad');
     await t.enterText(find.byType(TextFormField).last, 'Yeni kişisel yanıt');
     await tap(t, 'Kaydet');
     expect(repo.writes.single.uid, 'a');
     expect(repo.writes.single.displayName, 'Yeni ad');
     expect(repo.writes.single.sentence, 'Kaybolmak en iyi plan.');
-    expect(repo.writes.single.avatar, 'frog');
+    expect(repo.writes.single.avatar, 'manCap');
     expect(repo.writes.single.personalAnswer, 'Yeni kişisel yanıt');
     expect(repo.writes.single.photoUrls, repo.profile!.photoUrls);
     expect(repo.writes.single.personalityTraits, ['bold', 'curious', 'kind']);

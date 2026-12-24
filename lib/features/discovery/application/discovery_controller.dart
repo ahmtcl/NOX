@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../profile/application/personal_profile_provider.dart';
 import '../../profile/application/profile_setup_controller.dart';
 import '../../profile/domain/user_profile.dart';
 import '../data/firestore_discovery_repository.dart';
+import '../domain/anonymous_alias.dart';
 import '../domain/common_ground.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/public_profile.dart';
@@ -16,6 +18,12 @@ final discoveryControllerProvider =
 
 /// Category chosen on the interests page; null shows everyone.
 final discoveryInterestProvider = StateProvider<String?>((ref) => null);
+
+/// The person passed last, kept until the next answer so a pass can be undone.
+final lastPassedProvider = StateProvider<PublicProfile?>((ref) {
+  ref.watch(authControllerProvider.select((auth) => auth.user?.id));
+  return null;
+});
 
 class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
   // Filtered pages can be empty while more people follow.
@@ -80,6 +88,12 @@ class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
     state = AsyncData(profiles.where((profile) => profile.uid != uid).toList());
   }
 
+  /// Puts someone back on top; their next answer replaces the earlier one.
+  void restoreProfile(PublicProfile profile) => state = AsyncData([
+        profile,
+        ...?state.valueOrNull?.where((other) => other.uid != profile.uid)
+      ]);
+
   Future<void> loadMore() async {
     if (_loadingMore || _cursor == null) return;
     final uid = ref.read(authControllerProvider).user?.id;
@@ -95,14 +109,27 @@ class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
   }
 }
 
-/// The character of someone met earlier, for places that only know the id.
-/// Null while unknown; the emblem then shows the member's stable default.
-final memberAvatarProvider = FutureProvider.autoDispose.family<String?, String>(
-    (ref, uid) async =>
-        (await ref.watch(memberProfileProvider(uid).future))?.avatar);
-
-/// The card any member may see: never a name, bio or photo.
+/// What the server lets the member see of someone: the name and the answers,
+/// and for a match the bio too. Photos never come this way.
 final memberProfileProvider = FutureProvider.autoDispose
     .family<PublicProfile?, String>((ref, uid) async => (await ref
         .read(discoveryRepositoryProvider)
         .getPublicProfilesByIds({uid}))[uid]);
+
+/// The name to show for someone known only by id. Empty while it loads, so no
+/// nickname flashes before the real name.
+String watchMemberName(WidgetRef ref, String uid) {
+  final profile = ref.watch(memberProfileProvider(uid));
+  if (profile.isLoading && !profile.hasValue) return '';
+  return profile.valueOrNull?.nameOr(true) ?? anonymousAlias(uid);
+}
+
+/// Names and figures for the member's own block list.
+final blockedMembersProvider =
+    FutureProvider.autoDispose<Map<String, PublicProfile>>((ref) async {
+  final ids = await ref.watch(personalBlocksProvider.future);
+  final repository = ref.read(discoveryRepositoryProvider);
+  return ids.isEmpty || repository is! BlockedMembers
+      ? const {}
+      : (repository as BlockedMembers).getBlockedMembers(ids);
+});

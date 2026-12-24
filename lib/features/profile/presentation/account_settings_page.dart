@@ -7,6 +7,7 @@ import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
+import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/domain/anonymous_alias.dart';
 import '../../match/application/match_controller.dart';
 import '../../safety/application/safety_controller.dart';
@@ -102,6 +103,7 @@ class PrivacySettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final known = ref.watch(blockedMembersProvider).valueOrNull ?? const {};
     final auth = ref.watch(authControllerProvider);
     final blocks = ref.watch(personalBlocksProvider);
     return PersonalProfileFrame(title: 'Gizlilik ve Güvenlik', children: [
@@ -137,7 +139,8 @@ class PrivacySettingsPage extends ConsumerWidget {
                           padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
                           margin: const EdgeInsets.only(bottom: 10),
                           child: Row(children: [
-                            NoxEmblem(uid: id, size: 40),
+                            NoxEmblem(
+                                uid: id, avatar: known[id]?.avatar, size: 40),
                             const SizedBox(width: 14),
                             Expanded(
                                 child: Wrap(
@@ -145,7 +148,9 @@ class PrivacySettingsPage extends ConsumerWidget {
                                     crossAxisAlignment:
                                         WrapCrossAlignment.center,
                                     children: [
-                                  Text(anonymousAlias(id),
+                                  Text(
+                                      known[id]?.nameOr(true) ??
+                                          anonymousAlias(id),
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyLarge),

@@ -11,7 +11,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Kim neyi görür',
     body:
-        'Keşfet’te diğer kişiler yalnızca takma adını, avatarını, yaşını, şehrini, kartına yazdığın sözü ve profil yanıtlarını görür. Adın, hakkında yazdıkların ve fotoğrafların ancak iki taraf da profilini açmayı seçtiğinde görünür. Doğum tarihin ve cinsiyetin hiçbir kullanıcıya gösterilmez. Bir kişiyi görmek istediğini, o da istemeden ona söylemeyiz.'
+        'Keşfet’te diğer kişiler adını, avatarını, yaşını, şehrini, kartına yazdığın sözü ve profil yanıtlarını görür. Hakkında yazdıkların, insanlarda seni etkileyenler ve hafta sonu yanıtların yalnızca eşleştiğin kişilere açılır. Fotoğrafların ancak iki taraf da onay verdiğinde görünür. Doğum tarihin hiçbir kullanıcıya gösterilmez. Cinsiyetin profilinde yazmaz, ama avatarın cinsiyetine göre seçildiği için oradan anlaşılabilir. Bir kişiyi görmek istediğini, o da istemeden ona söylemeyiz.'
   ),
   (
     title: 'Neden kullanıyoruz',
@@ -44,7 +44,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Who sees what',
     body:
-        'In discovery other people see only your nickname, avatar, age, city, the line you write for your card and your profile answers. Your name, bio and photos appear only after both people choose to reveal. Your birth date and gender are never shown to any member. We do not tell someone that you want to see them unless they want it too.'
+        'In discovery other people see your name, avatar, age, city, the line you write for your card and your profile answers. Your bio, what attracts you and your weekend answers open only to your matches. Your photos appear only after both people agree. Your birth date is never shown to any member. Your gender is not written on your profile, but it can be understood from your avatar, which matches it. We do not tell someone that you want to see them unless they want it too.'
   ),
   (
     title: 'Why we use it',

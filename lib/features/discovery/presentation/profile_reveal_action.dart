@@ -39,7 +39,7 @@ class _ProfileRevealActionState extends ConsumerState<ProfileRevealAction> {
         builder: (context) => AlertDialog(
                 title: const Text('Fotoğraflar açılsın mı?'),
                 content: const Text(
-                    'O da onaylarsa adınız ve fotoğraflarınız karşılıklı görünür. '
+                    'O da onaylarsa fotoğraflarınız karşılıklı görünür. '
                     'Onayladığın ona söylenmez ve onayını geri alamazsın.'),
                 actions: [
                   TextButton(

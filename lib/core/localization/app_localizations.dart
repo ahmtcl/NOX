@@ -35,9 +35,14 @@ class AppLocalizations {
   String get profileIdentityTitle =>
       isTurkish ? 'Seni biraz tanıyalım.' : 'Tell us who you are.';
   String get profileIdentityBody => isTurkish
-      ? 'Adını yalnızca karşılıklı olarak açıldığınız kişiler görür. Cinsiyetin kimseye gösterilmez, yalnızca doğru kişileri bulmak için kullanılır.'
-      : 'Only people you mutually reveal with see your name. Your gender is shown to nobody; it only helps find the right people.';
+      ? 'Adın, yaşın ve şehrin profilinde görünür. Avatarların cinsiyetine göre sunulur. Fotoğrafların ancak ikiniz de onaylayınca açılır.'
+      : 'Your name, age and city are shown on your profile. Your avatars match your gender. Your photos open only when you both agree.';
   String get profileNameLabel => isTurkish ? 'Adın' : 'Your name';
+  String get profileBioLabel =>
+      isTurkish ? 'Hakkında (isteğe bağlı)' : 'About you (optional)';
+  String get profileBioHelp => isTurkish
+      ? 'Bunu yalnızca eşleştiğin kişiler okur.'
+      : 'Only your matches read this.';
   String get profileCityLabel =>
       isTurkish ? 'Şehrin (isteğe bağlı)' : 'Your city (optional)';
   String get profileGenderLabel => isTurkish ? 'Cinsiyetin' : 'Your gender';
@@ -185,21 +190,33 @@ class AppLocalizations {
       : 'This line is your card in discovery and everyone can read it. Leave out your name and contact details.';
   String get avatarLabel => isTurkish ? 'Avatarını seç' : 'Pick your avatar';
   String get avatarHelp => isTurkish
-      ? 'Yüzün açılana kadar seni o temsil eder.'
-      : 'It stands in for you until your face is revealed.';
+      ? 'Fotoğrafların açılana kadar seni o temsil eder.'
+      : 'It stands in for you until your photos open.';
   String avatarName(String id) => switch (id) {
-        'cloud' => isTurkish ? 'Bulut' : 'Cloud',
-        'star' => isTurkish ? 'Yıldız' : 'Star',
-        'moon' => isTurkish ? 'Ay' : 'Moon',
-        'sun' => isTurkish ? 'Güneş' : 'Sun',
-        'ghost' => isTurkish ? 'Hayalet' : 'Ghost',
-        'cat' => isTurkish ? 'Kedi' : 'Cat',
-        'owl' => isTurkish ? 'Baykuş' : 'Owl',
-        'mushroom' => isTurkish ? 'Mantar' : 'Mushroom',
-        'cactus' => isTurkish ? 'Kaktüs' : 'Cactus',
-        'robot' => isTurkish ? 'Robot' : 'Robot',
-        'frog' => isTurkish ? 'Kurbağa' : 'Frog',
-        _ => isTurkish ? 'Alev' : 'Flame',
+        'womanBun' => isTurkish ? 'Topuzlu kadın' : 'Woman with a bun',
+        'womanLong' =>
+          isTurkish ? 'Uzun siyah saçlı kadın' : 'Woman with long black hair',
+        'womanBob' =>
+          isTurkish ? 'Kısa kızıl saçlı kadın' : 'Woman with a red bob',
+        'womanCurls' =>
+          isTurkish ? 'Kıvırcık saçlı kadın' : 'Woman with curly hair',
+        'womanPonytail' =>
+          isTurkish ? 'At kuyruklu kadın' : 'Woman with a ponytail',
+        'womanFringe' => isTurkish ? 'Kâküllü kadın' : 'Woman with a fringe',
+        'womanWaves' =>
+          isTurkish ? 'Dalgalı sarı saçlı kadın' : 'Woman with wavy blond hair',
+        'womanScarf' =>
+          isTurkish ? 'Başörtülü kadın' : 'Woman with a headscarf',
+        'manQuiff' => isTurkish ? 'Kabarık saçlı erkek' : 'Man with a quiff',
+        'manBeard' =>
+          isTurkish ? 'Kızıl sakallı erkek' : 'Man with a red beard',
+        'manShort' => isTurkish ? 'Kısa saçlı erkek' : 'Man with short hair',
+        'manCurls' =>
+          isTurkish ? 'Kıvırcık saçlı erkek' : 'Man with curly hair',
+        'manGlasses' => isTurkish ? 'Gözlüklü erkek' : 'Man with glasses',
+        'manCap' => isTurkish ? 'Bereli erkek' : 'Man with a beanie',
+        'manLong' => isTurkish ? 'Uzun saçlı erkek' : 'Man with long hair',
+        _ => isTurkish ? 'Bıyıklı erkek' : 'Man with a moustache',
       };
   String get sentenceLabel => isTurkish ? 'Sözün' : 'Your words';
   String get sentenceHelp => isTurkish
@@ -347,6 +364,129 @@ class AppLocalizations {
     'growthTogether': ['Birlikte gelişmek', 'Growing together'],
     'funTogether': ['Birlikte gülmek', 'Having fun together'],
     'emotionalSafety': ['Duygusal güven', 'Emotional safety'],
+    'patient': ['Sabırlı', 'Patient'],
+    'honest': ['Açık sözlü', 'Outspoken'],
+    'emotional': ['Duygusal', 'Emotional'],
+    'energetic': ['Enerjik', 'Energetic'],
+    'organized': ['Düzenli', 'Organized'],
+    'dreamer': ['Hayalperest', 'Dreamer'],
+    'shy': ['Utangaç', 'Shy'],
+    'stubborn': ['İnatçı', 'Stubborn'],
+    'homebody': ['Evcimen', 'Homebody'],
+    'nightOwl': ['Gece kuşu', 'Night owl'],
+    'earlyBird': ['Sabah insanı', 'Early bird'],
+    'realistic': ['Gerçekçi', 'Realistic'],
+    'film': ['Film', 'Movies'],
+    'cooking': ['Yemek yapmak', 'Cooking'],
+    'sport': ['Spor', 'Working out'],
+    'drawing': ['Çizim ya da el işi', 'Drawing or crafts'],
+    'instrument': ['Enstrüman çalmak', 'Playing an instrument'],
+    'writing': ['Yazmak', 'Writing'],
+    'podcast': ['Podcast', 'Podcasts'],
+    'cafe': ['Kafede oturmak', 'Sitting in a café'],
+    'petTime': ['Evcil hayvanımla', 'Time with my pet'],
+    'familyTime': ['Ailemle', 'With my family'],
+    'learning': ['Yeni bir şey öğrenmek', 'Learning something new'],
+    'nothing': ['Hiçbir şey yapmamak', 'Doing nothing'],
+    'voice': ['Ses tonu', 'Voice'],
+    'smile': ['Gülüş', 'Smile'],
+    'eyes': ['Bakış', 'The look in their eyes'],
+    'manners': ['Nezaket', 'Good manners'],
+    'goodListener': ['İyi dinlemesi', 'Being a good listener'],
+    'passionForLife': ['Bir tutkusu olması', 'Having a passion'],
+    'courage': ['Cesaret', 'Courage'],
+    'emotionalDepth': ['Duygusal derinlik', 'Emotional depth'],
+    'independence': ['Bağımsızlık', 'Independence'],
+    'playfulness': ['Oyunbazlık', 'Playfulness'],
+    'reliability': ['Güvenilirlik', 'Reliability'],
+    'taste': ['Zevk ve tarz', 'Taste and style'],
+    'seaside': ['Sahilde oturmak', 'Sitting by the sea'],
+    'picnic': ['Piknik', 'A picnic'],
+    'cinema': ['Sinema', 'Cinema'],
+    'theatre': ['Tiyatro', 'Theatre'],
+    'breakfast': ['Uzun bir kahvaltı', 'A long breakfast'],
+    'bookshop': ['Kitapçı gezmek', 'Browsing a bookshop'],
+    'streetFood': ['Sokak lezzetleri', 'Street food'],
+    'gameNight': ['Kutu oyunu', 'Board games'],
+    'hikeDate': ['Doğa yürüyüşü', 'A hike'],
+    'cookTogether': ['Birlikte yemek yapmak', 'Cooking together'],
+    'bikeRide': ['Bisiklet turu', 'A bike ride'],
+    'dessert': ['Tatlıcı', 'Going for dessert'],
+    'voiceNotes': ['Sesli mesajlar', 'Voice notes'],
+    'longMessages': ['Uzun mesajlar', 'Long messages'],
+    'memes': ['Komik paylaşımlar', 'Memes'],
+    'dailyLife': ['Günlük hâller', 'Everyday life'],
+    'childhood': ['Çocukluk anıları', 'Childhood memories'],
+    'dreams': ['Hayaller', 'Dreams'],
+    'filmsAndBooks': ['Film ve kitaplar', 'Films and books'],
+    'philosophy': ['Felsefe', 'Philosophy'],
+    'honestTalk': ['Lafı dolandırmamak', 'Getting to the point'],
+    'lateNight': ['Gece konuşmaları', 'Late-night talks'],
+    'silence': ['Rahat sessizlikler', 'Comfortable silence'],
+    'debate': ['Tatlı tartışmalar', 'Friendly debate'],
+    'freedom': ['Özgürlük', 'Freedom'],
+    'love': ['Aşk', 'Love'],
+    'peace': ['Huzur', 'Peace of mind'],
+    'health': ['Sağlık', 'Health'],
+    'creating': ['Bir şeyler üretmek', 'Creating things'],
+    'ownBusiness': ['Kendi işimi kurmak', 'Starting my own business'],
+    'financial': ['Maddi rahatlık', 'Financial comfort'],
+    'helping': ['Birilerine dokunmak', 'Helping others'],
+    'knowledge': ['Öğrenmek', 'Knowledge'],
+    'friendship': ['Dostluklar', 'Friendships'],
+    'livingAbroad': ['Başka bir ülkede yaşamak', 'Living abroad'],
+    'simpleLife': ['Sade bir hayat', 'A simple life'],
+    'longBreakfast': ['Uzun kahvaltı', 'A long breakfast'],
+    'sleepIn': ['Öğlene kadar uyumak', 'Sleeping till noon'],
+    'partying': ['Dans etmek', 'Going dancing'],
+    'hobbies': ['Hobilerim', 'My hobbies'],
+    'sportWeekend': ['Spor yapmak', 'Playing sports'],
+    'familyVisit': ['Aile ziyareti', 'Visiting family'],
+    'market': ['Pazar gezmek', 'Going to the market'],
+    'exhibition': ['Sergi ve etkinlik', 'Exhibitions and events'],
+    'marathon': ['Dizi maratonu', 'A series marathon'],
+    'shortTrip': ['Kısa bir kaçamak', 'A short trip'],
+    'gardening': ['Bitkilerle uğraşmak', 'Gardening'],
+    'volunteering': ['Gönüllülük', 'Volunteering'],
+    'rock': ['Rock', 'Rock'],
+    'turkishPop': ['Türkçe pop', 'Turkish pop'],
+    'anatolianRock': ['Anadolu rock', 'Anatolian rock'],
+    'arabesk': ['Arabesk', 'Arabesque'],
+    'folk': ['Halk müziği', 'Turkish folk'],
+    'artMusic': ['Sanat müziği', 'Turkish classical'],
+    'classical': ['Klasik müzik', 'Classical'],
+    'metal': ['Metal', 'Metal'],
+    'rnb': ['R&B ve soul', 'R&B and soul'],
+    'soundtrack': ['Film müzikleri', 'Soundtracks'],
+    'nineties': ['90’lar', 'The 90s'],
+    'latin': ['Latin', 'Latin'],
+    'camping': ['Kamp', 'Camping'],
+    'backpack': ['Sırt çantasıyla', 'Backpacking'],
+    'foodTrip': ['Yemek peşinde', 'For the food'],
+    'winter': ['Kar ve kayak', 'Snow and skiing'],
+    'islands': ['Adalar', 'Islands'],
+    'historic': ['Tarihi yerler', 'Historic places'],
+    'lastMinute': ['Son dakika kararı', 'Last-minute plans'],
+    'planner': ['Planlı ve listeli', 'Planned with a list'],
+    'soloTrip': ['Tek başıma', 'On my own'],
+    'groupTrip': ['Kalabalık grupla', 'With a big group'],
+    'farAway': ['Uzak ülkeler', 'Faraway countries'],
+    'festivalTrip': ['Festival peşinde', 'For festivals'],
+    'respect': ['Saygı', 'Respect'],
+    'openness': ['Açık iletişim', 'Open communication'],
+    'loyalty': ['Sadakat', 'Loyalty'],
+    'space': ['Birbirine alan tanımak', 'Giving each other space'],
+    'sharedHumor': ['Aynı şeylere gülmek', 'Laughing at the same things'],
+    'support': ['Zor günde yanında olmak', 'Being there on hard days'],
+    'tenderness': ['Şefkat', 'Tenderness'],
+    'curiosityForEach': [
+      'Birbirini merak etmek',
+      'Staying curious about each other'
+    ],
+    'sharedDreams': ['Ortak hayaller', 'Shared dreams'],
+    'smallThings': ['Küçük şeyler', 'The little things'],
+    'beingYourself': ['Kendin olabilmek', 'Being yourself'],
+    'comfortableSilence': ['Birlikte susabilmek', 'Being quiet together'],
   };
 
   String get profileSaving =>
@@ -419,15 +559,6 @@ class AppLocalizations {
   String get guessRight =>
       isTurkish ? 'Beni tanıyor gibisin!' : 'You seem to know me!';
   String get guessWrong => isTurkish ? 'Şaşırttım mı?' : 'Surprised?';
-  String get guessTitle =>
-      isTurkish ? 'Onu ne kadar tanıyorsun?' : 'How well do you know them?';
-  String guessProgress(int left, int right) => left > 0
-      ? isTurkish
-          ? '$left cevap kapalı. Tahmin et, açılsın.'
-          : '$left answers are closed. Guess to open them.'
-      : isTurkish
-          ? 'Hepsi açıldı. $right doğru tahmin.'
-          : 'All open. $right guessed right.';
   String get guessAsk => isTurkish ? 'Bunu ona sor' : 'Ask about it';
   String guessTopic(String option) => isTurkish
       ? '“${profileOption(option)}” demişsin. Biraz anlatsana?'
@@ -473,8 +604,8 @@ class AppLocalizations {
   String get incomingInterestsTitle =>
       isTurkish ? 'Sana İlgi Gösterenler' : 'People interested in you';
   String get incomingPremiumBody => isTurkish
-      ? 'Belki de aradığın kişi seni çoktan fark etti.'
-      : 'Maybe the person you seek has already noticed you.';
+      ? 'Belki de aradığın kişi seni çoktan fark etti. Kim olduklarını Deluxe planında görebilirsin.'
+      : 'Maybe the person you seek has already noticed you. Deluxe shows you who they are.';
   String get incomingLikeLabel => isTurkish ? 'İlgimi Çekti' : 'Interested';
   String discoveryIncomingLikes(int count) => isTurkish
       ? '$count kişi seni beğendi.'
@@ -509,8 +640,19 @@ class AppLocalizations {
       ? 'Bu kişiye diğerlerinden farklı olduğunu hissettir.'
       : 'Let this person know they stand out from the rest.';
   String get discoverySpecialInterestPremiumNote => isTurkish
-      ? 'Özel İlgi, NOX Premium özelliğidir.'
-      : 'Special Interest is a NOX Premium feature.';
+      ? 'Özel İlgi, Basic ve Deluxe planlarında var.'
+      : 'Special Interest comes with the Basic and Deluxe plans.';
+  String discoverySwipesLeft(int count) =>
+      isTurkish ? 'Kalan kaydırma hakkın: $count' : 'Swipes left: $count';
+  String discoverySpecialLimit(int limit) => isTurkish
+      ? 'Bugünkü $limit Özel İlgi hakkını kullandın. Yarın yenilenir.'
+      : 'You have used today’s $limit Special Interest. It refills tomorrow.';
+  String get discoveryUndo =>
+      isTurkish ? 'Son geçişi geri al' : 'Undo last pass';
+  String get discoveryUndoPlans => isTurkish
+      ? 'Geri alma, Basic ve Deluxe planlarında var.'
+      : 'Undo comes with the Basic and Deluxe plans.';
+  String get discoveryPlans => isTurkish ? 'Planlar' : 'Plans';
   String get discoveryExplorePremium =>
       isTurkish ? 'Premium\'u Keşfet' : 'Explore Premium';
   String get discoveryNotNow => isTurkish ? 'Şimdi Değil' : 'Not now';
@@ -550,6 +692,10 @@ class AppLocalizations {
       '${discoverySpecialInterestReason(reason)}, ${selected ? (isTurkish ? 'seçildi' : 'selected') : (isTurkish ? 'seçilmedi' : 'not selected')}';
   String get discoveryProfile => isTurkish ? 'Profil' : 'Profile';
   String get discoveryAnonymous => isTurkish ? 'NOX üyesi' : 'NOX member';
+  String get discoveryAbout => isTurkish ? 'Hakkında' : 'About';
+  String get discoveryAttraction =>
+      isTurkish ? 'Onu etkileyenler' : 'What draws them in';
+  String get discoveryWeekend => isTurkish ? 'Hafta sonu' : 'Weekend';
   String get discoveryPersonality => isTurkish ? 'Kişilik' : 'Personality';
   String get discoveryFreeTime => isTurkish ? 'Boş zaman' : 'Free time';
   String get discoveryDate => isTurkish ? 'Buluşma tarzı' : 'Date style';

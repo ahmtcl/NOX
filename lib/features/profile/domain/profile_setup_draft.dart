@@ -1,3 +1,5 @@
+import '../../discovery/domain/member_sentence.dart';
+
 enum ProfileQuestion {
   personality,
   freeEvening,
@@ -24,6 +26,7 @@ const profileGenders = ['woman', 'man', 'nonbinary'];
 const genderPreferences = ['woman', 'man', 'everyone'];
 const maximumNameLength = 40;
 const maximumCityLength = 60;
+const maximumBioLength = 500;
 
 /// NOX is adults-only. Keep in sync with `isAdultBirthDate` in firestore.rules.
 const minimumUserAge = 18;
@@ -51,6 +54,7 @@ class ProfileSetupDraft {
     this.birthDate,
     this.displayName = '',
     this.city = '',
+    this.bio = '',
     this.gender,
     this.preferredGender = 'everyone',
   });
@@ -62,11 +66,12 @@ class ProfileSetupDraft {
   final String sentence;
   final String? avatar;
   final DateTime? birthDate;
-  final String displayName, city, preferredGender;
+  final String displayName, city, bio, preferredGender;
   final String? gender;
 
   bool get hasIdentity =>
       displayName.trim().isNotEmpty &&
+      !sentenceHasContact(displayName) &&
       profileGenders.contains(gender) &&
       isAdultBirthDate(birthDate);
 
@@ -81,6 +86,7 @@ class ProfileSetupDraft {
     DateTime? birthDate,
     String? displayName,
     String? city,
+    String? bio,
     String? gender,
     String? preferredGender,
   }) =>
@@ -92,6 +98,7 @@ class ProfileSetupDraft {
         birthDate: birthDate ?? this.birthDate,
         displayName: displayName ?? this.displayName,
         city: city ?? this.city,
+        bio: bio ?? this.bio,
         gender: gender ?? this.gender,
         preferredGender: preferredGender ?? this.preferredGender,
       );
@@ -106,6 +113,7 @@ class ProfileSetupDraft {
         if (avatar != null) 'avatar': avatar,
         'displayName': displayName,
         'city': city,
+        'bio': bio,
         if (gender != null) 'gender': gender,
         'preferredGender': preferredGender,
         if (birthDate != null)
@@ -136,6 +144,7 @@ class ProfileSetupDraft {
       avatar: json['avatar'] as String?,
       displayName: json['displayName'] as String? ?? '',
       city: json['city'] as String? ?? '',
+      bio: json['bio'] as String? ?? '',
       gender: profileGenders.contains(json['gender'])
           ? json['gender'] as String
           : null,

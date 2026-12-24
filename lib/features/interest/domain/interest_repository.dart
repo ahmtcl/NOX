@@ -30,6 +30,9 @@ class IncomingInterestSummary {
 }
 
 class InterestFailure implements Exception {
-  const InterestFailure(this.code);
+  const InterestFailure(this.code, {this.wait});
   final String code;
+
+  /// With `swipeLimit`: how long until new swipes come.
+  final Duration? wait;
 }

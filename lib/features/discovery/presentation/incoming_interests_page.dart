@@ -10,7 +10,6 @@ import '../../interest/application/incoming_interests_controller.dart';
 import '../../interest/application/interest_controller.dart';
 import '../../interest/domain/interaction.dart';
 import '../application/discovery_controller.dart';
-import '../domain/anonymous_alias.dart';
 import 'public_profile_detail_page.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 
@@ -19,8 +18,8 @@ class IncomingInterestsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final state = ref.watch(incomingInterestsControllerProvider);
-    if (!ref.watch(premiumStateProvider)) {
+    // Without Deluxe the list is not even loaded.
+    if (!ref.watch(incomingAccessProvider)) {
       final style = Theme.of(context).textTheme.titleLarge!;
       final width = (MediaQuery.sizeOf(context).width -
               32 -
@@ -45,6 +44,7 @@ class IncomingInterestsPage extends ConsumerWidget {
         body: const NoxBackdrop(child: _FreeGate()),
       ));
     }
+    final state = ref.watch(incomingInterestsControllerProvider);
     return OpeningTheme(
         child: Scaffold(
             appBar: AppBar(title: Text(l.incomingInterestsTitle)),
@@ -148,7 +148,7 @@ class _FreeGate extends ConsumerWidget {
                                       const SizedBox(height: 28),
                                       FilledButton(
                                           onPressed: () =>
-                                              context.push('/premium'),
+                                              context.go('/premium'),
                                           child:
                                               Text(l.discoveryExplorePremium))
                                     ]))))))));
@@ -187,7 +187,7 @@ class _InterestCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final p = item.profile;
-    final alias = anonymousAlias(p.uid, turkish: l.isTurkish);
+    final alias = p.nameOr(l.isTurkish);
     final special = item.interaction.type.name == 'specialInterest';
     return Semantics(
         label:

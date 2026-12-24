@@ -4,7 +4,6 @@ import '../../../core/widgets/nox_avatar.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_poster.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../domain/anonymous_alias.dart';
 import '../domain/public_profile.dart';
 
 /// What stands on a member's card. Someone who has not written a sentence yet
@@ -16,9 +15,7 @@ String memberPosterText(AppLocalizations l, PublicProfile profile) {
       .take(3)
       .map((id) => '${l.profileOption(id)}.')
       .join(' ');
-  return traits.isEmpty
-      ? '${anonymousAlias(profile.uid, turkish: l.isTurkish)}.'
-      : traits;
+  return traits.isEmpty ? '${profile.nameOr(l.isTurkish)}.' : traits;
 }
 
 /// The face of a card: the character, with the member's sentence under it.

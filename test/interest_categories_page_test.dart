@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox/features/discovery/application/discovery_controller.dart';
-import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:nox/app.dart';
 import 'package:nox/core/routing/app_router.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
@@ -57,6 +56,7 @@ Future<ProviderContainer> _start(WidgetTester tester,
     onboardingCompletionStoreProvider.overrideWithValue(_Store()),
     incomingInterestsControllerProvider.overrideWith(_Incoming.new),
     premiumStateProvider.overrideWithValue(true),
+    incomingAccessProvider.overrideWithValue(true),
     incomingInterestSummaryProvider
         .overrideWith((_, __) async => const IncomingInterestSummary()),
   ], child: const NoxApp()));
@@ -96,8 +96,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(IncomingInterestsPage), findsOneWidget);
     expect(find.byType(InterestCategoriesPage), findsNothing);
-    expect(find.text('Ada'), findsNothing);
-    expect(find.text(anonymousAlias('b')), findsOneWidget);
+    expect(find.text('Ada'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     expect(find.byType(CircleAvatar), findsNothing);
   });

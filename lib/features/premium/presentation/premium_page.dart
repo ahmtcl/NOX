@@ -1,97 +1,123 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_ui.dart';
-import '../../auth/application/auth_controller.dart';
-import '../../auth/domain/auth_user.dart';
-import '../../interest/application/interest_controller.dart';
 import '../../profile/presentation/personal_profile_page.dart';
+import '../application/membership_controller.dart';
+import '../domain/membership.dart';
+import 'plan_cards.dart';
 
-// Presentation adapter only. The current gate is synchronous and defaults to
-// false; there is no server entitlement or billing source to query.
-final premiumPresentationProvider =
-    FutureProvider.autoDispose<bool>((ref) async {
-  final auth = ref.watch(authControllerProvider);
-  if (auth.status != AuthStatus.authenticated) return false;
-  return ref.watch(premiumStateProvider);
-});
-
+/// What is free, what each plan adds and what it costs, on one page.
 class PremiumPage extends ConsumerWidget {
   const PremiumPage({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authControllerProvider);
-    final status = ref.watch(premiumPresentationProvider);
+    final membership = ref.watch(membershipProvider);
+    final plan = membership.valueOrNull?.plan ?? MembershipPlan.free;
     return PersonalProfileFrame(title: 'Premium', children: [
-      const SizedBox(height: 12),
-      const Align(
-          alignment: Alignment.centerLeft,
-          child: NoxIconDisc(Icons.workspace_premium_rounded,
-              size: 96, tone: NoxTone.lime)),
-      const SizedBox(height: 20),
-      NoxTitle('Premium'),
-      const SizedBox(height: 8),
-      const Text('Kimin ilgilendiğini gör, seninkini daha belirgin göster.',
-          style: TextStyle(color: NoxPalette.muted, height: 1.45)),
-      const SizedBox(height: 28),
-      if (auth.status != AuthStatus.authenticated)
-        const Text('Premium durumunu görmek için giriş yapmalısın.')
-      else
-        ...status.when(
-            skipLoadingOnRefresh: false,
-            skipLoadingOnReload: false,
-            loading: () => [const Center(child: CircularProgressIndicator())],
-            error: (_, __) => [
-                  const Text('Premium durumu gösterilemedi.'),
-                  TextButton(
-                      onPressed: () =>
-                          ref.invalidate(premiumPresentationProvider),
-                      child: const Text('Tekrar dene'))
-                ],
-            data: (active) => [
-                  ProfileInfoCard(
-                      title: 'Uygulamadaki Premium erişimi',
-                      value: active ? 'Etkin' : 'Etkin değil')
-                ]),
-      NoxCard(
-          margin: const EdgeInsets.only(bottom: 12),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Mevcut Premium kapsamı',
-                style: Theme.of(context).textTheme.titleSmall),
-            for (final feature in const [
-              'Özel İlgi',
-              'Gelen ilgileri görüntüleme'
-            ])
-              Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Row(children: [
-                    const Icon(Icons.check_circle_rounded,
-                        size: 22, color: NoxPalette.lime),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(feature)),
+      const NoxTitle('Beklemeden keşfet'),
+      const SizedBox(height: 14),
+      membership.when(
+          skipLoadingOnRefresh: false,
+          loading: () => const Center(
+              child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator())),
+          error: (_, __) => NoxCard(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    const Text('Planın şu an gösterilemiyor.'),
+                    TextButton(
+                        onPressed: () => ref.invalidate(membershipProvider),
+                        child: const Text('Tekrar dene'))
                   ])),
-          ])),
-      const ProfileInfoCard(
-          title: 'Satın alma durumu',
-          value:
-              'Premium henüz satışta değil. Satışa açıldığında buradan alabileceksin.'),
-      const ProfileInfoCard(
-          title: 'Gizlilik',
-          value:
-              'Premium fotoğrafları erken açmaz. Karşılıklı profil açılması ve engelleme kuralları her hesap için geçerlidir.'),
+          data: (m) => _Current(membership: m)),
+      const SizedBox(height: 14),
+      PlanChooser(current: plan),
+      const SizedBox(height: 28),
+      Text('Yan yana', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
-      FilledButton(
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/profile');
-            }
-          },
-          child: const Text('Geri dön')),
+      const _Comparison(),
+      const SizedBox(height: 14),
+      const ProfileInfoCard(
+          title: 'Herkes için ücretsiz',
+          value:
+              'Eşleşme, üç soru, sohbet ve fotoğraf açma ücretli değildir. Hiçbir plan fotoğrafları erken açmaz: fotoğraflar yalnızca ikiniz de onaylayınca açılır.'),
     ]);
+  }
+}
+
+class _Current extends StatelessWidget {
+  const _Current({required this.membership});
+  final Membership membership;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = membership;
+    final text = switch (m.plan) {
+      MembershipPlan.free => m.locked()
+          ? 'Kaydırma hakkın doldu.'
+          : m.left() == null
+              ? 'Kaydırma hakkın sınırlı.'
+              : '${m.left()} kaydırma hakkın kaldı.',
+      _ => 'Kaydırman sınırsız. Bugün ${m.specialLeft} Özel İlgi hakkın var.'
+    };
+    final name = switch (m.plan) {
+      MembershipPlan.free => 'Ücretsiz',
+      MembershipPlan.basic => PlanOffer.basic.name,
+      MembershipPlan.deluxe => PlanOffer.deluxe.name,
+    };
+    return NoxCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Planın: $name', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 4),
+      Text(text, style: const TextStyle(color: NoxPalette.muted, height: 1.4)),
+    ]));
+  }
+}
+
+class _Comparison extends StatelessWidget {
+  const _Comparison();
+  static const _rows = [
+    ('Kaydırma', '${Membership.freeSwipes} hak', 'Sınırsız', 'Sınırsız'),
+    ('Hak bitince', '12 saat ara', 'Ara yok', 'Ara yok'),
+    ('“Geç”i geri alma', 'Yok', 'Var', 'Var'),
+    ('Özel İlgi', 'Yok', 'Günde 1', 'Günde 5'),
+    ('Seninle ilgilenenleri görme', 'Yok', 'Yok', 'Var'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    TableRow row((String, String, String, String) r, {bool head = false}) =>
+        TableRow(children: [
+          for (final (index, text) in [r.$1, r.$2, r.$3, r.$4].indexed)
+            Padding(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                child: Text(text,
+                    textAlign: index == 0 ? TextAlign.start : TextAlign.center,
+                    style: NoxType.style(head ? 800 : 500,
+                        size: 13,
+                        height: 1.25,
+                        color: index == 0 || text == 'Yok'
+                            ? NoxPalette.muted
+                            : NoxPalette.text))),
+        ]);
+    return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: NoxCard(
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            child: Table(
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                columnWidths: const {0: FlexColumnWidth(1.35)},
+                border: const TableBorder(
+                    horizontalInside: BorderSide(color: NoxPalette.line)),
+                children: [
+                  row(('', 'Ücretsiz', 'Basic', 'Deluxe'), head: true),
+                  for (final r in _rows) row(r)
+                ])));
   }
 }

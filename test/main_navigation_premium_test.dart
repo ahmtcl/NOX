@@ -12,7 +12,8 @@ import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/discovery/application/discovery_controller.dart';
 import 'package:nox/features/discovery/application/discovery_room_controller.dart';
 import 'package:nox/features/discovery/domain/public_profile.dart';
-import 'package:nox/features/interest/application/interest_controller.dart';
+import 'package:nox/features/interest/application/interest_controller.dart'
+    show incomingInterestSummaryProvider;
 import 'package:nox/features/interest/application/incoming_interests_controller.dart';
 import 'package:nox/features/interest/domain/interest_repository.dart';
 import 'package:nox/features/match/application/match_controller.dart';
@@ -28,7 +29,10 @@ import 'package:nox/features/discovery/presentation/discovery_room_page.dart';
 import 'package:nox/features/discovery/presentation/incoming_interests_page.dart';
 import 'package:nox/features/discovery/presentation/interest_categories_page.dart';
 import 'package:nox/features/match/presentation/match_page.dart';
+import 'package:nox/features/premium/application/membership_controller.dart';
+import 'package:nox/features/premium/domain/membership.dart';
 import 'package:nox/features/premium/presentation/premium_page.dart';
+import 'membership_test.dart' show FakeMembershipApi;
 import 'personal_profile_test.dart' as profile;
 import 'hidden_chat_flow_test.dart' as hidden;
 import 'package:nox/features/discovery/domain/discovery_session.dart';
@@ -86,7 +90,7 @@ Future<ProviderContainer> open(WidgetTester t,
     bool onboarding = true,
     bool completedProfile = true,
     bool premium = false,
-    Future<bool> Function()? premiumStatus,
+    Future<Membership> Function()? membership,
     Store? store,
     bool small = false,
     bool candidate = false}) async {
@@ -110,9 +114,10 @@ Future<ProviderContainer> open(WidgetTester t,
         .overrideWith((_, __) async => const IncomingInterestSummary(likes: 1)),
     matchRepositoryProvider.overrideWithValue(Matches()),
     profileRepositoryProvider.overrideWithValue(profile.Repository()),
-    if (premiumStatus != null)
-      premiumPresentationProvider.overrideWith((_) => premiumStatus()),
-    premiumStateProvider.overrideWithValue(premium),
+    membershipApiProvider.overrideWithValue(FakeMembershipApi(membership ??
+        () async => premium
+            ? const Membership(plan: MembershipPlan.deluxe)
+            : const Membership(swipeLimit: 20, swipesLeft: 20))),
     profileRevealApiProvider.overrideWith(
         (_) => throw StateError('Premium must not access reveal APIs')),
     discoverySessionRepositoryProvider.overrideWith(
@@ -209,26 +214,31 @@ void main() {
     await t.tap(find.text("Premium'u Keşfet"));
     await t.pumpAndSettle();
     expect(path(c), '/premium');
-    expect(find.byKey(nav), findsNothing);
+    expect(find.byKey(nav), findsOneWidget);
     expect(c.read(premiumStateProvider), isFalse);
   });
   testWidgets(
-      'profile Premium entry opens standalone page and back restores profile',
+      'profile menu also leads to the Premium tab, back returns to Discovery',
       (t) async {
     final c = await open(t, path: '/profile');
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('Premium'), 200,
+    await t.scrollUntilVisible(
+        find.descendant(
+            of: find.byType(PersonalProfilePage),
+            matching: find.text('Premium')),
+        200,
         scrollable: find.byType(Scrollable).first);
-    await t.ensureVisible(find.text('Premium'));
+    await t.ensureVisible(find.descendant(
+        of: find.byType(PersonalProfilePage), matching: find.text('Premium')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Premium'));
+    await t.tap(find.descendant(
+        of: find.byType(PersonalProfilePage), matching: find.text('Premium')));
     await t.pumpAndSettle();
     expect(path(c), '/premium');
-    expect(find.byKey(nav), findsNothing);
+    expect(find.byKey(nav), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    expect(path(c), '/profile');
-    expect(find.byKey(nav), findsOneWidget);
+    expect(path(c), '/home');
   });
   for (final flow in ['questions', 'hidden-chat', 'reveal']) {
     testWidgets(
@@ -267,19 +277,20 @@ void main() {
     expect(find.byKey(nav), findsNothing);
   });
   testWidgets(
-      'four tabs open preserved routes and selected semantics track navigation',
+      'five tabs open preserved routes and selected semantics track navigation',
       (t) async {
     final c = await open(t);
     await t.pumpAndSettle();
     final semantics = t.ensureSemantics();
-    final labels = ['Keşfet', 'Keşif Odası', 'Eşleşmeler', 'Profil'];
+    final labels = ['Keşfet', 'Keşif Odası', 'Eşleşmeler', 'Premium', 'Profil'];
     final types = [
       DiscoveryPage,
       DiscoveryRoomPage,
       MatchPage,
+      PremiumPage,
       PersonalProfilePage
     ];
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 5; i++) {
       await tab(t, labels[i]);
       expect(path(c), mainTabPaths[i]);
       expect(find.byType(types[i]), findsOneWidget);
@@ -288,8 +299,8 @@ void main() {
               of: find.byKey(nav), matching: find.byType(Semantics)))
           .where((w) => labels.contains(w.properties.label))
           .toList();
-      expect(nodes, hasLength(4));
-      for (var j = 0; j < 4; j++) {
+      expect(nodes, hasLength(5));
+      for (var j = 0; j < 5; j++) {
         expect(nodes[j].properties.selected, j == i);
       }
     }
@@ -342,7 +353,7 @@ void main() {
     await t.pumpAndSettle();
     expect(path(c), '/auth/login');
     expect(find.byKey(nav), findsNothing);
-    for (final route in [...mainTabPaths, '/premium']) {
+    for (final route in mainTabPaths) {
       c.read(appRouterProvider).go(route);
       await t.pumpAndSettle();
       expect(path(c), '/auth/login');
@@ -404,7 +415,6 @@ void main() {
     '/profile/edit',
     '/settings',
     '/settings/privacy',
-    '/premium',
     '/onboarding'
   ]) {
     testWidgets('$route has no bottom navigation', (t) async {
@@ -413,49 +423,78 @@ void main() {
       expect(find.byKey(nav), findsNothing);
     });
   }
-  for (final active in [false, true]) {
-    testWidgets(
-        'Premium displays existing gate $active without purchasing or private photos',
+  for (final plan in MembershipPlan.values) {
+    testWidgets('Premium page states plan ${plan.name} and what each costs',
         (t) async {
-      final c = await open(t, path: '/premium', premium: active);
+      final c = await open(t,
+          path: '/premium',
+          membership: () async => plan == MembershipPlan.free
+              ? const Membership(swipeLimit: 20, swipesLeft: 7)
+              : Membership(plan: plan, specialLimit: 5, specialLeft: 3));
       await t.pumpAndSettle();
-      expect(find.text(active ? 'Etkin' : 'Etkin değil'), findsOneWidget);
-      expect(find.text('Özel İlgi'), findsOneWidget);
-      expect(find.text('Gelen ilgileri görüntüleme'), findsOneWidget);
-      await t.scrollUntilVisible(
-          find.textContaining('henüz satışta değil'), 100,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text('Satın al'), findsNothing);
-      expect(find.text('Premium’a Geç'), findsNothing);
+      final name = switch (plan) {
+        MembershipPlan.free => 'Ücretsiz',
+        MembershipPlan.basic => 'Basic',
+        MembershipPlan.deluxe => 'Deluxe'
+      };
+      expect(find.text('Planın: $name'), findsOneWidget);
+      expect(
+          find.text(plan == MembershipPlan.free
+              ? '7 kaydırma hakkın kaldı.'
+              : 'Kaydırman sınırsız. Bugün 3 Özel İlgi hakkın var.'),
+          findsOneWidget);
+      expect(
+          find.textContaining('₺149,99', findRichText: true), findsOneWidget);
+      expect(
+          find.textContaining('₺299,99', findRichText: true), findsOneWidget);
       expect(find.byType(Image), findsNothing);
-      expect(c.read(premiumStateProvider), active);
+      expect(c.read(premiumStateProvider), plan != MembershipPlan.free);
+      expect(c.read(incomingAccessProvider), plan == MembershipPlan.deluxe);
+      // The plan already owned cannot be bought again.
+      final button = find.byType(FilledButton);
+      expect(t.widget<FilledButton>(button).onPressed == null,
+          plan == MembershipPlan.deluxe);
     });
   }
+  testWidgets('choosing a plan says the sale is not open and grants nothing',
+      (t) async {
+    final c = await open(t, path: '/premium');
+    await t.pumpAndSettle();
+    final basic = find.text('Beklemeden keşfet.');
+    await t.ensureVisible(basic);
+    await t.tap(basic);
+    await t.pumpAndSettle();
+    final button = find.text('Basic ile Devam Et');
+    await t.ensureVisible(button);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(find.text('Satış henüz açılmadı'), findsOneWidget);
+    expect(find.textContaining('hiçbir ücret alınmadı'), findsOneWidget);
+    expect(c.read(premiumStateProvider), false);
+  });
   testWidgets('Premium loading, error and retry are handled', (t) async {
-    final pending = Completer<bool>();
+    final pending = Completer<Membership>();
     var calls = 0;
-    await open(t, path: '/premium', premiumStatus: () {
+    await open(t, path: '/premium', membership: () {
       calls++;
-      return calls == 1 ? pending.future : Future.value(false);
+      return calls == 1 ? pending.future : Future.value(const Membership());
     });
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     pending.completeError(StateError('Failure'));
     await t.pumpAndSettle();
-    expect(find.text('Premium durumu gösterilemedi.'), findsOneWidget);
+    expect(find.text('Planın şu an gösterilemiyor.'), findsOneWidget);
     await t.tap(find.text('Tekrar dene'));
     await t.pumpAndSettle();
     expect(calls, 2);
-    expect(find.text('Etkin değil'), findsOneWidget);
+    expect(find.text('Planın: Ücretsiz'), findsOneWidget);
   });
-  for (final route in [...mainTabPaths, '/premium']) {
+  for (final route in mainTabPaths) {
     testWidgets('$route fits small screen and double text scale', (t) async {
       await open(t, path: route, small: true);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      if (route != '/premium') {
-        await tab(t, 'Profil');
-        expect(t.takeException(), isNull);
-      }
+      await tab(t, 'Profil');
+      expect(t.takeException(), isNull);
     });
   }
 }

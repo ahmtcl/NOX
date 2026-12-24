@@ -56,4 +56,15 @@ void main() {
         throwsA(isA<ProfileRevealFailure>()
             .having((e) => e.code, 'code', 'accessDenied')));
   });
+  test('codes spelled with a Turkish dotless i are understood', () async {
+    for (final code in ['permıssıon-denıed', 'unauthentıcated']) {
+      final api = CallableProfileRevealApi(
+          invoke: (_, __) async =>
+              throw FirebaseFunctionsException(code: code, message: 'x'));
+      await expectLater(
+          api.state('a_b'),
+          throwsA(isA<ProfileRevealFailure>()
+              .having((e) => e.code, 'code', 'accessDenied')));
+    }
+  });
 }

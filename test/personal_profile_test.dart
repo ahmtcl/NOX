@@ -18,7 +18,6 @@ import 'package:nox/features/profile/application/profile_setup_controller.dart';
 import 'package:nox/features/profile/domain/profile_repository.dart';
 import 'package:nox/features/profile/domain/profile_setup_draft.dart';
 import 'package:nox/features/profile/domain/profile_setup_catalog.dart';
-import 'package:nox/features/splash/presentation/welcome_page.dart';
 import 'package:nox/features/profile/domain/user_profile.dart';
 import 'package:nox/features/profile/presentation/account_settings_page.dart';
 import 'package:nox/features/profile/presentation/personal_profile_page.dart';
@@ -212,25 +211,22 @@ Future<void> tap(WidgetTester t, String text) async {
 }
 
 void main() {
-  testWidgets(
-      'profile edit chips use light NOX colors and retain five-choice maximum',
+  testWidgets('profile edit chips stay readable and retain five-choice maximum',
       (t) async {
     final repo = Repository();
     await open(t, path: '/profile/edit', repo: repo);
     await t.pumpAndSettle();
     final chips = t.widgetList<FilterChip>(find.byType(FilterChip));
     for (final chip in chips) {
-      expect(chip.backgroundColor, WelcomePage.cream);
-      expect(chip.selectedColor, const Color(0xFFEDE9F1));
-      expect(chip.labelStyle!.color, WelcomePage.navy);
-      expect(chip.checkmarkColor, WelcomePage.navy);
-      expect(chip.shape, isA<StadiumBorder>());
+      expect(chip.labelStyle!.color,
+          chip.selected ? NoxPalette.ground : NoxPalette.text);
     }
     for (final choice in profileQuestions.first.choices) {
       final finder = find.widgetWithText(FilterChip,
           AppLocalizations(const Locale('tr')).profileOption(choice.id));
       if (!t.widget<FilterChip>(finder).selected) {
         await t.ensureVisible(finder);
+        await t.pumpAndSettle();
         await t.tap(finder);
         await t.pump();
       }
@@ -238,23 +234,43 @@ void main() {
     await tap(t, 'Kaydet');
     expect(repo.writes.single.personalityTraits, hasLength(5));
   });
-  testWidgets('profile and settings icons keep navy contrast on light surfaces',
+  testWidgets('profile and settings icons keep contrast on the night ground',
       (t) async {
     await open(t);
     await t.pumpAndSettle();
-    final appBar = t.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.actionsIconTheme!.color, WelcomePage.navy);
-    expect(t.widget<Icon>(find.byIcon(Icons.person_outline)).color,
-        WelcomePage.navy);
     await t.tap(find.byTooltip('Ayarlar'));
     await t.pumpAndSettle();
     expect(t.widget<Icon>(find.byIcon(Icons.edit_outlined)).color,
-        WelcomePage.navy);
+        NoxPalette.text);
     expect(t.widget<Icon>(find.byIcon(Icons.shield_outlined)).color,
-        WelcomePage.navy);
-    final ratio = (WelcomePage.cream.computeLuminance() + .05) /
-        (WelcomePage.navy.computeLuminance() + .05);
-    expect(ratio, greaterThanOrEqualTo(4.5));
+        NoxPalette.text);
+    double contrast(Color a, Color b) {
+      final light = [a.computeLuminance(), b.computeLuminance()]..sort();
+      return (light[1] + .05) / (light[0] + .05);
+    }
+
+    for (final surface in [
+      NoxPalette.ground,
+      NoxPalette.card,
+      NoxPalette.raised
+    ]) {
+      for (final ink in [
+        NoxPalette.text,
+        NoxPalette.muted,
+        NoxPalette.lime,
+        NoxPalette.danger
+      ]) {
+        expect(contrast(ink, surface), greaterThanOrEqualTo(4.5));
+      }
+    }
+    for (final tone in NoxTone.all) {
+      expect(contrast(tone.ink, tone.slab), greaterThanOrEqualTo(4.5));
+      expect(
+          contrast(tone.mine.ink, tone.mine.slab), greaterThanOrEqualTo(4.5));
+      // The last line is set far larger than body text.
+      expect(contrast(tone.punch, tone.slab), greaterThanOrEqualTo(3));
+      expect(tone.mine.slab, isNot(tone.slab));
+    }
   });
   setUp(() =>
       SharedPreferences.setMockInitialValues({'onboarding_completed': true}));
@@ -265,7 +281,8 @@ void main() {
     await t.pumpAndSettle();
     expect(repo.reads, ['a']);
     expect(find.text('Ece'), findsOneWidget);
-    expect(find.byType(CircleAvatar), findsOneWidget);
+    // Nothing written yet: the card invites the member to write.
+    expect(find.text('Sözünü Yaz'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Kitaplar'), 300);
     expect(find.text('Kitaplar'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
@@ -277,15 +294,34 @@ void main() {
     await open(t, repo: repo);
     await t.pumpAndSettle();
     await tap(t, 'Profilini Düzenle');
-    await t.enterText(find.byType(TextFormField).first, 'Yeni ad');
+    await t.enterText(find.byKey(const Key('profileSentenceField')),
+        ' Kaybolmak en iyi plan. ');
+    await t.ensureVisible(find.byKey(const ValueKey('avatar-frog')));
+    await t.tap(find.byKey(const ValueKey('avatar-frog')));
+    await t.enterText(find.byType(TextFormField).at(1), 'Yeni ad');
     await t.enterText(find.byType(TextFormField).last, 'Yeni kişisel yanıt');
     await tap(t, 'Kaydet');
     expect(repo.writes.single.uid, 'a');
     expect(repo.writes.single.displayName, 'Yeni ad');
+    expect(repo.writes.single.sentence, 'Kaybolmak en iyi plan.');
+    expect(repo.writes.single.avatar, 'frog');
     expect(repo.writes.single.personalAnswer, 'Yeni kişisel yanıt');
     expect(repo.writes.single.photoUrls, repo.profile!.photoUrls);
     expect(repo.writes.single.personalityTraits, ['bold', 'curious', 'kind']);
     expect(find.text('Yeni ad'), findsOneWidget);
+  });
+  testWidgets('a sentence with contact details is not saved', (t) async {
+    final repo = Repository();
+    await open(t, path: '/profile/edit', repo: repo);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('profileSentenceField')),
+        'Beni ara: 0532 111 22 33');
+    await tap(t, 'Kaydet');
+    expect(repo.writes, isEmpty);
+    expect(
+        find.text(AppLocalizations(const Locale('tr')).sentenceContact,
+            skipOffstage: false),
+        findsOneWidget);
   });
   testWidgets('member without a birth date can add one from the editor',
       (t) async {
@@ -294,6 +330,7 @@ void main() {
     await t.pumpAndSettle();
     final button = find.byKey(const Key('profileBirthDateButton'));
     await t.ensureVisible(button);
+    await t.pumpAndSettle();
     await t.tap(button);
     await t.pumpAndSettle();
     final picker = t.widget<DatePickerDialog>(find.byType(DatePickerDialog));

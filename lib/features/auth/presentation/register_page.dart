@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/nox_theme.dart';
 import '../../../core/localization/app_localizations.dart';
-import '../../splash/presentation/welcome_page.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_user.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/email_register_form.dart';
+import 'widgets/google_mark.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -36,9 +37,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     });
 
     return AuthScaffold(
-      title: l10n.authWelcome,
+      title: l10n.register,
+      onBack: () => context.go('/auth'),
       mode: AuthMode.register,
-      showLoginReference: true,
       onModeChanged: (mode) {
         if (mode == AuthMode.login) context.go('/auth/login');
       },
@@ -46,7 +47,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _RegisterMethod(
-            icon: const _GoogleMark(),
+            icon: const GoogleMark(),
             label: l10n.continueWithGoogle,
             loading: state.isLoading,
             onPressed: () =>
@@ -55,7 +56,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           if (ref.watch(appleSignInAvailableProvider)) ...[
             const SizedBox(height: 12),
             _RegisterMethod(
-              icon: const Icon(Icons.apple, color: Colors.black, size: 26),
+              icon: const Icon(Icons.apple, color: Colors.white, size: 24),
               label: l10n.continueWithApple,
               loading: state.isLoading,
               onPressed: () =>
@@ -73,7 +74,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           else ...[
             _RegisterMethod(
               icon: const Icon(Icons.mail_outline,
-                  color: WelcomePage.navy, size: 24),
+                  color: NoxPalette.text, size: 24),
               label: l10n.continueWithEmail,
               loading: state.isLoading,
               onPressed: () => setState(() => _withEmail = true),
@@ -117,14 +118,6 @@ class _RegisterMethod extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OutlinedButton(
         onPressed: loading ? null : onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: WelcomePage.navy,
-          backgroundColor: WelcomePage.cream,
-          minimumSize: const Size(double.infinity, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: const StadiumBorder(),
-          side: const BorderSide(color: Color(0xFFE5DAD3)),
-        ),
         child: Row(children: [
           icon,
           const SizedBox(width: 12),
@@ -138,51 +131,9 @@ class _RegisterMethod extends StatelessWidget {
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: WelcomePage.navy))
+                    strokeWidth: 2, color: NoxPalette.text))
           else
             const SizedBox(width: 20),
         ]),
       );
-}
-
-class _GoogleMark extends StatelessWidget {
-  const _GoogleMark();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-        width: 26,
-        height: 26,
-        child: CustomPaint(painter: _GoogleMarkPainter()),
-      );
-}
-
-class _GoogleMarkPainter extends CustomPainter {
-  const _GoogleMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final rect = Rect.fromCircle(center: center, radius: size.width / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5.5;
-    canvas.drawArc(
-        rect, -.72, 1.25, false, paint..color = const Color(0xFF4285F4));
-    canvas.drawArc(
-        rect, .53, .9, false, paint..color = const Color(0xFF34A853));
-    canvas.drawArc(
-        rect, 1.43, 1.22, false, paint..color = const Color(0xFFFBBC05));
-    canvas.drawArc(
-        rect, 2.65, 1.92, false, paint..color = const Color(0xFFEA4335));
-    canvas.drawLine(
-      Offset(center.dx + 2, center.dy),
-      Offset(size.width, center.dy),
-      paint
-        ..color = const Color(0xFF4285F4)
-        ..strokeCap = StrokeCap.butt,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

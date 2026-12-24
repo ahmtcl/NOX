@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:nox/features/onboarding/application/onboarding_providers.dart';
 import 'package:nox/features/onboarding/data/onboarding_completion_store.dart';
 import 'package:nox/core/routing/app_router.dart';
+import 'package:nox/core/widgets/nox_poster.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
@@ -197,6 +200,7 @@ class Reveals implements ProfileRevealApi {
   ProfileRevealState result =
       const ProfileRevealState(requested: false, revealed: false);
   int requests = 0, profiles = 0;
+  List<Uint8List> photos = [];
   bool failRequest = false, failProfile = false;
   Completer<ProfileRevealState>? pending;
   void Function()? onRequest;
@@ -218,14 +222,14 @@ class Reveals implements ProfileRevealApi {
   Future<RevealedProfile> profile(String id) async {
     profiles++;
     if (failProfile) throw const ProfileRevealFailure('unavailable');
-    return const RevealedProfile(
-        PublicProfile(
+    return RevealedProfile(
+        const PublicProfile(
             uid: 'b',
             displayName: 'Deniz',
             age: 28,
             city: 'İstanbul',
             bio: 'Kitap ve müzik'),
-        []);
+        photos);
   }
 }
 
@@ -236,7 +240,8 @@ class Unauthenticated extends AuthController {
 
 Future<void> tap(WidgetTester t, String label) async {
   await t.pumpAndSettle();
-  final f = find.text(label);
+  // Send is an icon button, so its name lives in the tooltip.
+  final f = label == 'Gönder' ? find.byTooltip(label) : find.text(label);
   await t.ensureVisible(f);
   await t.pumpAndSettle();
   await t.tap(f);
@@ -270,10 +275,39 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/auth/login');
     }
   });
+  testWidgets('dragging the letters opens the face once', (t) async {
+    final f = Fixture();
+    f.sessions.values['a_b'] = session(status: DiscoverySessionStatus.revealed);
+    f.reveals
+      ..result = const ProfileRevealState(requested: true, revealed: true)
+      ..photos = [
+        base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+      ];
+    await f.open(t, path: '/discovery/sessions/a_b/reveal?userA=a&userB=b');
+    expect(find.byType(NoxPosterWindow), findsOneWidget);
+    await t.drag(find.byType(Slider), const Offset(200, 0));
+    await t.pump();
+    final half = t.widget<Slider>(find.byType(Slider)).value;
+    expect(half, greaterThan(0));
+    await t.ensureVisible(find.text('Hemen Aç'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hemen Aç'));
+    await t.pumpAndSettle();
+    expect(find.byType(NoxPosterWindow), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Sohbete Devam Et'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
   testWidgets(
       'room empty state and hidden chat send validation do not create sessions',
       (t) async {
     final f = Fixture();
+    VoidCallback? send() => t
+        .widget<IconButton>(find.ancestor(
+            of: find.byIcon(Icons.arrow_forward_rounded),
+            matching: find.byType(IconButton)))
+        .onPressed;
     f.sessions.values.clear();
     await f.open(t, path: '/discovery/room');
     expect(find.text('Henüz keşif oturumu yok.'), findsOneWidget);
@@ -281,10 +315,10 @@ void main() {
     await t.pumpWidget(const SizedBox());
     f.sessions.values['a_b'] = session();
     await f.open(t);
-    expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(send(), isNull);
     await t.enterText(find.byType(TextField), 'x' * 1001);
     await t.pumpAndSettle();
-    expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(send(), isNull);
     expect(f.conversations.writes, 0);
   });
   test('realtime permission failure terminates and removes stored messages',

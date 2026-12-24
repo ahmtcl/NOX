@@ -8,6 +8,7 @@ import '../domain/auth_user.dart';
 import 'auth_validators.dart';
 import 'widgets/auth_scaffold.dart';
 import 'widgets/auth_submit_button.dart';
+import 'widgets/google_mark.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -44,9 +45,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       }
     });
     return AuthScaffold(
-      title: l10n.authWelcome,
+      title: l10n.login,
+      onBack: () => context.go('/auth'),
       mode: AuthMode.login,
-      showLoginReference: true,
       onModeChanged: (value) {
         if (value == AuthMode.register) context.go('/auth/register');
       },
@@ -93,14 +94,12 @@ class _LoginForm extends ConsumerWidget {
         key: formKey,
         child: Column(children: [
           AuthTextField(
-              warm: true,
               controller: email,
               label: l.email,
               autofillHints: const [AutofillHints.email],
               validator: (v) => emailValue(v, l)),
           const SizedBox(height: 14),
           AuthTextField(
-              warm: true,
               controller: password,
               label: l.password,
               autofillHints: const [AutofillHints.password],
@@ -120,6 +119,9 @@ class _LoginForm extends ConsumerWidget {
   }
 }
 
+final _wide =
+    OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 52));
+
 class _SocialButtons extends ConsumerWidget {
   const _SocialButtons({required this.disabled});
   final bool disabled;
@@ -128,15 +130,17 @@ class _SocialButtons extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     return Column(children: [
       OutlinedButton.icon(
+          style: _wide,
           onPressed: disabled
               ? null
               : () =>
                   ref.read(authControllerProvider.notifier).signInWithGoogle(),
-          icon: const Icon(Icons.g_mobiledata),
+          icon: const GoogleMark(),
           label: Text(l.continueWithGoogle)),
       if (ref.watch(appleSignInAvailableProvider)) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(
+            style: _wide,
             onPressed: disabled
                 ? null
                 : () =>

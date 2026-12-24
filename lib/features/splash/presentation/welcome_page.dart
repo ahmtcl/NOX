@@ -2,186 +2,105 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_eyes.dart';
+import '../../../core/widgets/nox_poster.dart';
+import '../../onboarding/presentation/widgets/opening_theme.dart';
+
+/// "Önce söz, sonra göz.": words on top, eyes below.
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
 
-  static const cream = Color(0xFFFBF5EE);
-  static const navy = Color(0xFF0B173F);
-
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
-        child: Scaffold(
-          backgroundColor: cream,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              const WelcomeBackground(),
-              SafeArea(
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final minimumHeight = 480.0 +
-                      (MediaQuery.textScalerOf(context).scale(80) - 80)
-                          .clamp(0, 320);
-                  return SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints:
-                          BoxConstraints(minHeight: constraints.maxHeight),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 440),
+      value: SystemUiOverlayStyle.dark,
+      child: OpeningTheme(
+          child: Scaffold(body: LayoutBuilder(builder: (context, box) {
+        final actions = SafeArea(
+            top: false,
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Gerçek bağlantılar daha derinde başlar.',
+                          style:
+                              TextStyle(color: NoxPalette.muted, fontSize: 16)),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                          onPressed: () => context.go('/auth/register'),
+                          child: const Text('Hesap Oluştur',
+                              textAlign: TextAlign.center)),
+                      const SizedBox(height: 4),
+                      TextButton(
+                          onPressed: () => context.go('/auth/login'),
+                          child: const Text('Giriş Yap')),
+                    ])));
+        // Short screens and large text scroll instead of squeezing.
+        if (box.maxHeight < 560 ||
+            MediaQuery.textScalerOf(context).scale(10) > 14) {
+          return ListView(padding: EdgeInsets.zero, children: [
+            const SizedBox(height: 360, child: _Motto()),
+            actions,
+          ]);
+        }
+        return Column(children: [const Expanded(child: _Motto()), actions]);
+      }))));
+}
+
+class _Motto extends StatelessWidget {
+  const _Motto();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      label: 'NOX. Önce söz, sonra göz.',
+      excludeSemantics: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Expanded(
+            child: ColoredBox(
+                color: NoxPalette.lilac,
+                child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                        padding: EdgeInsets.fromLTRB(20, 16, 20, 20),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _Line('Önce'),
+                              SizedBox(height: 6),
+                              Expanded(
+                                  child: NoxPoster('söz',
+                                      alignment: Alignment.bottomLeft,
+                                      tone: NoxTone(NoxPalette.lilac,
+                                          NoxPalette.ground, Colors.white))),
+                            ]))))),
+        Expanded(
+            child: Container(
+                decoration: const BoxDecoration(
+                    color: NoxPalette.tomato,
+                    borderRadius:
+                        BorderRadius.vertical(bottom: Radius.circular(40))),
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Line('Sonra', color: Colors.white),
+                      Expanded(
                           child: SizedBox(
-                            height: constraints.maxHeight < minimumHeight
-                                ? minimumHeight
-                                : constraints.maxHeight,
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 24),
-                              child: Column(
-                                children: [
-                                  const Spacer(flex: 3),
-                                  SizedBox(
-                                    height: constraints.maxHeight * .34,
-                                    child: FractionallySizedBox(
-                                      widthFactor: .76,
-                                      child: Image.asset(
-                                          'assets/branding/nox_brand_overlay.png',
-                                          fit: BoxFit.contain),
-                                    ),
-                                  ),
-                                  const Spacer(flex: 2),
-                                  _WelcomeButton(
-                                      label: 'Hesap Oluştur',
-                                      primary: true,
-                                      onPressed: () =>
-                                          context.go('/auth/register')),
-                                  const SizedBox(height: 12),
-                                  _WelcomeButton(
-                                      label: 'Giriş Yap',
-                                      primary: false,
-                                      onPressed: () =>
-                                          context.go('/auth/login')),
-                                  const SizedBox(height: 32),
-                                  const Text(
-                                      'Gerçek bağlantılar daha derinde başlar.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                          color: navy,
-                                          fontSize: 12,
-                                          fontFamily: 'sans-serif',
-                                          height: 1.4)),
-                                  const SizedBox(height: 28),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          ),
-        ),
-      );
+                              width: double.infinity,
+                              child: NoxEyes(before: 'g', after: 'z'))),
+                    ]))),
+      ]));
 }
 
-class _WelcomeButton extends StatelessWidget {
-  const _WelcomeButton(
-      {required this.label, required this.primary, required this.onPressed});
-  final String label;
-  final bool primary;
-  final VoidCallback onPressed;
+class _Line extends StatelessWidget {
+  const _Line(this.text, {this.color = NoxPalette.ground});
+  final String text;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: FilledButton(
-          onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            backgroundColor: primary ? WelcomePage.navy : WelcomePage.cream,
-            foregroundColor: primary ? Colors.white : WelcomePage.navy,
-            shape: const StadiumBorder(),
-            textStyle: const TextStyle(
-                fontFamily: 'sans-serif',
-                fontSize: 14,
-                fontWeight: FontWeight.w600),
-          ),
-          child: Row(
-            children: [
-              if (primary) const SizedBox(width: 24),
-              Expanded(child: Text(label, textAlign: TextAlign.center)),
-              if (primary) const Icon(Icons.arrow_forward, size: 24),
-            ],
-          ),
-        ),
-      );
-}
-
-/// Static curves confined to the opening screens; auth keeps its own background.
-class WelcomeBackground extends StatelessWidget {
-  const WelcomeBackground({super.key});
-
-  @override
-  Widget build(BuildContext context) => const IgnorePointer(
-        child: CustomPaint(painter: _WelcomeBackgroundPainter()),
-      );
-}
-
-class _WelcomeBackgroundPainter extends CustomPainter {
-  const _WelcomeBackgroundPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFEDE9F1), WelcomePage.cream, Color(0xFFFBE0CB)],
-            stops: [0, .5, 1],
-          ).createShader(rect));
-    final lavender = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width * .26, 0)
-      ..cubicTo(size.width * .24, size.height * .2, size.width * .08,
-          size.height * .28, 0, size.height * .33)
-      ..close();
-    canvas.drawPath(lavender,
-        Paint()..color = const Color(0xFFBDB8D5).withValues(alpha: .48));
-    final peach = Path()
-      ..moveTo(size.width, size.height * .48)
-      ..cubicTo(size.width * .55, size.height * .59, size.width * .36,
-          size.height * .77, size.width * .16, size.height)
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(
-        peach,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0x33F6C7AC), Color(0x77F5C6AB)],
-          ).createShader(rect));
-    final lowerLavender = Path()
-      ..moveTo(size.width, size.height * .72)
-      ..cubicTo(size.width * .72, size.height * .78, size.width * .58,
-          size.height * .89, size.width * .57, size.height)
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(
-        lowerLavender,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0x00BDB8D5), Color(0xCCBDB8D5)],
-          ).createShader(rect));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) => Text(text,
+      textScaler: TextScaler.noScaling,
+      style:
+          NoxType.style(900, width: 112, size: 40, height: 1.05, color: color));
 }

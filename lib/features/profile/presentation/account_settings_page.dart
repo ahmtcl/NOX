@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
 import '../../discovery/domain/anonymous_alias.dart';
@@ -11,7 +14,6 @@ import '../../safety/domain/safety_models.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../auth/domain/auth_failure.dart';
 import '../application/profile_setup_controller.dart';
-import '../../splash/presentation/welcome_page.dart';
 import '../application/personal_profile_provider.dart';
 import 'personal_profile_page.dart';
 
@@ -35,42 +37,23 @@ class AccountSettingsPage extends ConsumerWidget {
         ProfileInfoCard(
             title: 'E-posta doğrulaması',
             value: auth.user!.emailVerified ? 'Doğrulandı' : 'Doğrulanmadı'),
-        Card(
-            color: WelcomePage.cream,
-            elevation: 0,
-            child: ListTile(
-                leading:
-                    const Icon(Icons.edit_outlined, color: WelcomePage.navy),
-                title: const Text('Profilini Düzenle'),
-                trailing:
-                    const Icon(Icons.chevron_right, color: WelcomePage.navy),
-                onTap: () => context.push('/profile/edit'))),
-        Card(
-            color: WelcomePage.cream,
-            elevation: 0,
-            child: ListTile(
-                leading:
-                    const Icon(Icons.shield_outlined, color: WelcomePage.navy),
-                title: const Text('Gizlilik ve Güvenlik'),
-                trailing:
-                    const Icon(Icons.chevron_right, color: WelcomePage.navy),
-                onTap: () => context.push('/settings/privacy'))),
-        for (final (icon, title, path) in const [
-          (Icons.tune, 'Keşif Tercihleri', '/settings/discovery'),
-          (Icons.description_outlined, 'Kullanım Koşulları', '/legal/terms'),
-          (Icons.lock_outline, 'Gizlilik Politikası', '/legal/privacy'),
-        ])
-          Card(
-              color: WelcomePage.cream,
-              elevation: 0,
-              child: ListTile(
-                  leading: Icon(icon, color: WelcomePage.navy),
-                  title: Text(title),
-                  trailing:
-                      const Icon(Icons.chevron_right, color: WelcomePage.navy),
-                  onTap: () => context.push(path))),
+        const SizedBox(height: 4),
+        NoxMenu(items: [
+          for (final (icon, title, path) in const [
+            (Icons.edit_outlined, 'Profilini Düzenle', '/profile/edit'),
+            (
+              Icons.shield_outlined,
+              'Gizlilik ve Güvenlik',
+              '/settings/privacy'
+            ),
+            (Icons.tune_rounded, 'Keşif Tercihleri', '/settings/discovery'),
+            (Icons.description_outlined, 'Kullanım Koşulları', '/legal/terms'),
+            (Icons.lock_outline, 'Gizlilik Politikası', '/legal/privacy'),
+          ])
+            (icon, title, () => context.push(path)),
+        ]),
         const SizedBox(height: 24),
-        FilledButton(
+        OutlinedButton(
             onPressed: () =>
                 ref.read(authControllerProvider.notifier).signOut(),
             child: const Text('Çıkış yap')),
@@ -126,7 +109,9 @@ class PrivacySettingsPage extends ConsumerWidget {
           title: 'Fotoğraf gizliliği',
           value:
               'Fotoğrafların karşılıklı profil açılması tamamlanmadan diğer kullanıcılara gösterilmez.'),
-      const Text('Engellenen kullanıcılar'),
+      const SizedBox(height: 12),
+      Text('Engellenen kullanıcılar',
+          style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
       if (auth.status != AuthStatus.authenticated)
         const Text('Giriş yapmalısın.')
@@ -142,17 +127,34 @@ class PrivacySettingsPage extends ConsumerWidget {
                       child: const Text('Tekrar dene'))
                 ],
             data: (ids) => ids.isEmpty
-                ? [const Text('Engellenen kullanıcı yok.')]
+                ? [
+                    const Text('Engellenen kullanıcı yok.',
+                        style: TextStyle(color: NoxPalette.muted))
+                  ]
                 : [
                     for (final id in (ids.toList()..sort()))
-                      Card(
-                          color: WelcomePage.cream,
-                          elevation: 0,
-                          child: ListTile(
-                              title: Text(anonymousAlias(id)),
-                              trailing: TextButton(
-                                  onPressed: () => _unblock(context, ref, id),
-                                  child: const Text('Engeli kaldır'))))
+                      NoxCard(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Row(children: [
+                            NoxEmblem(uid: id, size: 40),
+                            const SizedBox(width: 14),
+                            Expanded(
+                                child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                  Text(anonymousAlias(id),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge),
+                                  TextButton(
+                                      onPressed: () =>
+                                          _unblock(context, ref, id),
+                                      child: const Text('Engeli kaldır')),
+                                ])),
+                          ]))
                   ]),
     ]);
   }

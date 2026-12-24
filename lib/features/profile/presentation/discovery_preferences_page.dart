@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/nox_ui.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
@@ -92,33 +93,48 @@ class _FormState extends ConsumerState<_Form> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final end = _age.end.round();
+    final title = Theme.of(context).textTheme.titleSmall;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(l.profilePreferenceLabel),
-      const SizedBox(height: 8),
-      ProfileOptionChips(
-          options: genderPreferences,
-          selected: _gender,
-          label: l.genderPreference,
-          onSelected:
-              _saving ? null : (value) => setState(() => _gender = value)),
-      const SizedBox(height: 24),
-      Text('Yaş aralığı: ${_age.start.round()} – $end'
-          '${end == _maxAge ? '+' : ''}'),
-      RangeSlider(
-          min: _minAge.toDouble(),
-          max: _maxAge.toDouble(),
-          divisions: _maxAge - _minAge,
-          values: _age,
-          onChanged: _saving ? null : (value) => setState(() => _age = value)),
-      const SizedBox(height: 12),
-      SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Keşfet’te görün'),
-          subtitle: const Text(
-              'Kapatınca yeni kişiler seni görmez. Eşleşmelerin ve sohbetlerin sürer.'),
-          value: _visible,
-          onChanged:
-              _saving ? null : (value) => setState(() => _visible = value)),
+      NoxCard(
+          margin: const EdgeInsets.only(bottom: 12),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(l.profilePreferenceLabel, style: title),
+            const SizedBox(height: 10),
+            ProfileOptionChips(
+                options: genderPreferences,
+                selected: _gender,
+                label: l.genderPreference,
+                onSelected: _saving
+                    ? null
+                    : (value) => setState(() => _gender = value)),
+          ])),
+      NoxCard(
+          margin: const EdgeInsets.only(bottom: 12),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(
+                'Yaş aralığı: ${_age.start.round()} – $end'
+                '${end == _maxAge ? '+' : ''}',
+                style: title),
+            RangeSlider(
+                min: _minAge.toDouble(),
+                max: _maxAge.toDouble(),
+                divisions: _maxAge - _minAge,
+                values: _age,
+                onChanged:
+                    _saving ? null : (value) => setState(() => _age = value)),
+          ])),
+      NoxCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: SwitchListTile(
+              title: const Text('Keşfet’te görün'),
+              subtitle: const Text(
+                  'Kapatınca yeni kişiler seni görmez. Eşleşmelerin ve sohbetlerin sürer.'),
+              value: _visible,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _visible = value))),
       const SizedBox(height: 24),
       FilledButton(
           onPressed: _saving ? null : _save,

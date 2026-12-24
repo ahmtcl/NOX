@@ -119,9 +119,14 @@ class ProfileSetupController extends AsyncNotifier<ProfileSetupDraft> {
     ));
   }
 
-  Future<void> setPersonalAnswer(String answer) => _save(
+  Future<void> setAvatar(String avatar) => _save(
         (state.valueOrNull ?? const ProfileSetupDraft())
-            .copyWith(personalAnswer: answer),
+            .copyWith(avatar: avatar),
+      );
+
+  Future<void> setSentence(String sentence) => _save(
+        (state.valueOrNull ?? const ProfileSetupDraft())
+            .copyWith(sentence: sentence),
       );
 
   Future<void> setBirthDate(DateTime birthDate) => _save(

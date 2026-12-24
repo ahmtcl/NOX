@@ -28,7 +28,7 @@ Widget _localizedApp(Widget child) => MaterialApp(
     );
 
 void main() {
-  testWidgets('splash renders the NOX brand overlay', (tester) async {
+  testWidgets('splash shows the NOX mark', (tester) async {
     final store = _MemoryStore();
     await tester.pumpWidget(
       ProviderScope(
@@ -43,16 +43,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName ==
-                'assets/branding/nox_brand_overlay.png',
-      ),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel('NOX'), findsOneWidget);
   });
 
   testWidgets('onboarding advances to the next message', (tester) async {

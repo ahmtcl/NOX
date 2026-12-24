@@ -5,10 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_eyes.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
 import '../../onboarding/application/onboarding_providers.dart';
-import 'welcome_page.dart';
 
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({
@@ -61,21 +62,10 @@ class _SplashPageState extends ConsumerState<SplashPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: WelcomePage.cream,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            const WelcomeBackground(),
-            Center(
-              child: FractionallySizedBox(
-                widthFactor: .72,
-                child: Image.asset(
-                  'assets/branding/nox_brand_overlay.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-          ],
+        backgroundColor: NoxPalette.tomato,
+        body: const Center(
+          child: SizedBox.square(
+              dimension: 190, child: NoxEyes(semanticsLabel: 'NOX')),
         ),
       ),
     );

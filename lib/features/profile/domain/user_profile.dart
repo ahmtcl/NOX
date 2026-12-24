@@ -62,12 +62,21 @@ class UserProfile {
     this.travelStyles,
     this.connectionValues,
     this.personalAnswer,
+    this.sentence,
+    this.avatar,
     this.createdAt,
     this.updatedAt,
   });
 
   final String uid;
   final String? displayName, bio, city, gender, personalAnswer;
+
+  /// Written for everyone: it is the member's card in discovery. The older
+  /// [personalAnswer] stays private until the reveal.
+  final String? sentence;
+
+  /// Character that stands in for the member until the reveal.
+  final String? avatar;
   final DateTime? birthDate, createdAt, updatedAt;
   final int? age;
   final List<String>? photoUrls,
@@ -106,6 +115,8 @@ class UserProfile {
         personalAnswer: draft.personalAnswer.trim().isEmpty
             ? null
             : draft.personalAnswer.trim(),
+        sentence: draft.sentence.trim().isEmpty ? null : draft.sentence.trim(),
+        avatar: draft.avatar,
       );
 
   Map<String, Object?> toFirestore() => {
@@ -131,6 +142,8 @@ class UserProfile {
         if (travelStyles != null) 'travelStyles': travelStyles,
         if (connectionValues != null) 'connectionValues': connectionValues,
         if (personalAnswer != null) 'personalAnswer': personalAnswer,
+        if (sentence != null) 'sentence': sentence,
+        if (avatar != null) 'avatar': avatar,
       };
 
   factory UserProfile.fromFirestore(Map<String, dynamic> data) => UserProfile(
@@ -154,6 +167,8 @@ class UserProfile {
         travelStyles: _strings(data['travelStyles']),
         connectionValues: _strings(data['connectionValues']),
         personalAnswer: data['personalAnswer'] as String?,
+        sentence: data['sentence'] as String?,
+        avatar: data['avatar'] as String?,
         createdAt: _date(data['createdAt']),
         updatedAt: _date(data['updatedAt']),
       );

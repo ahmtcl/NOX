@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
-import '../../splash/presentation/welcome_page.dart';
 import '../application/discovery_controller.dart';
 import '../domain/common_ground.dart';
 
@@ -10,20 +11,26 @@ import '../domain/common_ground.dart';
 class InterestCategoriesPage extends ConsumerWidget {
   const InterestCategoriesPage({super.key});
   static final categories = interestCategories.keys.toList();
+  static const _looks = <String, (IconData, NoxTone)>{
+    'Seyahat': (Icons.flight_takeoff_rounded, NoxTone.cobalt),
+    'Sanat': (Icons.palette_outlined, NoxTone.tomato),
+    'Müzik': (Icons.headphones_rounded, NoxTone.lilac),
+    'Doğa': (Icons.forest_outlined, NoxTone.forest),
+    'Film': (Icons.movie_outlined, NoxTone.pink),
+    'Kitap': (Icons.menu_book_rounded, NoxTone.lime),
+    'Spor': (Icons.directions_run_rounded, NoxTone.tomato),
+    'Yemek': (Icons.restaurant_rounded, NoxTone.lilac),
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(discoveryInterestProvider);
     return OpeningTheme(
         child: Scaffold(
-      appBar: AppBar(
-          backgroundColor: WelcomePage.cream,
-          foregroundColor: WelcomePage.navy,
-          title: const Text('İlgi Alanları',
-              style: TextStyle(fontFamily: 'serif'))),
+      appBar: AppBar(title: const Text('İlgi Alanları')),
       body: SafeArea(
           child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         child: Center(
             child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
@@ -35,7 +42,8 @@ class InterestCategoriesPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                      'Bir ilgi alanı seç, Keşfet’te o ilgiyi paylaşan kişileri gör.'),
+                      'Bir ilgi alanı seç, Keşfet’te o ilgiyi paylaşan kişileri gör.',
+                      style: TextStyle(color: NoxPalette.muted, height: 1.45)),
                   const SizedBox(height: 16),
                   Wrap(spacing: 12, runSpacing: 12, children: [
                     for (final category in categories)
@@ -44,8 +52,9 @@ class InterestCategoriesPage extends ConsumerWidget {
                           child: Semantics(
                             button: true,
                             selected: category == selected,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
+                            child: NoxSlab(
+                              tone: _looks[category]?.$2 ?? NoxTone.lilac,
+                              padding: const EdgeInsets.all(18),
                               onTap: () {
                                 ref
                                     .read(discoveryInterestProvider.notifier)
@@ -55,21 +64,27 @@ class InterestCategoriesPage extends ConsumerWidget {
                                     : category;
                                 Navigator.of(context).maybePop();
                               },
-                              child: Container(
-                                constraints:
-                                    const BoxConstraints(minHeight: 120),
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                    color: const Color(0xFFEDE9F1),
-                                    border: Border.all(
-                                        color: category == selected
-                                            ? WelcomePage.navy
-                                            : Colors.transparent),
-                                    borderRadius: BorderRadius.circular(16)),
-                                child: Text(category,
-                                    style: const TextStyle(
-                                        color: WelcomePage.navy, fontSize: 18)),
-                              ),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Icon(
+                                              _looks[category]?.$1 ??
+                                                  Icons.interests_outlined,
+                                              size: 30),
+                                          if (category == selected)
+                                            const Icon(
+                                                Icons.check_circle_rounded,
+                                                size: 22),
+                                        ]),
+                                    const SizedBox(height: 34),
+                                    Text(category,
+                                        style: NoxType.display(25,
+                                            color: _looks[category]?.$2.ink)),
+                                  ]),
                             ),
                           )),
                   ])

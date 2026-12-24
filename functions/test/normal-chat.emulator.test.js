@@ -84,12 +84,18 @@ before(async () => {
     connectAuthEmulator(userAuth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, {disableWarnings: true});
     await signInWithEmailAndPassword(userAuth, `${uid}@test.invalid`, 'EmulatorPass123!');
     tokens[uid] = await userAuth.currentUser.getIdToken();
-    const userDb = getFirestore(app), [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
-    connectFirestoreEmulator(userDb, host, Number(port));
-    clients[uid] = {app, db: userDb};
+    clients[uid] = {app};
   }
 });
 beforeEach(async () => {
+  // The wipe below bypasses the SDK, whose cache would otherwise carry the
+  // previous test's messages into this one and stall its listeners.
+  const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
+  for (const client of Object.values(clients)) {
+    if (client.db) await terminate(client.db);
+    client.db = getFirestore(client.app);
+    connectFirestoreEmulator(client.db, host, Number(port));
+  }
   const r = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
   assert.equal(r.status, 200);
   await db.doc('serverSecurity/normalChat').set({canonicalBlocksReady: true});

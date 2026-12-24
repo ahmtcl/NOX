@@ -25,9 +25,14 @@ service cloud.firestore {
     function validText(data, key, limit) {
       return !(key in data) || (data[key] is string && data[key].size() <= limit);
     }
+    // Same list as member_avatar.dart and functions/reveal.js.
+    function validAvatar(data) {
+      return !('avatar' in data) || data.avatar in ['cloud', 'star', 'moon', 'sun', 'ghost', 'cat', 'owl', 'mushroom', 'cactus', 'robot', 'frog', 'flame'];
+    }
     function validIdentity(data) {
       return validText(data, 'displayName', 40) && validText(data, 'city', 60)
         && validText(data, 'bio', 500) && validText(data, 'personalAnswer', 500)
+        && validText(data, 'sentence', 100) && validAvatar(data)
         && (!('gender' in data) || data.gender in ['woman', 'man', 'nonbinary']);
     }
     function validPreferences(data) {
@@ -85,7 +90,7 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow read: if self(uid);
       allow create: if self(uid)
-        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'gender', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
+        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'gender', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'sentence', 'avatar', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == uid
         && 'birthDate' in request.resource.data
         && validPhotos(request.resource.data)
@@ -99,7 +104,7 @@ service cloud.firestore {
         // Once recorded, a birth date cannot be changed by the client.
         && (!('birthDate' in resource.data)
           || request.resource.data.birthDate == resource.data.birthDate)
-        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'gender', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'createdAt', 'updatedAt'])
+        && onlyKeys(['uid', 'displayName', 'bio', 'birthDate', 'age', 'gender', 'city', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'attractionPreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'weekendStyles', 'musicPreferences', 'travelStyles', 'connectionValues', 'personalAnswer', 'sentence', 'avatar', 'createdAt', 'updatedAt'])
         && request.resource.data.uid == uid && resource.data.uid == uid
         && immutableCreated();
       allow delete: if false;
@@ -117,8 +122,10 @@ service cloud.firestore {
       // anonymous allowlist through the authenticated backend.
       allow read: if self(uid);
       allow create, update: if self(uid)
-        && onlyKeys(['uid', 'displayName', 'age', 'city', 'bio', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'musicPreferences', 'travelStyles', 'connectionValues', 'discoveryEnabled', 'updatedAt'])
+        && onlyKeys(['uid', 'displayName', 'age', 'city', 'bio', 'sentence', 'avatar', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'musicPreferences', 'travelStyles', 'connectionValues', 'discoveryEnabled', 'updatedAt'])
         && request.resource.data.uid == uid
+        && validText(request.resource.data, 'sentence', 100)
+        && validAvatar(request.resource.data)
         && validAgeFields(request.resource.data)
         // Only a profile with a recorded adult birth date may be discoverable.
         && (request.resource.data.get('discoveryEnabled', false) != true

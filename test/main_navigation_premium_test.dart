@@ -29,7 +29,6 @@ import 'package:nox/features/discovery/presentation/incoming_interests_page.dart
 import 'package:nox/features/discovery/presentation/interest_categories_page.dart';
 import 'package:nox/features/match/presentation/match_page.dart';
 import 'package:nox/features/premium/presentation/premium_page.dart';
-import 'package:nox/features/splash/presentation/welcome_page.dart';
 import 'personal_profile_test.dart' as profile;
 import 'hidden_chat_flow_test.dart' as hidden;
 import 'package:nox/features/discovery/domain/discovery_session.dart';
@@ -156,14 +155,10 @@ Future<void> tab(WidgetTester t, String label) async {
 void main() {
   for (final small in [false, true]) {
     testWidgets(
-        'light incoming gate preserves Premium access and route at scale $small',
+        'incoming gate preserves Premium access and route at scale $small',
         (t) async {
       final c = await open(t, path: '/discovery/interests', small: small);
       await t.pumpAndSettle();
-      final appBar = t.widget<AppBar>(find.byType(AppBar));
-      expect(appBar.backgroundColor, WelcomePage.cream);
-      expect(appBar.foregroundColor, WelcomePage.navy);
-      expect((appBar.title as Text).style!.fontFamily, 'serif');
       expect(find.byType(ListTile), findsNothing);
       final button = find.widgetWithText(FilledButton, "Premium'u Keşfet");
       await t.ensureVisible(button);
@@ -174,7 +169,7 @@ void main() {
               .style!
               .backgroundColor!
               .resolve({}),
-          WelcomePage.navy);
+          NoxPalette.text);
       expect(c.read(premiumStateProvider), false);
       expect(t.takeException(), isNull);
       await t.tap(button);
@@ -183,12 +178,12 @@ void main() {
       expect(c.read(premiumStateProvider), false);
     });
   }
-  testWidgets(
-      'Discovery room shortcut highlights room tab and back returns Discovery',
+  testWidgets('Discovery room tab is highlighted and back returns Discovery',
       (t) async {
     final c = await open(t);
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Keşif Odası'));
+    await t.tap(find.descendant(
+        of: find.byKey(nav), matching: find.text('Keşif Odası')));
     await t.pumpAndSettle();
     expect(path(c), '/discovery/room');
     expect(find.byType(DiscoveryRoomPage), findsOneWidget);
@@ -206,8 +201,10 @@ void main() {
       (t) async {
     final c = await open(t, candidate: true);
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Özel İlgi'));
-    await t.tap(find.text('Özel İlgi'));
+    await Scrollable.ensureVisible(t.element(find.byTooltip('Özel İlgi')),
+        alignment: .5);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Özel İlgi'));
     await t.pumpAndSettle();
     await t.tap(find.text("Premium'u Keşfet"));
     await t.pumpAndSettle();
@@ -219,6 +216,10 @@ void main() {
       'profile Premium entry opens standalone page and back restores profile',
       (t) async {
     final c = await open(t, path: '/profile');
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Premium'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Premium'));
     await t.pumpAndSettle();
     await t.tap(find.text('Premium'));
     await t.pumpAndSettle();
@@ -311,7 +312,10 @@ void main() {
       (t) async {
     final c = await open(t, path: '/profile');
     await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Profilini Düzenle'), 200,
+        scrollable: find.byType(Scrollable).first);
     await t.ensureVisible(find.text('Profilini Düzenle'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Profilini Düzenle'));
     await t.pumpAndSettle();
     expect(path(c), '/profile/edit');
@@ -384,7 +388,7 @@ void main() {
       (t) async {
     final c = await open(t);
     await t.pumpAndSettle();
-    await t.tap(find.text('İlgi Alanları'));
+    await t.tap(find.byTooltip('İlgi Alanları'));
     await t.pumpAndSettle();
     expect(find.byType(InterestCategoriesPage), findsOneWidget);
     expect(find.byKey(nav), findsNothing);
@@ -416,9 +420,11 @@ void main() {
       final c = await open(t, path: '/premium', premium: active);
       await t.pumpAndSettle();
       expect(find.text(active ? 'Etkin' : 'Etkin değil'), findsOneWidget);
-      expect(
-          find.text('Özel İlgi\nGelen ilgileri görüntüleme'), findsOneWidget);
-      expect(find.textContaining('henüz satışta değil'), findsOneWidget);
+      expect(find.text('Özel İlgi'), findsOneWidget);
+      expect(find.text('Gelen ilgileri görüntüleme'), findsOneWidget);
+      await t.scrollUntilVisible(
+          find.textContaining('henüz satışta değil'), 100,
+          scrollable: find.byType(Scrollable).first);
       expect(find.text('Satın al'), findsNothing);
       expect(find.text('Premium’a Geç'), findsNothing);
       expect(find.byType(Image), findsNothing);

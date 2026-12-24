@@ -2,6 +2,6 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/nox_splash_background" />
     <item android:width="200dp" android:height="200dp" android:gravity="center">
-        <bitmap android:src="@drawable/nox_brand_overlay" android:gravity="fill" />
+        <bitmap android:src="@drawable/nox_eyes" android:gravity="fill" />
     </item>
 </layer-list>

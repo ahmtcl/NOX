@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
-import '../../splash/presentation/welcome_page.dart';
+import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_ui.dart';
+import '../../match/presentation/match_celebration.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../interest/application/interest_controller.dart';
@@ -12,9 +17,12 @@ import '../../interest/domain/interest_repository.dart';
 import '../../match/domain/match.dart';
 import '../application/discovery_controller.dart';
 import '../../profile/application/personal_profile_provider.dart';
+import '../../profile/domain/user_profile.dart';
 import '../domain/anonymous_alias.dart';
 import '../domain/common_ground.dart';
+import '../domain/member_guess.dart';
 import '../domain/public_profile.dart';
+import 'member_poster.dart';
 import 'public_profile_detail_page.dart';
 
 class DiscoveryPage extends StatelessWidget {
@@ -24,6 +32,7 @@ class DiscoveryPage extends StatelessWidget {
       const OpeningTheme(child: _DiscoveryContent());
 }
 
+/// One person at a time: their character and their sentence.
 class _DiscoveryContent extends ConsumerWidget {
   const _DiscoveryContent();
   @override
@@ -35,174 +44,111 @@ class _DiscoveryContent extends ConsumerWidget {
         ? const AsyncData<IncomingInterestSummary>(IncomingInterestSummary())
         : ref.watch(incomingInterestSummaryProvider(uid));
     final isPremium = ref.watch(premiumStateProvider);
-    final titleStyle = Theme.of(context)
-        .textTheme
-        .titleLarge!
-        .copyWith(fontFamily: NoxTypography.editorial, color: WelcomePage.navy);
-    final titleWidth = (MediaQuery.sizeOf(context).width -
-            40 -
-            56 -
-            (Navigator.of(context).canPop() ? 56 : 0))
-        .clamp(1.0, double.infinity)
-        .toDouble();
     final interest = ref.watch(discoveryInterestProvider);
     final mine = ref.watch(personalProfileProvider).valueOrNull;
-    final titleSize = TextPainter(
-        text: TextSpan(text: l.discoveryTitle, style: titleStyle),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context))
-      ..layout(maxWidth: titleWidth);
+    final controller = ref.read(discoveryControllerProvider.notifier);
+
+    Widget quiet(List<Widget> children) => Column(children: [
+          SafeArea(
+              bottom: false,
+              child: _Header(
+                  color: NoxPalette.text,
+                  incoming: incoming,
+                  interest: interest,
+                  onIncoming: () => _openIncoming(context),
+                  onRetry: () => _retryIncoming(ref, uid))),
+          Expanded(
+              child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  children: children)),
+        ]);
+    final incomingCard = _IncomingInterestCard(
+        incoming: incoming,
+        isPremium: isPremium,
+        onRetry: () => _retryIncoming(ref, uid),
+        onCta: () => _openIncoming(context));
+
     return Scaffold(
-        appBar: AppBar(
-            titleSpacing: 20,
-            toolbarHeight:
-                (titleSize.height + 24).clamp(56.0, double.infinity).toDouble(),
-            backgroundColor: WelcomePage.cream,
-            foregroundColor: WelcomePage.navy,
-            title: Text(l.discoveryTitle,
-                style: titleStyle,
-                maxLines: titleSize.computeLineMetrics().length,
-                softWrap: true,
-                overflow: TextOverflow.visible),
-            actions: [
-              IconButton(
-                  onPressed: () => context.push('/discovery/room'),
-                  tooltip: 'Keşif Odası',
-                  icon: const Icon(Icons.forum_outlined))
-            ],
-            bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(56),
-                child: TextButton(
-                    onPressed: () => context.push('/discovery/categories'),
-                    child: const Text('İlgi Alanları')))),
-        body: DecoratedBox(
-            decoration: const BoxDecoration(color: WelcomePage.cream),
-            child: SafeArea(
-                child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: state.when(
-                      loading: () => ListView(children: [
-                        _IncomingInterestCard(
-                            incoming: incoming,
-                            isPremium: isPremium,
-                            onRetry: () => _retryIncoming(ref, uid),
-                            onCta: () => _openIncoming(context)),
-                        const SizedBox(height: 18),
-                        const _Skeleton()
-                      ]),
-                      error: (_, __) => ListView(children: [
-                        _IncomingInterestCard(
-                            incoming: incoming,
-                            isPremium: isPremium,
-                            onRetry: () => _retryIncoming(ref, uid),
-                            onCta: () => _openIncoming(context)),
-                        const SizedBox(height: 24),
-                        _Message(
-                            l.discoveryError,
-                            null,
-                            l.profileRetry,
-                            () => ref
-                                .read(discoveryControllerProvider.notifier)
-                                .retry())
-                      ]),
-                      data: (all) {
-                        final items = interest == null
-                            ? all
-                            : all
-                                .where((p) => hasInterest(p, interest))
-                                .toList();
-                        final hasMore = ref
-                            .read(discoveryControllerProvider.notifier)
-                            .hasMore;
-                        return items.isEmpty
-                            ? ListView(children: [
-                                _IncomingInterestCard(
-                                    incoming: incoming,
-                                    isPremium: isPremium,
-                                    onRetry: () => _retryIncoming(ref, uid),
-                                    onCta: () => _openIncoming(context)),
-                                if (interest != null) _InterestChip(interest),
-                                const SizedBox(height: 24),
-                                // An empty filter may still have people ahead.
-                                if (hasMore)
-                                  _Message(
-                                      l.discoveryEmpty,
-                                      null,
-                                      l.discoveryLoadMore,
-                                      () => ref
-                                          .read(discoveryControllerProvider
-                                              .notifier)
-                                          .loadMore())
-                                else
-                                  _Message(
-                                      l.discoveryEmpty,
-                                      l.discoveryEmptyBody,
-                                      l.profileRetry,
-                                      () => ref
-                                          .read(discoveryControllerProvider
-                                              .notifier)
-                                          .retry())
-                              ])
-                            : ListView(children: [
-                                _IncomingInterestCard(
-                                    incoming: incoming,
-                                    isPremium: isPremium,
-                                    onRetry: () => _retryIncoming(ref, uid),
-                                    onCta: () => _openIncoming(context)),
-                                if (interest != null) _InterestChip(interest),
-                                const SizedBox(height: 18),
-                                for (final item in items)
-                                  Padding(
-                                      padding:
-                                          const EdgeInsets.only(bottom: 16),
-                                      child: _Card(
-                                        item,
-                                        common: commonGround(mine, item),
-                                        onPass: () => _sendInteraction(context,
-                                            ref, item, InteractionType.pass),
-                                        onLike: () => _sendInteraction(context,
-                                            ref, item, InteractionType.like),
-                                        onSpecialInterest: () =>
-                                            _handleSpecialInterest(
-                                                context, ref, item),
-                                      )),
-                                if (hasMore)
-                                  TextButton(
-                                      onPressed: () => ref
-                                          .read(discoveryControllerProvider
-                                              .notifier)
-                                          .loadMore(),
-                                      child: Text(l.discoveryLoadMore)),
-                              ]);
-                      },
-                    )))));
+        body: state.when(
+      loading: () => quiet(const [SizedBox(height: 8), _Skeleton()]),
+      error: (_, __) => quiet([
+        _Message(l.discoveryError, null, l.profileRetry, controller.retry),
+        incomingCard
+      ]),
+      data: (all) {
+        final items = interest == null
+            ? all
+            : all.where((p) => hasInterest(p, interest)).toList();
+        if (items.isEmpty) {
+          return quiet([
+            // An empty filter may still have people ahead.
+            controller.hasMore
+                ? _Message(l.discoveryEmpty, null, l.discoveryLoadMore,
+                    controller.loadMore)
+                : _Message(l.discoveryEmpty, l.discoveryEmptyBody,
+                    l.profileRetry, controller.retry),
+            incomingCard
+          ]);
+        }
+        final person = items.first;
+        return _Deck(
+          person: person,
+          next: items.length > 1 ? items[1] : null,
+          mine: mine,
+          header: (color) => _Header(
+              color: color,
+              incoming: incoming,
+              interest: interest,
+              onIncoming: () => _openIncoming(context),
+              onRetry: () => _retryIncoming(ref, uid)),
+          onPass: () =>
+              _sendInteraction(context, ref, person, InteractionType.pass),
+          onLike: () =>
+              _sendInteraction(context, ref, person, InteractionType.like),
+          onSpecialInterest: () => _handleSpecialInterest(context, ref, person),
+        );
+      },
+    ));
   }
 
   void _retryIncoming(WidgetRef ref, String? uid) {
     if (uid != null) ref.invalidate(incomingInterestSummaryProvider(uid));
   }
 
+  /// Drops an answered person and quietly fetches more before the deck ends.
+  void _advance(WidgetRef ref, String uid) {
+    final controller = ref.read(discoveryControllerProvider.notifier)
+      ..removeProfile(uid);
+    final left = ref.read(discoveryControllerProvider).valueOrNull?.length ?? 0;
+    if (left < 3 && controller.hasMore) {
+      // A failed fetch leaves the "load more" button at the end of the deck.
+      controller.loadMore().catchError((Object _) {});
+    }
+  }
+
   void _openIncoming(BuildContext context) =>
       context.push('/discovery/interests');
 
-  Future<void> _sendInteraction(BuildContext context, WidgetRef ref,
+  /// Whether the answer reached the server.
+  Future<bool> _sendInteraction(BuildContext context, WidgetRef ref,
       PublicProfile profile, InteractionType type) async {
     final fromUid = ref.read(authControllerProvider).user?.id;
-    if (fromUid == null) return;
+    if (fromUid == null) return false;
     final result = await ref
         .read(interestControllerProvider.notifier)
         .sendWithMatch(
             Interaction(fromUid: fromUid, toUid: profile.uid, type: type));
     if (result.sent) {
-      ref.read(discoveryControllerProvider.notifier).removeProfile(profile.uid);
+      _advance(ref, profile.uid);
       if (result.createdMatch != null && context.mounted) {
-        _showMatchFeedback(context);
+        _showMatchFeedback(context, profile);
       }
     } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).discoveryError)),
       );
     }
+    return result.sent;
   }
 
   Future<void> _handleSpecialInterest(
@@ -212,9 +158,6 @@ class _DiscoveryContent extends ConsumerWidget {
       final sent = await showModalBottomSheet<bool>(
           context: context,
           isScrollControlled: true,
-          backgroundColor: WelcomePage.cream,
-          shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
           builder: (_) => _SpecialInterestReasonSheet(onSubmit: (reason) async {
                 final result =
                     await _submitSpecialInterest(ref, profile, reason);
@@ -223,7 +166,7 @@ class _DiscoveryContent extends ConsumerWidget {
               }));
       if (sent == true && context.mounted) {
         if (createdMatch != null) {
-          _showMatchFeedback(context);
+          _showMatchFeedback(context, profile);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(
@@ -235,9 +178,6 @@ class _DiscoveryContent extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     showModalBottomSheet<void>(
         context: context,
-        backgroundColor: WelcomePage.cream,
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (sheetContext) => Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -246,11 +186,11 @@ class _DiscoveryContent extends ConsumerWidget {
               const SizedBox(height: 12),
               Text(l.discoverySpecialInterestBody,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: WelcomePage.navy)),
+                  style: const TextStyle(color: NoxPalette.text)),
               const SizedBox(height: 8),
               Text(l.discoverySpecialInterestPremiumNote,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: WelcomePage.navy)),
+                  style: const TextStyle(color: NoxPalette.text)),
               const SizedBox(height: 24),
               SizedBox(
                   width: double.infinity,
@@ -277,34 +217,17 @@ class _DiscoveryContent extends ConsumerWidget {
             toUid: profile.uid,
             type: InteractionType.specialInterest,
             reason: reason));
-    if (result.sent) {
-      ref.read(discoveryControllerProvider.notifier).removeProfile(profile.uid);
-    }
+    if (result.sent) _advance(ref, profile.uid);
     return result;
   }
 
-  void _showMatchFeedback(BuildContext context) => showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final l = AppLocalizations.of(dialogContext);
-        return AlertDialog(
-          icon: const Icon(Icons.favorite_rounded, color: NoxColors.danger),
-          title: Text(l.matchFeedbackTitle, textAlign: TextAlign.center),
-          content: Text(l.matchFeedbackBody, textAlign: TextAlign.center),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            FilledButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  context.go('/matches');
-                },
-                child: Text(l.matchFeedbackViewMatches)),
-            TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(l.matchFeedbackContinue)),
-          ],
-        );
-      });
+  void _showMatchFeedback(BuildContext context, PublicProfile other) =>
+      showDialog<void>(
+          context: context,
+          builder: (_) => MatchCelebration(
+              otherUid: other.uid,
+              avatar: other.avatar,
+              onViewMatches: () => context.go('/matches')));
 }
 
 class _IncomingInterestCard extends StatelessWidget {
@@ -322,90 +245,68 @@ class _IncomingInterestCard extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return incoming.when(
         loading: () => const _IncomingInterestSkeleton(),
-        error: (_, __) => Semantics(
-            label:
+        error: (_, __) => _IncomingInterestSurface(
+            semantics:
                 '${l.discoveryIncomingTitle}. ${l.discoveryIncomingUnavailable}',
-            child: _IncomingInterestSurface(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(l.discoveryIncomingTitle,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Text(l.discoveryIncomingUnavailable,
-                      style: const TextStyle(color: WelcomePage.navy)),
-                  const SizedBox(height: 8),
-                  TextButton(
-                      onPressed: onRetry, child: Text(l.discoveryIncomingRetry))
-                ]))),
-        data: (summary) => Semantics(
-            label: l.discoveryIncomingSemantic(
+            lines: [l.discoveryIncomingUnavailable],
+            action: l.discoveryIncomingRetry,
+            onAction: onRetry),
+        data: (summary) => _IncomingInterestSurface(
+            semantics: l.discoveryIncomingSemantic(
                 summary.likes, summary.specialInterests, summary.isEmpty),
-            child: _IncomingInterestSurface(
-                child: summary.isEmpty
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                            Text(l.discoveryIncomingTitle,
-                                style: Theme.of(context).textTheme.titleMedium),
-                            const SizedBox(height: 12),
-                            Text(l.discoveryIncomingEmptyTitle),
-                            const SizedBox(height: 4),
-                            Text(l.discoveryIncomingEmptyBody,
-                                style:
-                                    const TextStyle(color: WelcomePage.navy)),
-                            const SizedBox(height: 12),
-                            _IncomingCta(
-                                label: l.discoveryIncomingContinue,
-                                onPressed: onCta)
-                          ])
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                            Text(l.discoveryIncomingTitle,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
-                                    ?.copyWith(
-                                        fontFamily: NoxTypography.editorial,
-                                        fontWeight: FontWeight.w400)),
-                            const SizedBox(height: 12),
-                            Text(l.discoveryIncomingLikes(summary.likes)),
-                            if (summary.specialInterests > 0) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                  l.discoveryIncomingSpecialInterests(
-                                      summary.specialInterests),
-                                  style:
-                                      const TextStyle(color: WelcomePage.navy))
-                            ],
-                            const SizedBox(height: 12),
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: _IncomingCta(
-                                    label: isPremium
-                                        ? l.discoveryIncomingViewPremium
-                                        : l.discoveryIncomingView,
-                                    onPressed: onCta))
-                          ]))));
+            lines: summary.isEmpty
+                ? [l.discoveryIncomingEmptyTitle, l.discoveryIncomingEmptyBody]
+                : [
+                    l.discoveryIncomingLikes(summary.likes),
+                    if (summary.specialInterests > 0)
+                      l.discoveryIncomingSpecialInterests(
+                          summary.specialInterests)
+                  ],
+            action: summary.isEmpty
+                ? l.discoveryIncomingContinue
+                : isPremium
+                    ? l.discoveryIncomingViewPremium
+                    : l.discoveryIncomingView,
+            onAction: onCta));
   }
 }
 
 class _IncomingInterestSurface extends StatelessWidget {
-  const _IncomingInterestSurface({required this.child});
-  final Widget child;
+  const _IncomingInterestSurface(
+      {required this.semantics,
+      required this.lines,
+      required this.action,
+      required this.onAction});
+  final String semantics, action;
+  final List<String> lines;
+  final VoidCallback onAction;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-      decoration: BoxDecoration(
-          color: WelcomePage.cream,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: WelcomePage.navy.withValues(alpha: .32)),
-          boxShadow: [
-            BoxShadow(
-                color: WelcomePage.navy.withValues(alpha: .12), blurRadius: 18)
-          ]),
-      child: Padding(padding: const EdgeInsets.all(18), child: child));
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Semantics(
+        label: semantics,
+        child: Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: NoxSlab(
+                tone: NoxTone.pink,
+                child: Builder(
+                    builder: (context) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(l.discoveryIncomingTitle,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall),
+                              for (final line in lines)
+                                Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Text(line)),
+                              const SizedBox(height: 16),
+                              FilledButton(
+                                  onPressed: onAction, child: Text(action)),
+                            ])))));
+  }
 }
 
 class _IncomingInterestSkeleton extends StatelessWidget {
@@ -414,166 +315,602 @@ class _IncomingInterestSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
       label: AppLocalizations.of(context).discoveryIncomingTitle,
-      child: _IncomingInterestSurface(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-            height: 18,
-            width: 140,
-            decoration: BoxDecoration(
-                color: const Color(0xFFEDE9F1),
-                borderRadius: BorderRadius.circular(8))),
-        const SizedBox(height: 14),
-        Container(
-            height: 14,
-            width: 210,
-            decoration: BoxDecoration(
-                color: const Color(0xFFEDE9F1),
-                borderRadius: BorderRadius.circular(8))),
-        const SizedBox(height: 8),
-        Container(
-            height: 14,
-            width: 170,
-            decoration: BoxDecoration(
-                color: const Color(0xFFEDE9F1),
-                borderRadius: BorderRadius.circular(8)))
-      ])));
+      child: const NoxCard(child: SizedBox(height: 110)));
 }
 
-class _IncomingCta extends StatelessWidget {
-  const _IncomingCta({required this.label, required this.onPressed});
-  final String label;
-  final VoidCallback onPressed;
+/// Name of the app, who is waiting for an answer, and the interest filter.
+class _Header extends ConsumerWidget {
+  const _Header(
+      {required this.color,
+      required this.incoming,
+      required this.interest,
+      required this.onIncoming,
+      required this.onRetry});
+  final Color color;
+  final AsyncValue<IncomingInterestSummary> incoming;
+  final String? interest;
+  final VoidCallback onIncoming, onRetry;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-      height: 48, child: TextButton(onPressed: onPressed, child: Text(label)));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final summary = incoming.valueOrNull;
+    final waiting =
+        summary == null ? 0 : summary.likes + summary.specialInterests;
+    final failed = incoming.hasError;
+    final style = NoxType.style(800, size: 16, color: color);
+    return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
+            child: Row(children: [
+              Expanded(
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      heightFactor: 1,
+                      child: interest == null
+                          ? Text('NOX',
+                              style: NoxType.style(900,
+                                  width: 125, size: 22, color: color))
+                          : InputChip(
+                              backgroundColor: color,
+                              labelStyle: NoxType.style(700,
+                                  size: 15,
+                                  color: ThemeData.estimateBrightnessForColor(
+                                              color) ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : NoxPalette.ground),
+                              deleteIconColor:
+                                  ThemeData.estimateBrightnessForColor(color) ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : NoxPalette.ground,
+                              label: Text(interest!),
+                              deleteButtonTooltipMessage: 'Filtreyi kaldır',
+                              onDeleted: () => ref
+                                  .read(discoveryInterestProvider.notifier)
+                                  .state = null))),
+              if (failed || waiting > 0)
+                Tooltip(
+                    message: failed
+                        ? l.discoveryIncomingRetry
+                        : l.discoveryIncomingTitle,
+                    excludeFromSemantics: true,
+                    child: Semantics(
+                        label: failed
+                            ? l.discoveryIncomingUnavailable
+                            : l.discoveryIncomingSemantic(summary!.likes,
+                                summary.specialInterests, summary.isEmpty),
+                        child: TextButton.icon(
+                            style: TextButton.styleFrom(
+                                foregroundColor: color,
+                                backgroundColor: color.withValues(alpha: .12),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16)),
+                            onPressed: failed ? onRetry : onIncoming,
+                            icon: Icon(
+                                failed
+                                    ? Icons.refresh_rounded
+                                    : Icons.favorite_rounded,
+                                size: 20),
+                            label: ExcludeSemantics(
+                                child: Text(failed ? '' : '$waiting',
+                                    style: style))))),
+              IconButton(
+                  onPressed: () => context.push('/discovery/categories'),
+                  tooltip: 'İlgi Alanları',
+                  color: color,
+                  isSelected: interest != null,
+                  selectedIcon: Icon(Icons.filter_alt_rounded, color: color),
+                  icon: Icon(Icons.tune_rounded, color: color)),
+            ])));
+  }
 }
 
-class _InterestChip extends ConsumerWidget {
-  const _InterestChip(this.interest);
-  final String interest;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Align(
-          alignment: Alignment.centerLeft,
-          child: InputChip(
-              label: Text(interest),
-              deleteButtonTooltipMessage: 'Filtreyi kaldır',
-              onDeleted: () =>
-                  ref.read(discoveryInterestProvider.notifier).state = null)));
-}
-
-class _Card extends StatelessWidget {
-  const _Card(this.profile,
-      {required this.common,
+class _Deck extends StatefulWidget {
+  const _Deck(
+      {required this.person,
+      required this.next,
+      required this.mine,
+      required this.header,
       required this.onPass,
       required this.onLike,
       required this.onSpecialInterest});
-  final PublicProfile profile;
-  final List<String> common;
-  final VoidCallback onPass, onLike, onSpecialInterest;
+  final PublicProfile person;
+  final PublicProfile? next;
+  final UserProfile? mine;
+  final Widget Function(Color color) header;
+  final Future<bool> Function() onPass, onLike;
+  final VoidCallback onSpecialInterest;
+
+  static const _round = BorderRadius.vertical(bottom: Radius.circular(40));
+
+  @override
+  State<_Deck> createState() => _DeckState();
+}
+
+class _DeckState extends State<_Deck> {
+  /// Side the answered card leaves to: left for a pass, right for interest.
+  int _exit = -1;
+  bool _busy = false;
+
+  Future<bool> _answer(int side) async {
+    if (_busy) return false;
+    _busy = true;
+    _exit = side;
+    try {
+      return await (side < 0 ? widget.onPass() : widget.onLike());
+    } finally {
+      _busy = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final person = widget.person, next = widget.next;
+    final tone = noxToneOf(person.uid);
+    final still = MediaQuery.disableAnimationsOf(context);
+    final large = MediaQuery.textScalerOf(context).scale(10) > 14;
+    final actions = Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+        child: _Actions(
+            wrap: large,
+            onPass: () => _answer(-1),
+            onLike: () => _answer(1),
+            onSpecialInterest: () {
+              _exit = 1;
+              widget.onSpecialInterest();
+            }));
+    final cards = Padding(
+        padding: EdgeInsets.only(bottom: next == null ? 0 : 14),
+        child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+          if (next != null)
+            // The next person waits underneath and shows while dragging.
+            Positioned.fill(
+                bottom: -14,
+                child: ExcludeSemantics(
+                    child: IgnorePointer(
+                        child: RepaintBoundary(
+                            child: _PersonCard(
+                                key: ValueKey('next-${next.uid}'),
+                                profile: next,
+                                mine: widget.mine))))),
+          AnimatedSwitcher(
+              duration:
+                  still ? Duration.zero : const Duration(milliseconds: 460),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  // The answered card leaves on top of the next one.
+                  children: [if (current != null) current, ...previous]),
+              transitionBuilder: (child, animation) =>
+                  child.key == ValueKey(person.uid)
+                      ? child
+                      : IgnorePointer(
+                          child: AnimatedBuilder(
+                              animation: animation,
+                              builder: (context, child) {
+                                final gone = (1 - animation.value) * _exit;
+                                return FractionalTranslation(
+                                    translation: Offset(gone * 1.25, 0),
+                                    child: Transform.rotate(
+                                        angle: gone * .24,
+                                        alignment: Alignment.bottomCenter,
+                                        child: child));
+                              },
+                              child: child)),
+              child: _SwipeCard(
+                  key: ValueKey(person.uid),
+                  profile: person,
+                  mine: widget.mine,
+                  onSwipe: _answer)),
+          Align(
+              alignment: Alignment.topCenter,
+              child: SafeArea(bottom: false, child: widget.header(tone.ink))),
+        ]));
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+        value:
+            ThemeData.estimateBrightnessForColor(tone.slab) == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
+        child: Semantics(
+            label: l.discoveryTitle,
+            container: true,
+            explicitChildNodes: true,
+            child: LayoutBuilder(
+                builder: (context, box) => box.maxHeight < 540 || large
+                    // Short screens and large text scroll instead of squeezing.
+                    ? ListView(padding: EdgeInsets.zero, children: [
+                        SizedBox(
+                            height: math.max(
+                                large ? 860 : 500, box.maxHeight * .78),
+                            child: cards),
+                        actions
+                      ])
+                    : Column(children: [Expanded(child: cards), actions]))));
+  }
+}
+
+/// The top card follows the finger. Past the edge, letting go answers; a
+/// failed answer brings the card back.
+class _SwipeCard extends StatefulWidget {
+  const _SwipeCard(
+      {super.key,
+      required this.profile,
+      required this.mine,
+      required this.onSwipe});
+  final PublicProfile profile;
+  final UserProfile? mine;
+  final Future<bool> Function(int side) onSwipe;
+
+  @override
+  State<_SwipeCard> createState() => _SwipeCardState();
+}
+
+class _SwipeCardState extends State<_SwipeCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _offset =
+      AnimationController.unbounded(vsync: this, value: 0);
+  bool _sending = false;
+  String? _picked;
+
+  /// Share of the width that counts as an answer.
+  static const _threshold = .28;
+
+  @override
+  void dispose() {
+    _offset.dispose();
+    super.dispose();
+  }
+
+  Future<void> _release(double width, double velocity) async {
+    final x = _offset.value;
+    final flung = velocity.abs() > 800 && velocity.sign == x.sign;
+    if (x == 0 || (x.abs() < width * _threshold && !flung)) return _return();
+    _sending = true;
+    final sent = await widget.onSwipe(x < 0 ? -1 : 1);
+    if (!mounted) return;
+    _sending = false;
+    if (!sent) await _return();
+  }
+
+  Future<void> _return() async {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _offset.value = 0;
+      return;
+    }
+    await _offset
+        .animateTo(0,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic)
+        .orCancel
+        .catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final width = box.maxWidth;
+        return GestureDetector(
+            onHorizontalDragUpdate: (details) {
+              if (!_sending) _offset.value += details.primaryDelta ?? 0;
+            },
+            onHorizontalDragEnd: (details) {
+              if (!_sending) _release(width, details.primaryVelocity ?? 0);
+            },
+            onHorizontalDragCancel: () {
+              if (!_sending) _return();
+            },
+            child: AnimatedBuilder(
+                animation: _offset,
+                builder: (context, _) {
+                  final share = _offset.value / width;
+                  final pull = (share / _threshold).clamp(-1.0, 1.0);
+                  return Transform.translate(
+                      offset: Offset(_offset.value, 0),
+                      child: Transform.rotate(
+                          angle: share * .16,
+                          alignment: Alignment.bottomCenter,
+                          child: Stack(fit: StackFit.expand, children: [
+                            _PersonCard(
+                                profile: widget.profile,
+                                mine: widget.mine,
+                                gaze: pull,
+                                live: true,
+                                picked: _picked,
+                                onPick: (option) =>
+                                    setState(() => _picked = option)),
+                            if (pull != 0)
+                              Align(
+                                  alignment:
+                                      Alignment(pull > 0 ? -.82 : .82, -.58),
+                                  child: _Stamp(pull: pull)),
+                          ])));
+                }));
+      });
+}
+
+/// Says what letting go will do.
+class _Stamp extends StatelessWidget {
+  const _Stamp({required this.pull});
+  final double pull;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final like = pull > 0;
+    return ExcludeSemantics(
+        child: IgnorePointer(
+            child: Opacity(
+                opacity: pull.abs(),
+                child: Transform.rotate(
+                    angle: like ? -.14 : .14,
+                    child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 10),
+                        decoration: ShapeDecoration(
+                            color: like ? Colors.white : NoxPalette.ground,
+                            shape: const StadiumBorder()),
+                        child: Text(like ? l.discoveryLike : l.discoveryPass,
+                            textScaler: TextScaler.noScaling,
+                            style: NoxType.display(30,
+                                color: like
+                                    ? NoxPalette.ground
+                                    : Colors.white)))))));
+  }
+}
+
+class _PersonCard extends StatelessWidget {
+  const _PersonCard(
+      {super.key,
+      required this.profile,
+      required this.mine,
+      this.gaze = 0,
+      this.live = false,
+      this.picked,
+      this.onPick});
+  final PublicProfile profile;
+  final UserProfile? mine;
+  final double gaze;
+  final bool live;
+
+  /// The option the viewer guessed, if any.
+  final String? picked;
+  final ValueChanged<String>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final tone = noxToneOf(profile.uid);
     final alias = anonymousAlias(profile.uid, turkish: l.isTurkish);
-    return Semantics(
+    final text = memberPosterText(l, profile);
+    final common = commonGround(mine, profile).length;
+    final guess = guessAbout(profile);
+    final reasons = swipeReasons(mine, profile, guess);
+    void open() => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PublicProfileDetailPage(profile: profile)));
+    final person = Semantics(
         button: true,
-        label: l.discoverySemantic(alias, profile.age, profile.city,
-            (profile.personalityTraits ?? []).map(l.profileOption).toList()),
-        child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => PublicProfileDetailPage(profile: profile))),
-            borderRadius: BorderRadius.circular(26),
-            child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                    color: WelcomePage.cream,
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: const Color(0xFFE5DAD3))),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 12),
-                      Text(
-                          '$alias${profile.age == null ? '' : ', ${profile.age}'}',
-                          style: Theme.of(context).textTheme.titleLarge),
-                      if (profile.city != null)
-                        Text(profile.city!,
-                            style: const TextStyle(color: WelcomePage.navy)),
-                      const SizedBox(height: 12),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        for (final tag
-                            in (profile.personalityTraits ?? []).take(4))
-                          Chip(label: Text(l.profileOption(tag)))
-                      ]),
-                      if (common.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text('✦ ${l.discoveryCommonGround(common.length)}',
-                            style: Theme.of(context).textTheme.titleSmall),
-                        Text(common.take(5).map(l.profileOption).join(' · '),
-                            style: const TextStyle(color: WelcomePage.navy)),
-                      ],
-                      const SizedBox(height: 16),
-                      Wrap(
-                          alignment: WrapAlignment.spaceEvenly,
-                          spacing: 8,
-                          runSpacing: 16,
+        label: '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
+              if (common > 0) l.discoveryCommonGround(common)
+            ])}',
+        onTap: open,
+        excludeSemantics: true,
+        child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: open,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                      child: MemberFace(
+                          uid: profile.uid,
+                          avatar: profile.avatar,
+                          text: text,
+                          gaze: gaze,
+                          live: live,
+                          guessed: picked == null || guess == null
+                              ? null
+                              : picked == guess.answer)),
+                  const SizedBox(height: 14),
+                  MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.6,
+                      child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.end,
+                          spacing: 12,
+                          runSpacing: 4,
                           children: [
-                            _ActionButton(
-                                icon: Icons.close_rounded,
-                                label: l.discoveryPass,
-                                color: NoxColors.danger,
-                                onPressed: onPass),
-                            _ActionButton(
-                                icon: Icons.favorite_border_rounded,
-                                label: l.discoveryLike,
-                                color: WelcomePage.navy,
-                                onPressed: onLike),
-                            _ActionButton(
-                                icon: Icons.auto_awesome_rounded,
-                                label: l.discoverySpecialInterest,
-                                color: WelcomePage.navy,
-                                onPressed: onSpecialInterest)
-                          ])
+                            Text(
+                                '$alias${profile.age == null ? '' : ', ${profile.age}'}',
+                                style: NoxType.style(800,
+                                    width: 112,
+                                    size: 20,
+                                    height: 1.2,
+                                    color: tone.ink)),
+                            Text(
+                                [
+                                  if (profile.city != null) profile.city!,
+                                  if (common > 0)
+                                    l.discoveryCommonGround(common)
+                                ].join('\n'),
+                                style: NoxType.style(600,
+                                    size: 16, height: 1.3, color: tone.ink)),
+                          ])),
+                ])));
+    return NoxSlab(
+        tone: tone,
+        radius: _Deck._round,
+        padding: EdgeInsets.zero,
+        child: SafeArea(
+            bottom: false,
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 66, 20, 20),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: person),
+                      if (guess != null ||
+                          reasons.together != null ||
+                          reasons.apart != null) ...[
+                        const SizedBox(height: 14),
+                        MediaQuery.withClampedTextScaling(
+                            maxScaleFactor: 1.6,
+                            child: _GuessPanel(
+                                tone: tone,
+                                guess: guess,
+                                reasons: reasons,
+                                picked: picked,
+                                onPick: onPick)),
+                      ],
                     ]))));
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton(
-      {required this.icon,
-      required this.label,
-      required this.color,
-      required this.onPressed});
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onPressed;
+/// The character's question; a guess turns it into the answer and the reasons
+/// to swipe. Both sides share one height, so the card never jumps.
+class _GuessPanel extends StatelessWidget {
+  const _GuessPanel(
+      {required this.tone,
+      required this.guess,
+      required this.reasons,
+      required this.picked,
+      required this.onPick});
+  final NoxTone tone;
+  final MemberGuess? guess;
+  final SwipeReasons reasons;
+  final String? picked;
+  final ValueChanged<String>? onPick;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 76,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          IconButton.filledTonal(
-            onPressed: onPressed,
-            tooltip: label,
-            style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: color,
-                minimumSize: const Size(56, 56),
-                shape: const CircleBorder()),
-            icon: Icon(icon, size: 28),
-          ),
-          const SizedBox(height: 8),
-          GestureDetector(
-              onTap: onPressed,
-              child: Text(label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: WelcomePage.navy))),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final guess = this.guess;
+    final title = NoxType.style(800, size: 18, height: 1.15, color: tone.ink);
+    // Narrow phones keep each reason on one line, which leaves the face room.
+    final narrow = MediaQuery.sizeOf(context).width < 380;
+    final small = narrow ? 13.5 : 15.0;
+    final body = NoxType.style(600, size: small, height: 1.3, color: tone.ink);
+    final together = reasons.together, apart = reasons.apart;
+    Widget reason(String label, String text) => Padding(
+        padding: EdgeInsets.only(top: narrow ? 4 : 8),
+        child: Text.rich(TextSpan(children: [
+          TextSpan(
+              text: '$label  ',
+              style: NoxType.style(800, size: small, color: tone.punch)),
+          TextSpan(text: text),
+        ], style: body)));
+    final answer = Semantics(
+        liveRegion: picked != null,
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (guess != null) ...[
+                Text(picked == guess.answer ? l.guessRight : l.guessWrong,
+                    style: title),
+                const SizedBox(height: 4),
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: '${l.guessQuestion(guess.question.name)} '),
+                  TextSpan(
+                      text: l.profileOption(guess.answer),
+                      style: NoxType.style(900, size: small, color: tone.ink)),
+                ], style: body)),
+              ],
+              if (together != null)
+                reason(l.reasonTogether,
+                    l.reasonShared(together.$1.name, together.$2)),
+              if (apart != null)
+                reason(l.reasonApart,
+                    l.reasonDiffers(apart.$1.name, apart.$2, apart.$3)),
+            ]));
+    return DecoratedBox(
+        decoration: BoxDecoration(
+            color: tone.ink.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+            padding: EdgeInsets.all(narrow ? 12 : 15),
+            child: guess == null
+                ? answer
+                : IndexedStack(
+                    index: picked == null ? 0 : 1,
+                    alignment: Alignment.centerLeft,
+                    children: [
+                        Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l.guessQuestion(guess.question.name),
+                                  style: title),
+                              const SizedBox(height: 10),
+                              Wrap(spacing: 7, runSpacing: 7, children: [
+                                for (final option in guess.options)
+                                  FilledButton(
+                                      style: FilledButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 15),
+                                          backgroundColor: tone.ink,
+                                          foregroundColor: tone.slab,
+                                          textStyle:
+                                              NoxType.style(700, size: 15)),
+                                      onPressed: () => onPick?.call(option),
+                                      child: Text(l.profileOption(option)))
+                              ]),
+                            ]),
+                        answer,
+                      ])));
+  }
+}
+
+class _Actions extends StatelessWidget {
+  const _Actions(
+      {required this.wrap,
+      required this.onPass,
+      required this.onLike,
+      required this.onSpecialInterest});
+  final bool wrap;
+  final VoidCallback onPass, onLike, onSpecialInterest;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final like = FilledButton(
+        style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14)),
+        onPressed: onLike,
+        child: Text(l.discoveryLike, textAlign: TextAlign.center));
+    final pass =
+        OutlinedButton(onPressed: onPass, child: Text(l.discoveryPass));
+    final special = IconButton.filled(
+        onPressed: onSpecialInterest,
+        tooltip: l.discoverySpecialInterest,
+        style: IconButton.styleFrom(
+            fixedSize: const Size(58, 58),
+            backgroundColor: NoxPalette.lilac,
+            foregroundColor: NoxPalette.ground),
+        icon: const Icon(Icons.star_rounded, size: 28));
+    return wrap
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            like,
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: pass),
+              const SizedBox(width: 10),
+              special
+            ]),
+          ])
+        : Row(children: [
+            pass,
+            const SizedBox(width: 10),
+            Expanded(child: like),
+            const SizedBox(width: 10),
+            special,
+          ]);
+  }
 }
 
 class _SpecialInterestReasonSheet extends StatefulWidget {
@@ -628,7 +965,7 @@ class _SpecialInterestReasonSheetState
               const SizedBox(height: 8),
               Text(l.discoverySpecialInterestReasonBody,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: WelcomePage.navy)),
+                  style: const TextStyle(color: NoxPalette.text)),
               const SizedBox(height: 20),
               Wrap(spacing: 10, runSpacing: 10, children: [
                 for (final option in _reasons)
@@ -643,7 +980,6 @@ class _SpecialInterestReasonSheetState
               const SizedBox(height: 24),
               SizedBox(
                   width: double.infinity,
-                  height: 48,
                   child: FilledButton(
                       onPressed:
                           _selected == null || _submitting ? null : _submit,
@@ -676,57 +1012,39 @@ class _ReasonOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final color = selected ? WelcomePage.navy : WelcomePage.navy;
+    final color = selected ? NoxPalette.ground : NoxPalette.text;
     return Semantics(
         button: true,
         selected: selected,
         excludeSemantics: true,
         label: l.discoveryReasonSelectionSemantics(reason, selected),
-        child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: AnimatedContainer(
-                duration: Duration.zero,
-                constraints: const BoxConstraints(minHeight: 48),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                    color: selected
-                        ? WelcomePage.navy.withValues(alpha: .24)
-                        : const Color(0xFFEDE9F1),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                        color: selected
-                            ? WelcomePage.navy
-                            : color.withValues(alpha: .3)),
-                    boxShadow: selected
-                        ? [
-                            BoxShadow(
-                                color: WelcomePage.navy.withValues(alpha: .22),
-                                blurRadius: 14)
-                          ]
-                        : null),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(emoji),
-                  const SizedBox(width: 8),
-                  Text(l.discoverySpecialInterestReason(reason),
-                      style: TextStyle(color: color))
-                ]))));
+        child: Material(
+            color: selected ? NoxPalette.lilac : NoxPalette.raised,
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(emoji),
+                      const SizedBox(width: 8),
+                      Flexible(
+                          child: Text(l.discoverySpecialInterestReason(reason),
+                              style:
+                                  NoxType.style(600, size: 15, color: color)))
+                    ])))));
   }
 }
 
 class _Skeleton extends StatelessWidget {
   const _Skeleton();
   @override
-  Widget build(BuildContext context) => Column(children: [
-        for (var i = 0; i < 2; i++)
-          Container(
-              height: 330,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                  color: WelcomePage.cream,
-                  borderRadius: BorderRadius.circular(26)))
-      ]);
+  Widget build(BuildContext context) => Container(
+      height: 520,
+      decoration: BoxDecoration(
+          color: NoxPalette.card, borderRadius: BorderRadius.circular(40)));
 }
 
 class _Message extends StatelessWidget {
@@ -735,17 +1053,11 @@ class _Message extends StatelessWidget {
   final String? body;
   final VoidCallback onAction;
   @override
-  Widget build(BuildContext context) => Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.auto_awesome_outlined,
-            size: 44, color: WelcomePage.navy),
-        const SizedBox(height: 16),
-        Text(title, textAlign: TextAlign.center),
-        if (body != null)
-          Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(body!, textAlign: TextAlign.center)),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: onAction, child: Text(action))
-      ]));
+  Widget build(BuildContext context) => NoxStatus(
+      icon: Icons.explore_outlined,
+      title: title,
+      body: body,
+      actionLabel: action,
+      onAction: onAction,
+      primary: true);
 }

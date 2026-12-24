@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_avatar.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
+import '../../discovery/domain/member_sentence.dart';
 import '../application/personal_profile_provider.dart';
 import '../application/profile_setup_controller.dart';
 import '../domain/profile_setup_catalog.dart';
@@ -14,7 +18,6 @@ import '../domain/user_profile.dart';
 import 'birth_date_picker.dart';
 import 'personal_profile_page.dart';
 import 'profile_option_chips.dart';
-import '../../splash/presentation/welcome_page.dart';
 
 class ProfileEditPage extends ConsumerWidget {
   const ProfileEditPage({super.key});
@@ -57,10 +60,10 @@ class _Editor extends ConsumerStatefulWidget {
 
 class _EditorState extends ConsumerState<_Editor> {
   final _form = GlobalKey<FormState>();
-  late final TextEditingController _name, _city, _bio, _answer;
+  late final TextEditingController _name, _city, _bio, _answer, _sentence;
   late final List<Set<String>> _answers;
   DateTime? _birthDate;
-  String? _gender;
+  String? _gender, _avatar;
   bool _saving = false;
   String? _error;
   @override
@@ -71,13 +74,15 @@ class _EditorState extends ConsumerState<_Editor> {
     _city = TextEditingController(text: p.city ?? '');
     _bio = TextEditingController(text: p.bio ?? '');
     _answer = TextEditingController(text: p.personalAnswer ?? '');
+    _sentence = TextEditingController(text: p.sentence ?? '');
     _gender = p.gender;
+    _avatar = p.avatar;
     _answers = profileAnswers(p).map((a) => {...?a}).toList();
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _city, _bio, _answer]) {
+    for (final c in [_name, _city, _bio, _answer, _sentence]) {
       c.dispose();
     }
     super.dispose();
@@ -104,7 +109,10 @@ class _EditorState extends ConsumerState<_Editor> {
       'displayName': _name.text.trim(),
       'city': _city.text.trim(),
       'bio': _bio.text.trim(),
-      'personalAnswer': _answer.text.trim()
+      'sentence': _sentence.text.trim(),
+      if (_avatar != null) 'avatar': _avatar,
+      if (widget.profile.personalAnswer != null)
+        'personalAnswer': _answer.text.trim()
     });
     for (var i = 0; i < _answers.length; i++) {
       data[profileAnswerFields[i]] = _answers[i].toList()..sort();
@@ -139,6 +147,33 @@ class _EditorState extends ConsumerState<_Editor> {
           key: _form,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(l.avatarLabel, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(l.avatarHelp, style: const TextStyle(color: NoxPalette.muted)),
+            const SizedBox(height: 14),
+            NoxAvatarPicker(
+                uid: widget.profile.uid,
+                selected: _avatar,
+                label: l.avatarName,
+                onSelected:
+                    _saving ? null : (id) => setState(() => _avatar = id)),
+            const SizedBox(height: 24),
+            TextFormField(
+                key: const Key('profileSentenceField'),
+                controller: _sentence,
+                enabled: !_saving,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: maximumSentenceLength,
+                textCapitalization: TextCapitalization.sentences,
+                validator: (value) =>
+                    sentenceHasContact(value ?? '') ? l.sentenceContact : null,
+                decoration: InputDecoration(
+                    labelText: l.sentenceLabel,
+                    helperText: l.sentenceHelp,
+                    helperMaxLines: 3,
+                    errorMaxLines: 3)),
+            const SizedBox(height: 16),
             for (final field in [
               ('Ad', _name),
               ('Şehir', _city),
@@ -161,7 +196,8 @@ class _EditorState extends ConsumerState<_Editor> {
                   decoration: InputDecoration(labelText: field.$1)),
               const SizedBox(height: 16)
             ],
-            Text(l.profileGenderLabel),
+            Text(l.profileGenderLabel,
+                style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
             ProfileOptionChips(
                 options: profileGenders,
@@ -187,7 +223,7 @@ class _EditorState extends ConsumerState<_Editor> {
                   icon: const Icon(Icons.cake_outlined),
                   label: Text(_birthDate == null
                       ? l.profileBirthDatePick
-                      : MaterialLocalizations.of(context).formatMediumDate(
+                      : MaterialLocalizations.of(context).formatCompactDate(
                           DateTime(_birthDate!.year, _birthDate!.month,
                               _birthDate!.day)))),
               const SizedBox(height: 6),
@@ -195,78 +231,82 @@ class _EditorState extends ConsumerState<_Editor> {
               const SizedBox(height: 16),
             ],
             for (var i = 0; i < profileQuestions.length; i++) ...[
-              Text(l.profileQuestion(profileQuestions[i].question.name)),
-              const SizedBox(height: 8),
-              FormField<Set<String>>(
-                  validator: (_) {
-                    final q = profileQuestions[i];
-                    // Setup permits skipping; answered categories retain the same min/max limits.
-                    return _answers[i].isNotEmpty &&
-                            (_answers[i].length < q.minimum ||
-                                _answers[i].length > q.maximum)
-                        ? l.selectionHint(q.minimum, q.maximum)
-                        : null;
-                  },
-                  builder: (state) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(spacing: 8, runSpacing: 6, children: [
-                              for (final choice in profileQuestions[i].choices)
-                                FilterChip(
-                                    backgroundColor: WelcomePage.cream,
-                                    disabledColor: WelcomePage.cream,
-                                    selectedColor: const Color(0xFFEDE9F1),
-                                    checkmarkColor: WelcomePage.navy,
-                                    labelStyle: TextStyle(
-                                        color: WelcomePage.navy,
-                                        fontWeight:
-                                            _answers[i].contains(choice.id)
-                                                ? FontWeight.w600
-                                                : FontWeight.w400),
-                                    side: BorderSide(
-                                        color: _answers[i].contains(choice.id)
-                                            ? WelcomePage.navy
-                                            : const Color(0xFFE5DAD3)),
-                                    shape: const StadiumBorder(),
-                                    label: Text(l.profileOption(choice.id)),
-                                    selected: _answers[i].contains(choice.id),
-                                    onSelected: _saving
-                                        ? null
-                                        : (selected) {
-                                            if (selected &&
-                                                _answers[i].length >=
-                                                    profileQuestions[i].maximum)
-                                              return;
-                                            setState(() {
-                                              selected
-                                                  ? _answers[i].add(choice.id)
-                                                  : _answers[i]
-                                                      .remove(choice.id);
-                                            });
-                                            state.didChange(_answers[i]);
-                                          }),
-                            ]),
-                            if (state.hasError)
-                              Text(state.errorText!,
-                                  style: TextStyle(
-                                      color:
-                                          Theme.of(context).colorScheme.error)),
-                          ])),
-              const SizedBox(height: 24)
+              NoxCard(
+                  child: FormField<Set<String>>(
+                      validator: (_) {
+                        final q = profileQuestions[i];
+                        // Setup permits skipping; answered categories retain the same min/max limits.
+                        return _answers[i].isNotEmpty &&
+                                (_answers[i].length < q.minimum ||
+                                    _answers[i].length > q.maximum)
+                            ? l.selectionHint(q.minimum, q.maximum)
+                            : null;
+                      },
+                      builder: (state) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                    l.profileQuestion(
+                                        profileQuestions[i].question.name),
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall),
+                                const SizedBox(height: 10),
+                                Wrap(spacing: 8, runSpacing: 6, children: [
+                                  for (final choice
+                                      in profileQuestions[i].choices)
+                                    FilterChip(
+                                        labelStyle: NoxType.style(600,
+                                            size: 15,
+                                            color:
+                                                _answers[i].contains(choice.id)
+                                                    ? NoxPalette.ground
+                                                    : NoxPalette.text),
+                                        label: Text(l.profileOption(choice.id)),
+                                        selected:
+                                            _answers[i].contains(choice.id),
+                                        onSelected: _saving
+                                            ? null
+                                            : (selected) {
+                                                if (selected &&
+                                                    _answers[i].length >=
+                                                        profileQuestions[i]
+                                                            .maximum) return;
+                                                setState(() {
+                                                  selected
+                                                      ? _answers[i]
+                                                          .add(choice.id)
+                                                      : _answers[i]
+                                                          .remove(choice.id);
+                                                });
+                                                state.didChange(_answers[i]);
+                                              }),
+                                ]),
+                                if (state.hasError)
+                                  Text(state.errorText!,
+                                      style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error)),
+                              ]))),
+              const SizedBox(height: 14)
             ],
-            TextFormField(
-                controller: _answer,
-                enabled: !_saving,
-                maxLength: 180,
-                minLines: 3,
-                maxLines: 6,
-                validator: (v) =>
-                    (v?.length ?? 0) > 180 ? 'En fazla 180 karakter.' : null,
-                decoration: InputDecoration(labelText: l.profilePersonalTitle)),
+            const SizedBox(height: 10),
+            if (widget.profile.personalAnswer != null)
+              TextFormField(
+                  controller: _answer,
+                  enabled: !_saving,
+                  maxLength: 180,
+                  minLines: 3,
+                  maxLines: 6,
+                  validator: (v) =>
+                      (v?.length ?? 0) > 180 ? 'En fazla 180 karakter.' : null,
+                  decoration: InputDecoration(labelText: l.privateAnswerLabel)),
             if (_error != null)
               Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(_error!)),
+                  child: Text(_error!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error))),
             FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(_saving ? 'Kaydediliyor…' : 'Kaydet')),

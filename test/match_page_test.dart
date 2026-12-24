@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:nox/core/widgets/nox_emblem.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox/features/discovery/application/profile_reveal_controller.dart';
@@ -257,7 +258,7 @@ void main() {
       },
     ));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(find.byType(NoxEmblem), findsOneWidget);
     await tester.tap(find.text('Deniz'));
     await tester.pumpAndSettle();
     expect(find.text('Profil'), findsOneWidget);

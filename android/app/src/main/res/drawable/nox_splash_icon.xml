@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keep the original square logo inside Android's circular safe area. -->
+<!-- Keep the eyes inside Android's circular safe area. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:insetLeft="22.22%" android:insetTop="22.22%"
     android:insetRight="22.22%" android:insetBottom="22.22%">
-    <bitmap android:src="@drawable/nox_brand_overlay" android:gravity="fill" />
+    <bitmap android:src="@drawable/nox_eyes" android:gravity="fill" />
 </inset>

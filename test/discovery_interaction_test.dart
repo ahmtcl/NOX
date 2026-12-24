@@ -7,9 +7,11 @@ import 'package:nox/features/discovery/domain/anonymous_alias.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/theme/nox_theme.dart';
+import 'package:nox/core/widgets/nox_poster.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/discovery/application/discovery_controller.dart';
+import 'package:nox/features/discovery/domain/member_guess.dart';
 import 'package:nox/features/discovery/domain/public_profile.dart';
 import 'package:nox/features/discovery/presentation/discovery_page.dart';
 import 'package:nox/features/interest/application/interest_controller.dart';
@@ -18,13 +20,11 @@ import 'package:nox/features/interest/domain/interest_repository.dart';
 import 'package:nox/features/match/application/match_controller.dart';
 import 'package:nox/features/match/domain/match.dart';
 import 'package:nox/features/match/domain/match_repository.dart';
-import 'package:nox/features/splash/presentation/welcome_page.dart';
 
 final _card = '${anonymousAlias('profile-1')}, 26';
 
 void main() {
-  testWidgets(
-      'discovery heading wraps fully and anonymous card has no forced empty height',
+  testWidgets('discovery card fits a small screen with large text',
       (tester) async {
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;
@@ -33,28 +33,12 @@ void main() {
     final harness = _Harness();
     await tester.pumpWidget(harness.app(textScale: 2));
     await tester.pumpAndSettle();
-    final heading =
-        find.text(AppLocalizations(const Locale('tr')).discoveryTitle);
-    final text = tester.widget<Text>(heading);
-    expect(text.softWrap, true);
-    expect(text.overflow, TextOverflow.visible);
-    final rect = tester.getRect(heading);
-    final appBar = tester.getRect(find.byType(AppBar));
-    expect(tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
-        WelcomePage.cream);
-    expect(rect.top, greaterThanOrEqualTo(appBar.top));
-    expect(rect.bottom, lessThanOrEqualTo(appBar.bottom));
-    expect(rect.right, lessThanOrEqualTo(320));
-    await tester.scrollUntilVisible(find.text(_card), 150,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    final cards = tester.widgetList<Container>(find.byType(Container)).where(
-        (c) =>
-            c.decoration is BoxDecoration &&
-            (c.decoration as BoxDecoration).borderRadius ==
-                BorderRadius.circular(26));
-    expect(cards, isNotEmpty);
-    expect(cards.every((c) => c.constraints?.minHeight != 360), true);
+    // The sentence is drawn as a poster and read out with the card.
+    expect(find.byType(NoxPoster), findsOneWidget);
+    expect(find.text(_card), findsOneWidget);
+    final card = tester.getRect(find.byType(NoxPoster));
+    expect(card.left, greaterThanOrEqualTo(0));
+    expect(card.right, lessThanOrEqualTo(320));
     expect(find.byType(Image), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -109,7 +93,7 @@ void main() {
     final harness = _Harness();
     await tester.pumpWidget(harness.app(textScale: 2));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Özel İlgi'), 120,
+    await tester.scrollUntilVisible(find.byTooltip('Özel İlgi'), 120,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -122,7 +106,7 @@ void main() {
 
     expect(find.text('Geç'), findsOneWidget);
     expect(find.text('İlgimi Çekti'), findsOneWidget);
-    expect(find.text('Özel İlgi'), findsOneWidget);
+    expect(find.byTooltip('Özel İlgi'), findsOneWidget);
   });
 
   testWidgets('Pass sends an interaction and removes the local profile',
@@ -174,14 +158,112 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (name, dx, type) in [
+    ('right likes', 320.0, InteractionType.like),
+    ('left passes', -320.0, InteractionType.pass),
+  ]) {
+    testWidgets('dragging the card $name', (tester) async {
+      final harness = _Harness();
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      await tester.drag(find.text(_card), Offset(dx, 0));
+      await tester.pumpAndSettle();
+      expect(harness.repository.items.single.type, type);
+      expect(find.text(_card), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final right in [true, false]) {
+    testWidgets('a ${right ? 'right' : 'wrong'} guess shows the true answer',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final l = AppLocalizations(const Locale('tr'));
+      const other = PublicProfile(
+          uid: 'profile-1',
+          age: 26,
+          sentence: 'Bir söz.',
+          datePreferences: ['coffee']);
+      final harness = _Harness();
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+      (harness.container.read(discoveryControllerProvider.notifier)
+              as _TestDiscoveryController)
+          .show(const AsyncData([other]));
+      await tester.pumpAndSettle();
+      final guess = guessAbout(other)!;
+      expect(find.text(l.guessQuestion('firstDate')), findsOneWidget);
+      expect(find.text(l.guessRight), findsNothing);
+      final option = right
+          ? guess.answer
+          : guess.options.firstWhere((id) => id != guess.answer);
+      // Screen readers reach the options too.
+      expect(find.bySemanticsLabel(l.profileOption(option)), findsOneWidget);
+      final before = tester.getTopLeft(find.text(_card));
+      await tester.tap(find.text(l.profileOption(option)));
+      await tester.pumpAndSettle();
+      expect(find.text(right ? l.guessRight : l.guessWrong), findsOneWidget);
+      expect(find.textContaining(l.profileOption('coffee'), findRichText: true),
+          findsOneWidget);
+      expect(tester.getTopLeft(find.text(_card)), before);
+      // Guessing answers nobody; swiping still does.
+      expect(harness.repository.items, isEmpty);
+      await tester.drag(find.text(_card), const Offset(320, 0));
+      await tester.pumpAndSettle();
+      expect(harness.repository.items.single.type, InteractionType.like);
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('a short drag answers nothing and the card returns',
+      (tester) async {
+    final harness = _Harness();
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(find.text(_card));
+    await tester.drag(find.text(_card), const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(harness.repository.items, isEmpty);
+    expect(tester.getTopLeft(find.text(_card)), before);
+  });
+
+  testWidgets('a failed swipe brings the card back', (tester) async {
+    final harness = _Harness(shouldFail: true);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(find.text(_card));
+    await tester.drag(find.text(_card), const Offset(320, 0));
+    await tester.pumpAndSettle();
+    expect(harness.repository.items, hasLength(1));
+    expect(tester.getTopLeft(find.text(_card)), before);
+    expect(find.text(AppLocalizations(const Locale('tr')).discoveryError),
+        findsOneWidget);
+  });
+
+  testWidgets('a second swipe while the first is sending is ignored',
+      (tester) async {
+    final sending = Completer<void>();
+    final harness = _Harness(submitCompleter: sending);
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    await tester.drag(find.text(_card), const Offset(320, 0));
+    await tester.pump();
+    await tester.tap(find.text('Geç').last);
+    await tester.pump();
+    expect(harness.repository.items, hasLength(1));
+    sending.complete();
+    await tester.pumpAndSettle();
+    expect(harness.repository.items.single.type, InteractionType.like);
+  });
+
   testWidgets('Free user sees the Special Interest premium gate',
       (tester) async {
     final harness = _Harness(isPremium: false);
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Özel İlgi'));
-    await tester.tap(find.text('Özel İlgi'));
+    await tester.ensureVisible(find.byTooltip('Özel İlgi'));
+    await tester.tap(find.byTooltip('Özel İlgi'));
     await tester.pumpAndSettle();
 
     expect(find.text('Bu kişiye diğerlerinden farklı olduğunu hissettir.'),
@@ -248,7 +330,7 @@ void main() {
     expect(item.reason, SpecialInterestReason.music);
     expect(harness.container.read(discoveryControllerProvider).valueOrNull,
         isEmpty);
-    expect(find.text('✦ Özel İlgi gönderildi.'), findsOneWidget);
+    expect(find.text('Özel İlgi gönderildi.'), findsOneWidget);
   });
 
   testWidgets('Special Interest prevents duplicate submits while loading',
@@ -307,10 +389,11 @@ void main() {
         summary: const IncomingInterestSummary(likes: 4, specialInterests: 1));
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
+    await _emptyDeck(tester, harness);
 
-    expect(find.text('✨ Sana İlgi Var'), findsOneWidget);
+    expect(find.text('Sana İlgi Var'), findsOneWidget);
     expect(find.text('4 kişi seni beğendi.'), findsOneWidget);
-    expect(find.text('✦ 1 kişi sana Özel İlgi gönderdi.'), findsOneWidget);
+    expect(find.text('1 kişi sana Özel İlgi gönderdi.'), findsOneWidget);
   });
 
   testWidgets('incoming card hides zero special interest count',
@@ -318,6 +401,7 @@ void main() {
     final harness = _Harness(summary: const IncomingInterestSummary(likes: 2));
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
+    await _emptyDeck(tester, harness);
 
     expect(find.text('2 kişi seni beğendi.'), findsOneWidget);
     expect(find.textContaining('sana Özel İlgi gönderdi.'), findsNothing);
@@ -327,6 +411,7 @@ void main() {
     final harness = _Harness();
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
+    await _emptyDeck(tester, harness);
 
     expect(find.text('Henüz sana ulaşan bir ilgi yok.'), findsOneWidget);
     expect(find.text('Belki de ilk kıvılcım birazdan gelir.'), findsOneWidget);
@@ -338,7 +423,7 @@ void main() {
     await tester.pumpWidget(harness.app());
     await tester.pump();
 
-    expect(find.text('✨ Sana İlgi Var'), findsNothing);
+    expect(find.text('Sana İlgi Var'), findsNothing);
     expect(find.byType(DecoratedBox), findsWidgets);
   });
 
@@ -347,15 +432,28 @@ void main() {
     final harness = _Harness(summaryFails: true);
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
+    await _emptyDeck(tester, harness);
 
     expect(find.text('İlgiler şu anda yüklenemiyor.'), findsOneWidget);
-    expect(find.text('Tekrar dene'), findsOneWidget);
+    // One retry for people, one for incoming interest.
+    expect(find.text('Tekrar dene'), findsNWidgets(2));
+  });
+
+  testWidgets('waiting interest is announced above the current person',
+      (tester) async {
+    final harness = _Harness(
+        summary: const IncomingInterestSummary(likes: 4, specialInterests: 1));
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text(_card), findsOneWidget);
   });
 
   testWidgets('incoming card uses free and premium CTA labels', (tester) async {
     final free = _Harness(summary: const IncomingInterestSummary(likes: 1));
     await tester.pumpWidget(free.app());
     await tester.pumpAndSettle();
+    await _emptyDeck(tester, free);
     expect(find.text('İlgileri Gör'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -364,6 +462,7 @@ void main() {
         isPremium: true, summary: const IncomingInterestSummary(likes: 1));
     await tester.pumpWidget(premium.app());
     await tester.pumpAndSettle();
+    await _emptyDeck(tester, premium);
     expect(find.text('Seni Beğenenleri Gör'), findsOneWidget);
   });
 
@@ -382,7 +481,7 @@ void main() {
     await tester.ensureVisible(find.text('İlgimi Çekti'));
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
-    expect(find.text('Eşleştiniz! ❤️'), findsOneWidget);
+    expect(find.text('Eşleştiniz!'), findsOneWidget);
     expect(find.text('Eşleşmelerime Git'), findsOneWidget);
   });
 
@@ -394,7 +493,7 @@ void main() {
     await tester.ensureVisible(find.text('Geç'));
     await tester.tap(find.text('Geç'));
     await tester.pumpAndSettle();
-    expect(find.text('Eşleştiniz! ❤️'), findsNothing);
+    expect(find.text('Eşleştiniz!'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -404,7 +503,7 @@ void main() {
     await tester.ensureVisible(find.text('İlgimi Çekti'));
     await tester.tap(find.text('İlgimi Çekti'));
     await tester.pumpAndSettle();
-    expect(find.text('Eşleştiniz! ❤️'), findsNothing);
+    expect(find.text('Eşleştiniz!'), findsNothing);
   });
 
   testWidgets('shows match feedback after Special Interest', (tester) async {
@@ -417,7 +516,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Özel İlgi Gönder'));
     await tester.pumpAndSettle();
-    expect(find.text('Eşleştiniz! ❤️'), findsOneWidget);
+    expect(find.text('Eşleştiniz!'), findsOneWidget);
   });
 
   testWidgets('match feedback CTA navigates to matches', (tester) async {
@@ -433,16 +532,24 @@ void main() {
   });
 
   test('match feedback localization supports Turkish and English', () {
-    expect(AppLocalizations(const Locale('tr')).matchFeedbackTitle,
-        'Eşleştiniz! ❤️');
+    expect(
+        AppLocalizations(const Locale('tr')).matchFeedbackTitle, 'Eşleştiniz!');
     expect(AppLocalizations(const Locale('en')).matchFeedbackTitle,
-        'It’s a match! ❤️');
+        'It’s a match!');
   });
 }
 
+/// The incoming card stands in for people once the deck is empty.
+Future<void> _emptyDeck(WidgetTester tester, _Harness harness) async {
+  (harness.container.read(discoveryControllerProvider.notifier)
+          as _TestDiscoveryController)
+      .show(const AsyncData([]));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openReasonSheet(WidgetTester tester) async {
-  await tester.ensureVisible(find.text('Özel İlgi'));
-  await tester.tap(find.text('Özel İlgi'));
+  await tester.ensureVisible(find.byTooltip('Özel İlgi'));
+  await tester.tap(find.byTooltip('Özel İlgi'));
   await tester.pumpAndSettle();
 }
 

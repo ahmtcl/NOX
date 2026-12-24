@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
 import '../../interest/application/interest_controller.dart';
 import '../../profile/presentation/personal_profile_page.dart';
-import '../../splash/presentation/welcome_page.dart';
 
 // Presentation adapter only. The current gate is synchronous and defaults to
 // false; there is no server entitlement or billing source to query.
@@ -24,19 +25,17 @@ class PremiumPage extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     final status = ref.watch(premiumPresentationProvider);
     return PersonalProfileFrame(title: 'Premium', children: [
-      const SizedBox(height: 24),
-      const Center(
-          child: CircleAvatar(
-              radius: 32,
-              backgroundColor: Color(0xFFE3DFF0),
-              child: Icon(Icons.workspace_premium,
-                  color: WelcomePage.navy, size: 32))),
-      const SizedBox(height: 24),
-      const Text('Premium',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-              fontFamily: 'serif', color: WelcomePage.navy, fontSize: 32)),
-      const SizedBox(height: 24),
+      const SizedBox(height: 12),
+      const Align(
+          alignment: Alignment.centerLeft,
+          child: NoxIconDisc(Icons.workspace_premium_rounded,
+              size: 96, tone: NoxTone.lime)),
+      const SizedBox(height: 20),
+      NoxTitle('Premium'),
+      const SizedBox(height: 8),
+      const Text('Kimin ilgilendiğini gör, seninkini daha belirgin göster.',
+          style: TextStyle(color: NoxPalette.muted, height: 1.45)),
+      const SizedBox(height: 28),
       if (auth.status != AuthStatus.authenticated)
         const Text('Premium durumunu görmek için giriş yapmalısın.')
       else
@@ -56,9 +55,25 @@ class PremiumPage extends ConsumerWidget {
                       title: 'Uygulamadaki Premium erişimi',
                       value: active ? 'Etkin' : 'Etkin değil')
                 ]),
-      const ProfileInfoCard(
-          title: 'Mevcut Premium kapsamı',
-          value: 'Özel İlgi\nGelen ilgileri görüntüleme'),
+      NoxCard(
+          margin: const EdgeInsets.only(bottom: 12),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Mevcut Premium kapsamı',
+                style: Theme.of(context).textTheme.titleSmall),
+            for (final feature in const [
+              'Özel İlgi',
+              'Gelen ilgileri görüntüleme'
+            ])
+              Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Row(children: [
+                    const Icon(Icons.check_circle_rounded,
+                        size: 22, color: NoxPalette.lime),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(feature)),
+                  ])),
+          ])),
       const ProfileInfoCard(
           title: 'Satın alma durumu',
           value:

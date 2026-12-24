@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../splash/presentation/welcome_page.dart';
+import '../../../core/theme/nox_theme.dart';
 
 /// One-of-many choice shared by profile setup, editing and preferences.
 class ProfileOptionChips extends StatelessWidget {
@@ -20,16 +20,10 @@ class ProfileOptionChips extends StatelessWidget {
       Wrap(spacing: 8, runSpacing: 6, children: [
         for (final option in options)
           ChoiceChip(
-              backgroundColor: WelcomePage.cream,
-              disabledColor: WelcomePage.cream,
-              selectedColor: const Color(0xFFEDE9F1),
-              checkmarkColor: WelcomePage.navy,
-              labelStyle: const TextStyle(color: WelcomePage.navy),
-              side: BorderSide(
-                  color: option == selected
-                      ? WelcomePage.navy
-                      : const Color(0xFFE5DAD3)),
-              shape: const StadiumBorder(),
+              labelStyle: NoxType.style(600,
+                  size: 15,
+                  color:
+                      option == selected ? NoxPalette.ground : NoxPalette.text),
               label: Text(label(option)),
               selected: option == selected,
               onSelected:

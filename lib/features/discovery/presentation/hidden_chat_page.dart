@@ -1,12 +1,15 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_talk.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
-import '../../splash/presentation/welcome_page.dart';
+import '../application/discovery_controller.dart';
 import '../application/hidden_chat_controller.dart';
 import '../application/three_questions_controller.dart';
 import '../../match/presentation/match_identity.dart';
@@ -70,33 +73,66 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
     return OpeningTheme(
         child: Scaffold(
       appBar: AppBar(
-          backgroundColor: WelcomePage.cream,
-          foregroundColor: WelcomePage.navy,
-          title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(identity?.profile.displayName ?? anonymousAlias(otherUid),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontFamily: 'serif')),
-                Text(identity == null ? 'Gizli Sohbet' : 'Profil açıldı',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12)),
-              ]),
+          titleSpacing: 0,
+          title: Padding(
+              padding: EdgeInsets.only(left: context.canPop() ? 0 : 16),
+              child: Row(children: [
+                if (identity == null || identity.photos.isEmpty)
+                  NoxEmblem(
+                      uid: otherUid,
+                      avatar:
+                          ref.watch(memberAvatarProvider(otherUid)).valueOrNull,
+                      size: 40)
+                else
+                  ClipOval(
+                      child: Image.memory(identity.photos.first,
+                          width: 40,
+                          height: 40,
+                          cacheWidth: 120,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => NoxEmblem(
+                              uid: otherUid,
+                              avatar: ref
+                                  .watch(memberAvatarProvider(otherUid))
+                                  .valueOrNull,
+                              size: 40))),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                      Text(
+                          identity?.profile.displayName ??
+                              anonymousAlias(otherUid),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontSize: 19)),
+                      Text(identity == null ? 'Gizli Sohbet' : 'Profil açıldı',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12, color: NoxPalette.muted)),
+                    ])),
+              ])),
           actions: [
             MemberSafetyActions(otherUid: otherUid, canEndMatch: true)
           ]),
-      body: Stack(children: [
-        const Positioned.fill(child: WelcomeBackground()),
-        SafeArea(
-            child: chat.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(children: [
-                Text(switch (error) {
+      body: NoxBackdrop(
+          child: chat.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) {
+          final questions = error is DiscoveryConversationFailure &&
+              error.code == 'questions';
+          return Center(
+              child: SingleChildScrollView(
+                  child: Column(children: [
+            NoxStatus(
+                icon: Icons.lock_outline_rounded,
+                title: switch (error) {
                   DiscoveryConversationFailure(code: 'closed') =>
                     'Oturum kapalı.',
                   DiscoveryConversationFailure(code: 'blocked') =>
@@ -106,100 +142,96 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                   DiscoveryConversationFailure(code: 'questions') =>
                     'Üç Soru henüz tamamlanmadı.',
                   _ => 'Sohbete erişilemedi.'
-                }),
-                if (error is DiscoveryConversationFailure &&
-                    error.code == 'questions')
-                  TextButton(
-                      onPressed: () => context.go(Uri(
-                              path:
-                                  '/discovery/sessions/${widget.sessionId}/questions',
-                              queryParameters: {
-                                'userA': widget.userAUid,
-                                'userB': widget.userBUid
-                              }).toString()),
-                      child: const Text('Üç Soru')),
-                TextButton(
-                    onPressed: () => ref.invalidate(hiddenChatProvider(key)),
-                    child: const Text('Tekrar dene'))
-              ])),
-          data: (value) => Column(children: [
-            Expanded(
-                child: ListView(
-                    reverse: true,
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                  if (value.messages.isEmpty)
-                    const Text('Henüz mesaj yok.', textAlign: TextAlign.center),
-                  for (final message in value.messages)
-                    Align(
-                        alignment: message.senderUid == key.userUid
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        child: Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(16),
-                            constraints: const BoxConstraints(maxWidth: 360),
-                            decoration: BoxDecoration(
-                                color: message.senderUid == key.userUid
-                                    ? const Color(0xFFE7E3F3)
-                                    : WelcomePage.cream,
-                                borderRadius: BorderRadius.circular(20)),
-                            child: Text(message.text))),
-                  if (value.cursor != null)
-                    TextButton(
-                        onPressed: value.loadingOlder
-                            ? null
-                            : () => ref
-                                .read(hiddenChatProvider(key).notifier)
-                                .loadOlder(),
-                        child: Text(value.loadingOlder
-                            ? 'Yükleniyor…'
-                            : 'Önceki mesajlar')),
-                ])),
-            if (value.error != null)
-              const Text('İşlem tamamlanamadı. Tekrar deneyebilirsin.'),
-            Flexible(
-                child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ProfileRevealAction(sessionKey: key),
-                          Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton.icon(
-                                  onPressed: value.sending ? null : _suggest,
-                                  icon: const Icon(Icons.lightbulb_outline),
-                                  label: const Text('Soru öner'))),
-                          TextField(
-                              controller: _text,
-                              enabled: !value.sending,
-                              minLines: 1,
-                              maxLines: 3,
-                              maxLength: 1000,
-                              maxLengthEnforcement: MaxLengthEnforcement.none,
-                              onChanged: (_) => setState(() {}),
-                              decoration:
-                                  const InputDecoration(labelText: 'Mesajın')),
-                          FilledButton(
-                              onPressed: value.sending ||
-                                      _text.text.trim().isEmpty ||
-                                      _text.text.trim().length > 1000
+                },
+                primary: true,
+                actionLabel: questions ? 'Üç Soru' : null,
+                onAction: () => context.go(Uri(
+                        path: '/discovery/sessions/${widget.sessionId}/questions',
+                        queryParameters: {
+                          'userA': widget.userAUid,
+                          'userB': widget.userBUid
+                        }).toString())),
+            TextButton(
+                onPressed: () => ref.invalidate(hiddenChatProvider(key)),
+                child: const Text('Tekrar dene'))
+          ])));
+        },
+        data: (value) => LayoutBuilder(
+            builder: (context, box) => Column(children: [
+                  Expanded(
+                      child: ListView(
+                          reverse: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          children: [
+                        if (value.messages.isEmpty)
+                          const NoxStatus(
+                              icon: Icons.waving_hand_outlined,
+                              title: 'Henüz mesaj yok.',
+                              body:
+                                  'İlk adımı sen at. Aklına gelmezse “Soru öner” yardım eder.'),
+                        for (final message in value.messages)
+                          NoxMessage(
+                              tone: noxToneOf(otherUid),
+                              text: message.text,
+                              time: message.createdAt,
+                              own: message.senderUid == key.userUid),
+                        if (value.cursor != null)
+                          TextButton(
+                              onPressed: value.loadingOlder
                                   ? null
-                                  : () async {
-                                      final sent = await ref
-                                          .read(
-                                              hiddenChatProvider(key).notifier)
-                                          .send(_text.text);
-                                      if (mounted && sent && _draftKey == key)
-                                        _text.clear();
-                                    },
-                              child: Text(
-                                  value.sending ? 'Gönderiliyor…' : 'Gönder'))
-                        ]))),
-          ]),
-        ))
-      ]),
+                                  : () => ref
+                                      .read(hiddenChatProvider(key).notifier)
+                                      .loadOlder(),
+                              child: Text(value.loadingOlder
+                                  ? 'Yükleniyor…'
+                                  : 'Önceki mesajlar')),
+                      ])),
+                  if (value.error != null)
+                    const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 20),
+                        child: Text(
+                            'İşlem tamamlanamadı. Tekrar deneyebilirsin.',
+                            style: TextStyle(color: NoxPalette.danger))),
+                  ConstrainedBox(
+                      constraints:
+                          BoxConstraints(maxHeight: box.maxHeight * .75),
+                      child: SingleChildScrollView(
+                          reverse: true,
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ProfileRevealAction(sessionKey: key),
+                                Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                        onPressed:
+                                            value.sending ? null : _suggest,
+                                        icon:
+                                            const Icon(Icons.lightbulb_outline),
+                                        label: const Text('Soru öner'))),
+                                NoxComposer(
+                                    controller: _text,
+                                    hint: 'Sözünü söyle…',
+                                    maxLength: 1000,
+                                    sending: value.sending,
+                                    enabled: true,
+                                    onChanged: (_) => setState(() {}),
+                                    onSend: _text.text.trim().isEmpty ||
+                                            _text.text.trim().length > 1000
+                                        ? null
+                                        : () async {
+                                            final sent = await ref
+                                                .read(hiddenChatProvider(key)
+                                                    .notifier)
+                                                .send(_text.text);
+                                            if (mounted &&
+                                                sent &&
+                                                _draftKey == key) _text.clear();
+                                          }),
+                              ]))),
+                ])),
+      )),
     ));
   }
 }

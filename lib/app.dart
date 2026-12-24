@@ -14,9 +14,7 @@ class NoxApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
         title: 'NOX',
         debugShowCheckedModeBanner: false,
-        theme: NoxTheme.light,
-        darkTheme: NoxTheme.dark,
-        themeMode: ThemeMode.dark,
+        theme: NoxTheme.dark,
         locale: locale ?? const Locale('tr'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

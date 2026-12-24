@@ -6,12 +6,12 @@ const privacyTr = <LegalSection>[
   (
     title: 'Hangi bilgileri saklıyoruz',
     body:
-        'E-posta adresin, adın, doğum tarihin, cinsiyetin, kimlerle tanışmak istediğin, yaş tercihin, istersen şehrin ve hakkında yazdıkların, profil yanıtların, fotoğrafların, gösterdiğin ilgiler, eşleşmelerin, soru yanıtların, mesajların, engellediğin kişiler ve gönderdiğin bildirimler.'
+        'E-posta adresin, adın, doğum tarihin, cinsiyetin, kimlerle tanışmak istediğin, yaş tercihin, istersen şehrin, sözün ve hakkında yazdıkların, profil yanıtların, fotoğrafların, gösterdiğin ilgiler, eşleşmelerin, soru yanıtların, mesajların, engellediğin kişiler ve gönderdiğin bildirimler.'
   ),
   (
     title: 'Kim neyi görür',
     body:
-        'Keşfet’te diğer kişiler yalnızca takma adını, yaşını, şehrini ve profil yanıtlarını görür. Adın, hakkında yazdıkların ve fotoğrafların ancak iki taraf da profilini açmayı seçtiğinde görünür. Doğum tarihin ve cinsiyetin hiçbir kullanıcıya gösterilmez. Bir kişiyi görmek istediğini, o da istemeden ona söylemeyiz.'
+        'Keşfet’te diğer kişiler yalnızca takma adını, avatarını, yaşını, şehrini, kartına yazdığın sözü ve profil yanıtlarını görür. Adın, hakkında yazdıkların ve fotoğrafların ancak iki taraf da profilini açmayı seçtiğinde görünür. Doğum tarihin ve cinsiyetin hiçbir kullanıcıya gösterilmez. Bir kişiyi görmek istediğini, o da istemeden ona söylemeyiz.'
   ),
   (
     title: 'Neden kullanıyoruz',
@@ -44,7 +44,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Who sees what',
     body:
-        'In discovery other people see only your nickname, age, city and profile answers. Your name, bio and photos appear only after both people choose to reveal. Your birth date and gender are never shown to any member. We do not tell someone that you want to see them unless they want it too.'
+        'In discovery other people see only your nickname, avatar, age, city, the line you write for your card and your profile answers. Your name, bio and photos appear only after both people choose to reveal. Your birth date and gender are never shown to any member. We do not tell someone that you want to see them unless they want it too.'
   ),
   (
     title: 'Why we use it',

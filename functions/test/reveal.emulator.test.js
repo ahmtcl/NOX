@@ -100,6 +100,18 @@ test('protected profile/Storage reads denied before reveal; anonymous API strips
   const url=`http://${process.env.FIREBASE_STORAGE_EMULATOR_HOST}/v0/b/${project}.appspot.com/o/users%2Fb%2Fphoto.png?alt=media`;
   assert.equal((await fetch(url,{headers:{Authorization:`Bearer ${tokens.a}`}})).status,403);
 });
+test('strangers read the public sentence only, and never one with contact details',async()=>{
+  const shown=async sentence=>{await db.doc('publicProfiles/b').update({sentence});return ok(await call('getAnonymousProfiles','a',{uids:['b']})).profiles[0];};
+  const p=await shown('Kaybolmak en iyi plan.');
+  assert.equal(p.sentence,'Kaybolmak en iyi plan.');
+  for(const key of ['personalAnswer','bio','displayName','photoUrls']) assert.ok(!(key in p));
+  for(const bad of ['','beni bul @deniz','0532 111 22 33','deniz.com','x'.repeat(101),7]) assert.ok(!('sentence' in await shown(bad)),String(bad));
+});
+test('strangers see a listed avatar only',async()=>{
+  const shown=async avatar=>{await db.doc('publicProfiles/b').update({avatar});return ok(await call('getAnonymousProfiles','a',{uids:['b']})).profiles[0];};
+  assert.equal((await shown('owl')).avatar,'owl');
+  for(const bad of ['','https://x.test/me.jpg',7]) assert.ok(!('avatar' in await shown(bad)),String(bad));
+});
 test('mutual reveal releases real permitted profile and bytes, preserving existing conversation/history',async()=>{
   await db.doc('discoveryConversations/discovery_a_b').set({sessionId:'a_b',userAUid:'a',userBUid:'b'});
   await db.doc('discoveryConversations/discovery_a_b/messages/m').set({senderUid:'a',text:'persisted'});

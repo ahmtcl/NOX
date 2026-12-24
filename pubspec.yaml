@@ -38,5 +38,21 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
-    - assets/branding/nox_splash_reference.png
-    - assets/branding/nox_brand_overlay.png
+    - assets/fonts/OFL.txt
+  fonts:
+    # One variable file. Weight and width come from NoxType, not from FontWeight;
+    # listing every weight only stops the engine from faking a bold on top.
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo.ttf
+          weight: 400
+        - asset: assets/fonts/Archivo.ttf
+          weight: 500
+        - asset: assets/fonts/Archivo.ttf
+          weight: 600
+        - asset: assets/fonts/Archivo.ttf
+          weight: 700
+        - asset: assets/fonts/Archivo.ttf
+          weight: 800
+        - asset: assets/fonts/Archivo.ttf
+          weight: 900

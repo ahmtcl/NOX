@@ -82,10 +82,7 @@ void main() {
     expect(find.text('Giriş Yap'), findsOneWidget);
     expect(
         find.text('Gerçek bağlantılar daha derinde başlar.'), findsOneWidget);
-    final logo = tester.widget<Image>(find.byType(Image));
-    expect((logo.image as AssetImage).assetName,
-        'assets/branding/nox_brand_overlay.png');
-    expect(logo.fit, BoxFit.contain);
+    expect(find.bySemanticsLabel('NOX. Önce söz, sonra göz.'), findsOneWidget);
   });
   for (final entry in {
     'Hesap Oluştur': '/auth/register',

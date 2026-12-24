@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
-import '../../splash/presentation/welcome_page.dart';
 import '../application/discovery_room_controller.dart';
 import '../domain/anonymous_alias.dart';
 import '../domain/discovery_session.dart';
@@ -17,85 +19,102 @@ class DiscoveryRoomPage extends ConsumerWidget {
     final sessions = ref.watch(discoveryRoomProvider(uid));
     return OpeningTheme(
         child: Scaffold(
-      appBar: AppBar(
-          backgroundColor: WelcomePage.cream,
-          foregroundColor: WelcomePage.navy,
-          title:
-              const Text('Keşif Odası', style: TextStyle(fontFamily: 'serif'))),
-      body: Stack(children: [
-        const Positioned.fill(child: WelcomeBackground()),
-        SafeArea(
-            child: RefreshIndicator(
-          onRefresh: () async {
-            try {
-              ref.invalidate(discoveryRoomProvider(uid));
-              await ref.read(discoveryRoomProvider(uid).future);
-            } catch (_) {
-              /* Render the provider error without an unhandled refresh failure. */
-            }
-          },
-          child: ListView(
-              padding: const EdgeInsets.all(24),
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: sessions.when(
-                loading: () =>
-                    [const Center(child: CircularProgressIndicator())],
-                error: (error, __) => [
-                  Text(error is DiscoverySessionFailure &&
-                          error.code == 'backendUnavailable'
-                      ? 'Oturum listeleme için güvenli sunucu bağlantısı gerekiyor.'
-                      : 'Oturumlar yüklenemedi.'),
-                  TextButton(
-                      onPressed: () =>
-                          ref.invalidate(discoveryRoomProvider(uid)),
-                      child: const Text('Tekrar dene'))
-                ],
-                data: (items) => items.isEmpty
-                    ? [const Text('Henüz keşif oturumu yok.')]
-                    : [
+      appBar: AppBar(title: const Text('Keşif Odası')),
+      body: NoxBackdrop(
+          child: RefreshIndicator(
+        onRefresh: () async {
+          try {
+            ref.invalidate(discoveryRoomProvider(uid));
+            await ref.read(discoveryRoomProvider(uid).future);
+          } catch (_) {
+            /* Render the provider error without an unhandled refresh failure. */
+          }
+        },
+        child: ListView(
+            padding: const EdgeInsets.only(top: 8),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: sessions.when(
+              loading: () => [const Center(child: CircularProgressIndicator())],
+              error: (error, __) => [
+                NoxStatus(
+                    icon: Icons.cloud_off_rounded,
+                    title: error is DiscoverySessionFailure &&
+                            error.code == 'backendUnavailable'
+                        ? 'Oturum listeleme için güvenli sunucu bağlantısı gerekiyor.'
+                        : 'Oturumlar yüklenemedi.',
+                    actionLabel: 'Tekrar dene',
+                    onAction: () => ref.invalidate(discoveryRoomProvider(uid))),
+              ],
+              data: (items) => items.isEmpty
+                  ? [
+                      const NoxStatus(
+                          icon: Icons.forum_outlined,
+                          title: 'Henüz keşif oturumu yok.',
+                          body:
+                              'Bir eşleşmenle keşfe başladığında sohbetin burada görünür.')
+                    ]
+                  : [
+                      NoxStack(slabs: [
                         for (final session in items)
-                          Container(
-                            key: ValueKey(session.id),
-                            margin: const EdgeInsets.only(bottom: 20),
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                                color: WelcomePage.cream,
-                                borderRadius: BorderRadius.circular(24),
-                                border:
-                                    Border.all(color: const Color(0xFFE5DAD3))),
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                      anonymousAlias(session.userAUid == uid
-                                          ? session.userBUid
-                                          : session.userAUid),
-                                      style: const TextStyle(
-                                          fontFamily: 'serif', fontSize: 24)),
-                                  const SizedBox(height: 16),
-                                  Text(switch (session.status) {
-                                    DiscoverySessionStatus.questions =>
-                                      'Üç Soru · ${session.currentQuestionIndex + 1} / 3',
-                                    DiscoverySessionStatus.hiddenChat =>
-                                      'Gizli Sohbet · 3 / 3',
-                                    DiscoverySessionStatus.revealed =>
-                                      'Profil açıldı · Gizli Sohbet',
-                                    DiscoverySessionStatus.closed =>
-                                      'Oturum kapalı'
-                                  }),
-                                  const SizedBox(height: 20),
-                                  if (session.status !=
-                                      DiscoverySessionStatus.closed)
-                                    FilledButton(
-                                        onPressed: () => context.push(
-                                            discoverySessionLocation(session)),
-                                        child: const Text('Devam Et'))
-                                ]),
+                          (
+                            session.status == DiscoverySessionStatus.closed
+                                ? _closedTone
+                                : noxToneOf(_other(session, uid)),
+                            _SessionCard(
+                                key: ValueKey(session.id),
+                                session: session,
+                                uid: uid)
                           )
-                      ],
-              )),
-        ))
-      ]),
+                      ])
+                    ],
+            )),
+      )),
     ));
+  }
+}
+
+const _closedTone = NoxTone(NoxPalette.raised, Colors.white, Colors.white);
+
+String _other(DiscoverySession session, String uid) =>
+    session.userAUid == uid ? session.userBUid : session.userAUid;
+
+class _SessionCard extends StatelessWidget {
+  const _SessionCard({super.key, required this.session, required this.uid});
+  final DiscoverySession session;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final other = _other(session, uid);
+    final closed = session.status == DiscoverySessionStatus.closed;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(
+          switch (session.status) {
+            DiscoverySessionStatus.questions =>
+              'Üç Soru · ${session.currentQuestionIndex + 1} / 3',
+            DiscoverySessionStatus.hiddenChat => 'Gizli Sohbet · 3 / 3',
+            DiscoverySessionStatus.revealed => 'Profil açıldı · Gizli Sohbet',
+            DiscoverySessionStatus.closed => 'Oturum kapalı'
+          },
+          style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 4),
+      NoxTitle(anonymousAlias(other)),
+      if (!closed) ...[
+        const SizedBox(height: 16),
+        // Three questions, the hidden chat, then the reveal.
+        NoxSteps(
+            total: 5,
+            color: noxToneOf(other).ink,
+            done: switch (session.status) {
+              DiscoverySessionStatus.questions => session.currentQuestionIndex,
+              DiscoverySessionStatus.hiddenChat => 4,
+              _ => 5,
+            }),
+        const SizedBox(height: 16),
+        FilledButton(
+            onPressed: () => context.push(discoverySessionLocation(session)),
+            child: const Text('Devam Et')),
+      ],
+    ]);
   }
 }

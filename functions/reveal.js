@@ -62,16 +62,27 @@ function currentAge(profile,fallback) {
   const before=now.getUTCMonth()<born.getUTCMonth() || (now.getUTCMonth()===born.getUTCMonth() && now.getUTCDate()<born.getUTCDate());
   return now.getUTCFullYear()-born.getUTCFullYear()-(before ? 1 : 0);
 }
+// The one line a member writes for strangers. Lines carrying a way to reach
+// them outside NOX are dropped. Same patterns as member_sentence.dart.
+const hasContact=text=>/@|https?:|www\.|\.(com|net|org|me|io|app|tr)\b|(\d[\s().-]*){7,}/i.test(text);
+// Same list as member_avatar.dart and firestore.rules.
+const avatars=['cloud','star','moon','sun','ghost','cat','owl','mushroom','cactus','robot','frog','flame'];
+function publicCard(data) {
+  const face=avatars.includes(data?.avatar) ? {avatar:data.avatar} : {};
+  const text=typeof data?.sentence==='string' ? data.sentence.trim() : '';
+  return text && text.length<=100 && !hasContact(text) ? {sentence:text,...face} : face;
+}
 // Existing profile fields only. No URL, private answer or birth date in the DTO.
 const visible=['displayName','age','city','bio','personalityTraits','freeTimePreferences','datePreferences','conversationStyles','lifeGoals','musicPreferences','travelStyles','connectionValues'];
 exports.getRevealedProfile=onCall(options,async r=>{
   const user=caller(r);input(r.data,['sessionId']);
   return db().runTransaction(async tx=>{
     const {other}=await access(tx,r.data.sessionId,user,true);
-    const profile=(await tx.get(db().doc(`profiles/${other}`))).data();
+    const [own,open]=await tx.getAll(db().doc(`profiles/${other}`),db().doc(`publicProfiles/${other}`));
+    const profile=own.data();
     if(!profile) throw new HttpsError('not-found','Profile unavailable');
     const shown={...profile,age:currentAge(profile,profile.age)};
-    return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
+    return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),...publicCard(open.data()),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
   });
 });
 function photoFile(url,owner) {
@@ -133,7 +144,7 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
     const present=(doc,profile)=>{
       const p={...doc.data()},age=currentAge(profile,p.age);
       if(age!==undefined) p.age=age;
-      return {...Object.fromEntries(anonymous.filter(k=>p[k]!==undefined).map(k=>[k,p[k]])),uid:doc.id};
+      return {...Object.fromEntries(anonymous.filter(k=>p[k]!==undefined).map(k=>[k,p[k]])),...publicCard(p),uid:doc.id};
     };
     const people=async docs=>{
       const paths=id=>[`profiles/${id}`,`preferences/${id}`,`blocks/${user}_${id}`,`blocks/${id}_${user}`,`interactions/${user}_${id}`];

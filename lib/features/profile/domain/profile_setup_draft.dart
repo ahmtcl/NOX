@@ -46,6 +46,8 @@ class ProfileSetupDraft {
   const ProfileSetupDraft({
     this.selections = const {},
     this.personalAnswer = '',
+    this.sentence = '',
+    this.avatar,
     this.birthDate,
     this.displayName = '',
     this.city = '',
@@ -55,6 +57,10 @@ class ProfileSetupDraft {
 
   final Map<ProfileQuestion, Set<String>> selections;
   final String personalAnswer;
+
+  /// The line everyone will read on the member's card.
+  final String sentence;
+  final String? avatar;
   final DateTime? birthDate;
   final String displayName, city, preferredGender;
   final String? gender;
@@ -70,6 +76,8 @@ class ProfileSetupDraft {
   ProfileSetupDraft copyWith({
     Map<ProfileQuestion, Set<String>>? selections,
     String? personalAnswer,
+    String? sentence,
+    String? avatar,
     DateTime? birthDate,
     String? displayName,
     String? city,
@@ -79,6 +87,8 @@ class ProfileSetupDraft {
       ProfileSetupDraft(
         selections: selections ?? this.selections,
         personalAnswer: personalAnswer ?? this.personalAnswer,
+        sentence: sentence ?? this.sentence,
+        avatar: avatar ?? this.avatar,
         birthDate: birthDate ?? this.birthDate,
         displayName: displayName ?? this.displayName,
         city: city ?? this.city,
@@ -92,6 +102,8 @@ class ProfileSetupDraft {
             entry.key.name: entry.value.toList(),
         },
         'personalAnswer': personalAnswer,
+        'sentence': sentence,
+        if (avatar != null) 'avatar': avatar,
         'displayName': displayName,
         'city': city,
         if (gender != null) 'gender': gender,
@@ -120,6 +132,8 @@ class ProfileSetupDraft {
     return ProfileSetupDraft(
       selections: selections,
       personalAnswer: json['personalAnswer'] as String? ?? '',
+      sentence: json['sentence'] as String? ?? '',
+      avatar: json['avatar'] as String?,
       displayName: json['displayName'] as String? ?? '',
       city: json['city'] as String? ?? '',
       gender: profileGenders.contains(json['gender'])

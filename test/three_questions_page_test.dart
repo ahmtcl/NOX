@@ -294,8 +294,8 @@ void main() {
       expect(find.textContaining('secret $i'), findsNothing);
       await t.enterText(find.byType(TextField), 'mine $i');
       await tap(t, 'Cevabı Gönder');
-      expect(find.text('Senin cevabın: mine $i'), findsOneWidget);
-      expect(find.text('Karşı tarafın cevabı: secret $i'), findsOneWidget);
+      expect(find.text('mine $i'), findsOneWidget);
+      expect(find.text('secret $i'), findsOneWidget);
       expect(f.sessions.advances, i);
       await tap(t, 'Devam Et');
     }

@@ -38,14 +38,12 @@ class _EmailRegisterFormState extends State<EmailRegisterForm> {
         key: _form,
         child: Column(children: [
           AuthTextField(
-              warm: true,
               controller: _email,
               label: l.email,
               autofillHints: const [AutofillHints.email],
               validator: (v) => emailValue(v, l)),
           const SizedBox(height: 14),
           AuthTextField(
-              warm: true,
               controller: _password,
               label: l.password,
               autofillHints: const [AutofillHints.newPassword],
@@ -54,7 +52,6 @@ class _EmailRegisterFormState extends State<EmailRegisterForm> {
               validator: (v) => strongPassword(v, l)),
           const SizedBox(height: 14),
           AuthTextField(
-              warm: true,
               controller: _confirm,
               label: l.confirmPassword,
               autofillHints: const [AutofillHints.newPassword],

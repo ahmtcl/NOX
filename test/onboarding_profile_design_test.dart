@@ -17,7 +17,6 @@ import 'package:nox/features/profile/domain/profile_setup_draft.dart';
 import 'package:nox/features/profile/domain/profile_repository.dart';
 import 'package:nox/features/profile/domain/user_profile.dart';
 import 'package:nox/features/profile/presentation/profile_setup_page.dart';
-import 'package:nox/features/splash/presentation/welcome_page.dart';
 
 final l = AppLocalizations(const Locale('tr'));
 
@@ -148,7 +147,6 @@ void main() {
       (tester) async {
     final store = _Store();
     await _open(tester, store: store);
-    expect(find.byType(WelcomeBackground), findsOneWidget);
     expect(
         tester
             .widget<PageView>(find.byType(PageView))
@@ -182,7 +180,6 @@ void main() {
     final draft = DraftStore();
     await _open(tester, profile: true, draft: draft);
     expect(profileQuestions, hasLength(10));
-    expect(find.byType(WelcomeBackground), findsOneWidget);
     for (final q in profileQuestions) {
       expect(find.text(l.profileQuestion(q.question.name)), findsOneWidget);
       expect(find.byIcon(Icons.check_circle), findsNWidgets(q.minimum));

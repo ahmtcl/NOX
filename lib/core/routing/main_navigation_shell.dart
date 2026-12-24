@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/domain/auth_user.dart';
-import '../../features/splash/presentation/welcome_page.dart';
+import '../theme/nox_theme.dart';
 
 const mainTabPaths = ['/home', '/discovery/room', '/matches', '/profile'];
 
@@ -18,7 +18,7 @@ class MainNavigationShell extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     if (auth.status != AuthStatus.authenticated) {
       return const Scaffold(
-          backgroundColor: WelcomePage.cream,
+          backgroundColor: NoxPalette.ground,
           body: Center(child: CircularProgressIndicator()));
     }
     final selected = mainTabPaths.indexOf(location);
@@ -41,66 +41,88 @@ class MainNavigationShell extends ConsumerWidget {
           if (!didPop && selected != 0) context.go('/home');
         },
         child: Scaffold(
-            backgroundColor: WelcomePage.cream,
+            backgroundColor: NoxPalette.ground,
             body: KeyedSubtree(key: ValueKey(auth.user!.id), child: child),
-            bottomNavigationBar: Material(
-                key: const ValueKey('main-bottom-navigation'),
-                color: WelcomePage.cream,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-                child: SafeArea(
-                    top: false,
-                    child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 8, horizontal: 4),
-                        child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (var i = 0; i < 4; i++)
-                                Expanded(
-                                    child: Semantics(
-                                        label: labels[i],
-                                        selected: i == selected,
-                                        button: true,
-                                        child: InkWell(
-                                            borderRadius:
-                                                BorderRadius.circular(18),
-                                            onTap: () {
-                                              if (i != selected)
-                                                context.go(mainTabPaths[i]);
-                                            },
-                                            child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
+            bottomNavigationBar: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.2,
+                child: Material(
+                    key: const ValueKey('main-bottom-navigation'),
+                    color: NoxPalette.ground,
+                    child: SafeArea(
+                        top: false,
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 4),
+                            child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var i = 0; i < 4; i++)
+                                    Expanded(
+                                        child: Semantics(
+                                            label: labels[i],
+                                            selected: i == selected,
+                                            button: true,
+                                            child: InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(18),
+                                                onTap: () {
+                                                  if (i != selected)
+                                                    context.go(mainTabPaths[i]);
+                                                },
+                                                child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
                                                         horizontal: 2,
                                                         vertical: 8),
-                                                child: ExcludeSemantics(
-                                                    child: Column(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                      Icon(
-                                                          i == selected
-                                                              ? activeIcons[i]
-                                                              : icons[i],
-                                                          color:
-                                                              WelcomePage.navy,
-                                                          size: 22),
-                                                      const SizedBox(height: 5),
-                                                      Text(labels[i],
-                                                          textAlign:
-                                                              TextAlign.center,
-                                                          style: TextStyle(
-                                                              color: WelcomePage
-                                                                  .navy,
-                                                              fontSize: 11,
-                                                              fontWeight: i ==
-                                                                      selected
-                                                                  ? FontWeight
-                                                                      .w600
-                                                                  : FontWeight
-                                                                      .w400)),
-                                                    ])))))),
-                            ]))))));
+                                                    child: ExcludeSemantics(
+                                                        child: Column(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                          _TabIcon(
+                                                              i == selected
+                                                                  ? activeIcons[
+                                                                      i]
+                                                                  : icons[i],
+                                                              active: i ==
+                                                                  selected),
+                                                          const SizedBox(
+                                                              height: 4),
+                                                          FittedBox(
+                                                              fit: BoxFit
+                                                                  .scaleDown,
+                                                              child: Text(
+                                                                  labels[i],
+                                                                  style: NoxType.style(
+                                                                      i == selected
+                                                                          ? 800
+                                                                          : 600,
+                                                                      size: 12,
+                                                                      color: i ==
+                                                                              selected
+                                                                          ? NoxPalette
+                                                                              .text
+                                                                          : NoxPalette
+                                                                              .muted))),
+                                                        ])))))),
+                                ])))))));
   }
+}
+
+class _TabIcon extends StatelessWidget {
+  const _TabIcon(this.icon, {required this.active});
+  final IconData icon;
+  final bool active;
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      decoration: ShapeDecoration(
+          color: active ? Colors.white : Colors.white.withValues(alpha: 0),
+          shape: const StadiumBorder()),
+      child: Icon(icon,
+          size: 22, color: active ? NoxPalette.ground : NoxPalette.muted));
 }

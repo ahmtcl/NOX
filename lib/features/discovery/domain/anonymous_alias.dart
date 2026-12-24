@@ -17,16 +17,28 @@ const _secondEn = [
   'Dawn'
 ];
 
-/// A stable NOX nickname shown until two people reveal themselves. It tells
-/// anonymous matches apart without exposing a name or the account id.
-String anonymousAlias(String uid, {bool turkish = true}) {
-  // FNV-1a, so the nickname never changes between devices or releases.
+// FNV-1a, so the nickname never changes between devices or releases.
+int _hash(String uid) {
   var hash = 0x811c9dc5;
   for (final unit in uid.codeUnits) {
     hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
   }
-  final first = turkish ? _firstTr : _firstEn;
-  final second = turkish ? _secondTr : _secondEn;
-  return '${first[(hash >> 4) % first.length]} '
-      '${second[(hash >> 12) % second.length]}';
+  return hash;
+}
+
+/// A stable NOX nickname shown until two people reveal themselves. It tells
+/// anonymous matches apart without exposing a name or the account id.
+String anonymousAlias(String uid, {bool turkish = true}) {
+  final (tone, motif) = anonymousMark(uid);
+  return '${(turkish ? _firstTr : _firstEn)[tone]} '
+      '${(turkish ? _secondTr : _secondEn)[motif]}';
+}
+
+/// Positions of the nickname's two words, for drawing the matching emblem.
+(int tone, int motif) anonymousMark(String uid) {
+  final hash = _hash(uid);
+  return (
+    (hash >> 4) % _firstTr.length,
+    (hash >> 12) % _secondTr.length,
+  );
 }

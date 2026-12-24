@@ -21,9 +21,10 @@ class VerifyEmailPage extends ConsumerWidget {
     });
     return AuthScaffold(
         title: l10n.verificationTitle,
-        child: Column(children: [
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(l10n.verificationBody(state.user?.email),
-              textAlign: TextAlign.center),
+              style: const TextStyle(height: 1.45)),
           const SizedBox(height: 20),
           FilledButton(
               onPressed: state.isLoading

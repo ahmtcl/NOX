@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/theme/nox_theme.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/application/discovery_room_controller.dart';
@@ -40,7 +41,10 @@ class _MemberSafetyState extends ConsumerState<MemberSafetyActions> {
         context: context,
         builder: (_) => SafeArea(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(l.safetyOptions),
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                  child: Text(l.safetyOptions,
+                      style: Theme.of(context).textTheme.titleLarge)),
               if (widget.canEndMatch)
                 ListTile(
                     leading: const Icon(Icons.heart_broken_outlined),
@@ -65,7 +69,8 @@ class _MemberSafetyState extends ConsumerState<MemberSafetyActions> {
                   }),
               TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text(l.safetyCancel))
+                  child: Text(l.safetyCancel)),
+              const SizedBox(height: 8),
             ])));
   }
 
@@ -184,7 +189,9 @@ class _ReportState extends ConsumerState<_ReportForm> {
                     children: [
                   Text(l.safetyReportTitle,
                       style: Theme.of(context).textTheme.titleLarge),
-                  Text(l.safetyConfidential),
+                  const SizedBox(height: 6),
+                  Text(l.safetyConfidential,
+                      style: const TextStyle(color: NoxPalette.muted)),
                   const SizedBox(height: 12),
                   RadioGroup<ReportReason>(
                     groupValue: reason,

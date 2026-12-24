@@ -181,8 +181,38 @@ class AppLocalizations {
       ? 'Birini sana yaklaştıracak bir cümle yaz.'
       : 'Write one line that brings someone closer to you.';
   String get profilePersonalBody => isTurkish
-      ? 'Kısa, gerçek ve sana ait olsun.'
-      : 'Keep it short, honest, and distinctly yours.';
+      ? 'Keşfet’te kartın bu cümle olacak ve herkes okuyacak. Adını ya da iletişim bilgini yazma.'
+      : 'This line is your card in discovery and everyone can read it. Leave out your name and contact details.';
+  String get avatarLabel => isTurkish ? 'Avatarını seç' : 'Pick your avatar';
+  String get avatarHelp => isTurkish
+      ? 'Yüzün açılana kadar seni o temsil eder.'
+      : 'It stands in for you until your face is revealed.';
+  String avatarName(String id) => switch (id) {
+        'cloud' => isTurkish ? 'Bulut' : 'Cloud',
+        'star' => isTurkish ? 'Yıldız' : 'Star',
+        'moon' => isTurkish ? 'Ay' : 'Moon',
+        'sun' => isTurkish ? 'Güneş' : 'Sun',
+        'ghost' => isTurkish ? 'Hayalet' : 'Ghost',
+        'cat' => isTurkish ? 'Kedi' : 'Cat',
+        'owl' => isTurkish ? 'Baykuş' : 'Owl',
+        'mushroom' => isTurkish ? 'Mantar' : 'Mushroom',
+        'cactus' => isTurkish ? 'Kaktüs' : 'Cactus',
+        'robot' => isTurkish ? 'Robot' : 'Robot',
+        'frog' => isTurkish ? 'Kurbağa' : 'Frog',
+        _ => isTurkish ? 'Alev' : 'Flame',
+      };
+  String get sentenceLabel => isTurkish ? 'Sözün' : 'Your words';
+  String get sentenceHelp => isTurkish
+      ? 'Kartında herkes bunu okur. Kısa söz büyük görünür.'
+      : 'Everyone reads this on your card. Short words look big.';
+  String get sentenceContact => isTurkish
+      ? 'Telefon, link ya da kullanıcı adı yazılamaz.'
+      : 'Phone numbers, links and usernames are not allowed.';
+  String get sentenceMissing =>
+      isTurkish ? 'Henüz sözün yok.' : 'You have not written it yet.';
+  String get privateAnswerLabel => isTurkish
+      ? 'Kişisel yanıtın (profilin açılınca görünür)'
+      : 'Your personal answer (shown after the reveal)';
   String get profilePersonalHint => isTurkish
       ? 'Örneğin: En iyi sohbetler plansız başlayanlardır.'
       : 'For example: The best conversations are the unplanned ones.';
@@ -353,11 +383,54 @@ class AppLocalizations {
       ? 'Sohbet ikiniz için de kapanır ve geri alınamaz. Karşı tarafa kimin bitirdiği söylenmez.'
       : 'The chat closes for both of you and this cannot be undone. The other person is not told who ended it.';
   String get matchEnded => isTurkish ? 'Eşleşme bitti.' : 'Match ended.';
+
+  /// Asked by a member's character about the member.
+  String guessQuestion(String key) => switch (key) {
+        'personality' =>
+          isTurkish ? 'Beni hangisi anlatır?' : 'Which one is me?',
+        'freeEvening' => isTurkish
+            ? 'Boş akşamımda ne yaparım?'
+            : 'What do I do on a free evening?',
+        'firstDate' => isTurkish
+            ? 'İlk buluşmada ne isterim?'
+            : 'What do I want on a first date?',
+        'conversation' => isTurkish
+            ? 'Sohbette neyi severim?'
+            : 'What do I enjoy in a conversation?',
+        'lifeGoals' => isTurkish
+            ? 'Hayatta beni ne ileri taşır?'
+            : 'What moves me forward in life?',
+        'music' => isTurkish ? 'Ne dinlerim?' : 'What do I listen to?',
+        'travel' => isTurkish ? 'Nasıl gezerim?' : 'How do I travel?',
+        _ => isTurkish
+            ? 'Gerçek bağ benim için nedir?'
+            : 'What makes a real connection for me?',
+      };
+  String _topic(String key) => switch (key) {
+        'personality' => isTurkish ? 'Kişilik' : 'Personality',
+        'freeEvening' => isTurkish ? 'Boş akşam' : 'Free evening',
+        'firstDate' => isTurkish ? 'İlk buluşma' : 'First date',
+        'conversation' => isTurkish ? 'Sohbet' : 'Conversation',
+        'lifeGoals' => isTurkish ? 'Hayat' : 'Life',
+        'music' => isTurkish ? 'Müzik' : 'Music',
+        'travel' => isTurkish ? 'Seyahat' : 'Travel',
+        _ => isTurkish ? 'Gerçek bağ' : 'Real connection',
+      };
+  String get guessRight =>
+      isTurkish ? 'Beni tanıyor gibisin!' : 'You seem to know me!';
+  String get guessWrong => isTurkish ? 'Şaşırttım mı?' : 'Surprised?';
+  String get reasonTogether => isTurkish ? 'Birleştiren' : 'In common';
+  String get reasonApart => isTurkish ? 'Ayıran' : 'Different';
+  String reasonShared(String key, String option) => isTurkish
+      ? '${_topic(key)}: ikiniz de “${profileOption(option)}”.'
+      : '${_topic(key)}: both “${profileOption(option)}”.';
+  String reasonDiffers(String key, String mine, String theirs) => isTurkish
+      ? '${_topic(key)}: sen “${profileOption(mine)}”, o “${profileOption(theirs)}”.'
+      : '${_topic(key)}: you “${profileOption(mine)}”, they “${profileOption(theirs)}”.';
   String discoveryCommonGround(int count) => isTurkish
       ? '$count ortak noktanız var'
       : 'You have $count ${count == 1 ? 'thing' : 'things'} in common';
-  String get matchFeedbackTitle =>
-      isTurkish ? 'Eşleştiniz! ❤️' : 'It’s a match! ❤️';
+  String get matchFeedbackTitle => isTurkish ? 'Eşleştiniz!' : 'It’s a match!';
   String get matchFeedbackBody => isTurkish
       ? 'Artık birbirinizi keşfedebilirsiniz.'
       : 'You can now discover each other.';
@@ -383,19 +456,19 @@ class AppLocalizations {
       isTurkish ? 'Bir şeyler ters gitti.' : 'Something went wrong.';
   String get discoveryLoadMore => isTurkish ? 'Daha fazlasını gör' : 'See more';
   String get discoveryIncomingTitle =>
-      isTurkish ? '✨ Sana İlgi Var' : '✨ You Have Interest';
+      isTurkish ? 'Sana İlgi Var' : 'You Have Interest';
   String get incomingInterestsTitle =>
-      isTurkish ? '✨ Sana İlgi Gösterenler' : '✨ People interested in you';
+      isTurkish ? 'Sana İlgi Gösterenler' : 'People interested in you';
   String get incomingPremiumBody => isTurkish
       ? 'Belki de aradığın kişi seni çoktan fark etti.'
       : 'Maybe the person you seek has already noticed you.';
-  String get incomingLikeLabel => isTurkish ? '♡ İlgimi Çekti' : '♡ Interested';
+  String get incomingLikeLabel => isTurkish ? 'İlgimi Çekti' : 'Interested';
   String discoveryIncomingLikes(int count) => isTurkish
       ? '$count kişi seni beğendi.'
       : '$count ${count == 1 ? 'person likes' : 'people like'} you.';
   String discoveryIncomingSpecialInterests(int count) => isTurkish
-      ? '✦ $count kişi sana Özel İlgi gönderdi.'
-      : '✦ $count ${count == 1 ? 'person sent' : 'people sent'} you Special Interest.';
+      ? '$count kişi sana Özel İlgi gönderdi.'
+      : '$count ${count == 1 ? 'person sent' : 'people sent'} you Special Interest.';
   String get discoveryIncomingEmptyTitle => isTurkish
       ? 'Henüz sana ulaşan bir ilgi yok.'
       : 'No interest has reached you yet.';
@@ -453,7 +526,7 @@ class AppLocalizations {
   String get discoverySpecialInterestSend =>
       isTurkish ? 'Özel İlgi Gönder' : 'Send Special Interest';
   String get discoverySpecialInterestSent =>
-      isTurkish ? '✦ Özel İlgi gönderildi.' : '✦ Special Interest sent.';
+      isTurkish ? 'Özel İlgi gönderildi.' : 'Special Interest sent.';
   String get discoverySpecialInterestFailed => isTurkish
       ? 'Özel İlgi gönderilemedi. Tekrar deneyin.'
       : 'Special Interest could not be sent. Please try again.';
@@ -485,7 +558,7 @@ class AppLocalizations {
   String get safetyBlockTitle =>
       isTurkish ? 'Bu kişiyi engellemek istiyor musun?' : 'Block this person?';
   String get safetyBlockBody => isTurkish
-      ? 'Engellediğinde bu kişi Discovery’de tekrar karşına çıkmaz.'
+      ? 'Engellediğinde bu kişi Keşfet’te tekrar karşına çıkmaz.'
       : "When you block someone, they won't appear in Discovery again.";
   String get safetyBlocked =>
       isTurkish ? 'Bu kişi engellendi.' : 'This person has been blocked.';
@@ -529,6 +602,16 @@ class AppLocalizations {
         ReportReason.other => isTurkish ? 'Diğer' : 'Other'
       };
 
+  String authSwitchPrompt({required bool login}) => login
+      ? (isTurkish ? 'Hesabın yok mu?' : 'New here?')
+      : (isTurkish ? 'Zaten hesabın var mı?' : 'Already have an account?');
+  String passwordVisibility({required bool hidden}) => hidden
+      ? (isTurkish ? 'Şifreyi göster' : 'Show password')
+      : (isTurkish ? 'Şifreyi gizle' : 'Hide password');
+  String get resetPrompt => isTurkish
+      ? 'E-posta adresini yaz, şifreni yenilemen için bir bağlantı gönderelim.'
+      : 'Enter your e-mail and we will send a link to reset your password.';
+
   String onboardingTitle(int index) => switch (index) {
         0 => isTurkish
             ? 'Fotoğraftan önce kişiyi tanı.'
@@ -545,10 +628,10 @@ class AppLocalizations {
             ? 'NOX, insanları yalnızca görünüşlerine göre değil, düşünceleri ve kişilikleri üzerinden keşfetmeni sağlar.'
             : 'NOX helps you discover people through their thoughts and personality, not only their appearance.',
         1 => isTurkish
-            ? 'Blind Date ile karşındaki kişiyi görmeden sohbet etmeye başlayabilir, gerçek bir bağlantı olup olmadığını keşfedebilirsin.'
-            : 'With Blind Date, begin a conversation before seeing the other person and discover whether there is a real connection.',
+            ? 'Karşındakini görmeden sohbet etmeye başla, aranızda gerçek bir bağ olup olmadığını keşfet.'
+            : 'Start talking before you see each other and find out whether there is a real connection.',
         2 => isTurkish
-            ? 'Birbirinizi gerçekten merak ettiğinizde Reveal ile profilinizi karşılıklı olarak açın.'
+            ? 'Birbirinizi gerçekten merak ettiğinizde profillerinizi karşılıklı olarak açın.'
             : 'When curiosity is mutual, reveal your profiles together.',
         _ => isTurkish
             ? "NOX'ta amaç daha fazla kişiyle eşleşmek değil, doğru insanlarla daha anlamlı bağlantılar kurmak."

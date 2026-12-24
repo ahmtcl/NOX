@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../profile/domain/profile_setup_draft.dart';
 import '../../profile/domain/user_profile.dart';
+import 'member_avatar.dart';
+import 'member_sentence.dart';
 
 class PublicProfile {
   const PublicProfile(
@@ -10,6 +12,8 @@ class PublicProfile {
       this.age,
       this.city,
       this.bio,
+      this.sentence,
+      this.avatar,
       this.photoUrls,
       this.personalityTraits,
       this.freeTimePreferences,
@@ -23,6 +27,12 @@ class PublicProfile {
       this.updatedAt});
   final String uid;
   final String? displayName, city, bio;
+
+  /// The member's own words, shown to everyone in discovery.
+  final String? sentence;
+
+  /// Character shown instead of a face; see [avatarOf].
+  final String? avatar;
   final int? age;
   final List<String>? photoUrls,
       personalityTraits,
@@ -45,6 +55,9 @@ class PublicProfile {
               : _age(profile.birthDate!),
           city: profile.city,
           bio: profile.bio ?? profile.personalAnswer,
+          // Empty rather than missing, so clearing it also clears the card.
+          sentence: _shareable(profile.sentence),
+          avatar: profile.avatar,
           photoUrls: profile.photoUrls,
           personalityTraits: profile.personalityTraits,
           freeTimePreferences: profile.freeTimePreferences,
@@ -61,6 +74,8 @@ class PublicProfile {
         if (age != null) 'age': age,
         if (city != null) 'city': city,
         if (bio != null) 'bio': bio,
+        if (sentence != null) 'sentence': sentence,
+        if (avatar != null) 'avatar': avatar,
         if (photoUrls != null) 'photoUrls': photoUrls,
         if (personalityTraits != null) 'personalityTraits': personalityTraits,
         if (freeTimePreferences != null)
@@ -81,6 +96,8 @@ class PublicProfile {
           age: data['age'] as int?,
           city: data['city'] as String?,
           bio: data['bio'] as String?,
+          sentence: data['sentence'] as String?,
+          avatar: data['avatar'] as String?,
           photoUrls: _strings(data['photoUrls']),
           personalityTraits: _strings(data['personalityTraits']),
           freeTimePreferences: _strings(data['freeTimePreferences']),
@@ -94,6 +111,13 @@ class PublicProfile {
           updatedAt: data['updatedAt'] is Timestamp
               ? (data['updatedAt'] as Timestamp).toDate()
               : null);
+}
+
+String _shareable(String? text) {
+  final sentence = (text ?? '').trim();
+  return sentence.length > maximumSentenceLength || sentenceHasContact(sentence)
+      ? ''
+      : sentence;
 }
 
 int _age(DateTime birthDate) => ageOn(birthDate, DateTime.now());

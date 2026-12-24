@@ -4,13 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/theme/nox_theme.dart';
-import 'package:nox/core/theme/nox_stripe_background.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/auth/presentation/login_page.dart';
 import 'package:nox/features/auth/presentation/register_page.dart';
 import 'package:nox/features/auth/presentation/widgets/auth_scaffold.dart';
-import 'package:nox/features/splash/presentation/welcome_page.dart';
 
 class _Auth extends AuthController {
   final calls = <String>[];
@@ -89,16 +87,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   for (final register in [false, true]) {
-    testWidgets(
-        '${register ? 'register' : 'login'} uses welcome background and original logo',
+    testWidgets('${register ? 'register' : 'login'} shows the NOX wordmark',
         (tester) async {
       await _open(tester, register: register);
-      expect(find.byType(WelcomeBackground), findsOneWidget);
-      expect(find.byType(NoxStripeBackground), findsNothing);
-      final logo = tester.widget<Image>(find.byType(Image));
-      expect((logo.image as AssetImage).assetName,
-          'assets/branding/nox_brand_overlay.png');
-      expect(logo.fit, BoxFit.contain);
+      expect(find.text('NOX'), findsOneWidget);
     });
     testWidgets(
         '${register ? 'register' : 'login'} social callbacks and loading remain intact',
@@ -165,7 +157,7 @@ void main() {
     final field = tester.widget<AuthTextField>(find.byType(AuthTextField).last);
     expect(field.obscureText, isTrue);
     expect(field.autofillHints, contains(AutofillHints.password));
-    await _tap(tester, find.byTooltip('Show password'));
+    await _tap(tester, find.byTooltip('Şifreyi göster'));
     expect(
         tester
             .widget<AuthTextField>(find.byType(AuthTextField).last)

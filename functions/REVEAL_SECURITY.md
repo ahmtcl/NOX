@@ -38,6 +38,10 @@ normal Match creation, normal Chat repository or /chat navigation. Match lists
 receive anonymous identity; real identity is available via authorized Photo Reveal.
 Discovery pagination uses a bounded document-ID cursor instead of updatedAt;
 blocked rows advance the cursor. It never exposes raw public document data.
+The only written text it returns is `sentence`, the line a member writes for
+everyone; lines with links, handles or phone numbers, or over 100 characters,
+are left out. `avatar` is returned only when it is one of the drawn characters
+in the fixed list. `personalAnswer` and `bio` stay private until the reveal.
 
 `getRevealedProfile` checks session access and revealed state and reads the other
 participant's existing `profiles` document. Its allowlist excludes birthDate,

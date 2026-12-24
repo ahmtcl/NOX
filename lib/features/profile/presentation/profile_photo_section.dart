@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../splash/presentation/welcome_page.dart';
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../application/profile_photo_controller.dart';
 import '../domain/profile_photo.dart';
 
@@ -45,12 +46,15 @@ class ProfilePhotoSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(profilePhotoControllerProvider);
     final full = references.length >= maximumProfilePhotos;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return NoxCard(
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Fotoğrafların (${references.length}/$maximumProfilePhotos)',
           style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 4),
       const Text(
-          'Fotoğrafların, ikiniz de profil açmayı kabul edene kadar gizli kalır.'),
+          'Fotoğrafların, ikiniz de profil açmayı kabul edene kadar gizli kalır.',
+          style: TextStyle(color: NoxPalette.muted, height: 1.45)),
       const SizedBox(height: 12),
       if (references.isNotEmpty) ...[
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -84,7 +88,7 @@ class ProfilePhotoSection extends ConsumerWidget {
                 child: Text(_message(state.errorCode!),
                     style: TextStyle(
                         color: Theme.of(context).colorScheme.error)))),
-    ]);
+    ]));
   }
 }
 
@@ -100,16 +104,16 @@ class _Thumbnail extends ConsumerWidget {
 
   static const _unavailable = Center(
       child: Icon(Icons.broken_image_outlined,
-          color: WelcomePage.navy, semanticLabel: 'Fotoğraf yüklenemedi'));
+          color: NoxPalette.text, semanticLabel: 'Fotoğraf yüklenemedi'));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => SizedBox(
       width: 96,
       height: 128,
       child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           child: ColoredBox(
-              color: const Color(0xFFEDE9F1),
+              color: NoxPalette.raised,
               child: Stack(fit: StackFit.expand, children: [
                 ref.watch(ownPhotoProvider(reference)).when(
                     loading: () => const SizedBox.shrink(),
@@ -126,8 +130,8 @@ class _Thumbnail extends ConsumerWidget {
                         onPressed: onRemove,
                         style: IconButton.styleFrom(
                             backgroundColor:
-                                WelcomePage.cream.withValues(alpha: .85)),
+                                NoxPalette.ground.withValues(alpha: .85)),
                         icon: const Icon(Icons.close,
-                            size: 18, color: WelcomePage.navy))),
+                            size: 18, color: NoxPalette.text))),
               ]))));
 }

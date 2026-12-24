@@ -6,7 +6,10 @@ import 'package:go_router/go_router.dart';
 import '../../../features/auth/application/auth_controller.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
-import '../../splash/presentation/welcome_page.dart';
+import '../../../core/widgets/nox_avatar.dart';
+import '../../../core/widgets/nox_talk.dart';
+import '../../../core/widgets/nox_ui.dart';
+import '../../discovery/domain/member_sentence.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../application/profile_setup_controller.dart';
 import '../domain/profile_setup_catalog.dart';
@@ -24,7 +27,6 @@ class ProfileSetupPage extends ConsumerStatefulWidget {
 const _identityStep = 10, _personalStep = 11, _summaryStep = 12;
 
 class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
-  static const _personalAnswerLimit = 180;
   final _answerController = TextEditingController();
   final _nameController = TextEditingController();
   final _cityController = TextEditingController();
@@ -70,7 +72,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
           child: Scaffold(body: Center(child: CircularProgressIndicator())));
     }
     if (!_didSeedAnswer) {
-      _answerController.text = draft.personalAnswer;
+      _answerController.text = draft.sentence;
       _nameController.text = draft.displayName;
       _cityController.text = draft.city;
       _didSeedAnswer = true;
@@ -79,31 +81,12 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     final progressStep = _step.clamp(0, totalSteps);
     return OpeningTheme(
         child: Scaffold(
-      body: Stack(children: [
-        const Positioned.fill(child: WelcomeBackground()),
-        SafeArea(
+      body: NoxBackdrop(
           child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: SingleChildScrollView(
-                  child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _ProgressHeader(step: progressStep, total: totalSteps),
-                    const SizedBox(height: 24),
-                    AnimatedSwitcher(
-                      duration: MediaQuery.of(context).disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 220),
-                      child: KeyedSubtree(
-                        key: ValueKey(_step),
-                        child: _content(context, l10n, draft),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _Actions(
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: LayoutBuilder(builder: (context, box) {
+                    final actions = _Actions(
                       step: _step,
                       draft: draft,
                       saveState: ref.watch(profileSetupSaveControllerProvider),
@@ -111,14 +94,40 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                       onSkip:
                           _step < totalSteps ? () => _moveTo(_step + 1) : null,
                       onNext: () => _next(draft),
-                    ),
-                  ],
-                ),
-              )),
-            ),
-          ),
-        ),
-      ]),
+                    );
+                    // Short screens and open keyboards need the whole height.
+                    final pinned = box.maxHeight > 520 &&
+                        MediaQuery.textScalerOf(context).scale(14) < 20;
+                    return Column(children: [
+                      Expanded(
+                          child: AnimatedSwitcher(
+                        duration: MediaQuery.of(context).disableAnimations
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        // A new scroll view per step starts every step on top.
+                        child: SingleChildScrollView(
+                            key: ValueKey(_step),
+                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _ProgressHeader(
+                                    step: progressStep, total: totalSteps),
+                                const SizedBox(height: 28),
+                                _content(context, l10n, draft),
+                                if (!pinned) ...[
+                                  const SizedBox(height: 16),
+                                  actions,
+                                ],
+                              ],
+                            )),
+                      )),
+                      if (pinned)
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                            child: actions),
+                    ]);
+                  })))),
     ));
   }
 
@@ -148,10 +157,14 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     if (_step == _personalStep) {
       return _PersonalStep(
         controller: _answerController,
-        limit: _personalAnswerLimit,
+        limit: maximumSentenceLength,
+        uid: ref.watch(authControllerProvider).user?.id ?? '',
+        avatar: draft.avatar,
+        onAvatar: (id) =>
+            ref.read(profileSetupControllerProvider.notifier).setAvatar(id),
         onChanged: (value) => ref
             .read(profileSetupControllerProvider.notifier)
-            .setPersonalAnswer(value),
+            .setSentence(value),
       );
     }
     return _SummaryStep(draft: draft);
@@ -174,7 +187,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       return;
     }
     if (_step < _summaryStep) {
-      if (draft.hasIdentity) _moveTo(_step + 1);
+      if (draft.hasIdentity &&
+          (_step != _personalStep || !sentenceHasContact(draft.sentence))) {
+        _moveTo(_step + 1);
+      }
       return;
     }
     if (!draft.hasIdentity) {
@@ -205,28 +221,15 @@ class _ProgressHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            SizedBox(
-                height: 48,
-                width: 64,
-                child: Image.asset('assets/branding/nox_brand_overlay.png',
-                    fit: BoxFit.contain)),
-            const Spacer(),
-            Text(
-              '${step == total ? total : step + 1} / $total',
-              semanticsLabel:
-                  'Progress ${step == total ? total : step + 1} of $total',
-            ),
-          ]),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: step == total ? 1 : (step + 1) / total,
-              minHeight: 6,
-            ),
+          NoxSteps(done: step == total ? total : step + 1, total: total),
+          const SizedBox(height: 10),
+          Text(
+            '${step == total ? total : step + 1} / $total',
+            semanticsLabel:
+                '${step == total ? total : step + 1} / $total. adım',
+            style: const TextStyle(color: NoxPalette.muted, fontSize: 13),
           ),
         ],
       );
@@ -246,38 +249,29 @@ class _QuestionStep extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return SingleChildScrollView(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l10n.profileDiscoveryEyebrow,
-            style: Theme.of(context)
-                .textTheme
-                .labelLarge
-                ?.copyWith(color: WelcomePage.navy, letterSpacing: 1.4)),
-        const SizedBox(height: 10),
         Text(l10n.profileQuestion(definition.question.name),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontFamily: NoxTypography.editorial,
-                fontWeight: FontWeight.w400)),
+            style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 8),
         Text(l10n.selectionHint(definition.minimum, definition.maximum),
             style: Theme.of(context)
                 .textTheme
                 .bodyMedium
-                ?.copyWith(color: WelcomePage.navy)),
+                ?.copyWith(color: NoxPalette.muted)),
         const SizedBox(height: 6),
         Text(l10n.selectedCount(selected.length, definition.maximum),
             style: Theme.of(context)
                 .textTheme
                 .labelMedium
-                ?.copyWith(color: WelcomePage.navy)),
+                ?.copyWith(color: NoxPalette.muted)),
         const SizedBox(height: 20),
-        for (final choice in definition.choices)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _ChoiceCard(
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final choice in definition.choices)
+            _ChoiceCard(
                 choice: choice,
                 label: l10n.profileOption(choice.id),
                 selected: selected.contains(choice.id),
                 onTap: () => onSelect(choice.id)),
-          ),
+        ]),
       ]),
     );
   }
@@ -302,29 +296,31 @@ class _ChoiceCard extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(18),
+            customBorder: const StadiumBorder(),
             child: AnimatedContainer(
               duration: MediaQuery.of(context).disableAnimations
                   ? Duration.zero
                   : const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              decoration: BoxDecoration(
-                color: selected
-                    ? const Color(0xFFEDE9F1)
-                    : WelcomePage.cream.withValues(alpha: .9),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                    color: selected
-                        ? WelcomePage.navy
-                        : WelcomePage.navy.withValues(alpha: .16),
-                    width: selected ? 1.5 : 1),
-              ),
-              child: Row(children: [
-                Text(choice.emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 10),
-                Expanded(child: Text(label)),
-                if (selected)
-                  const Icon(Icons.check_circle, color: WelcomePage.navy),
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: ShapeDecoration(
+                  color: selected ? NoxPalette.lilac : NoxPalette.raised,
+                  shape: const StadiumBorder()),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(choice.emoji, style: const TextStyle(fontSize: 18)),
+                const SizedBox(width: 8),
+                Flexible(
+                    child: Text(label,
+                        style: NoxType.style(600,
+                            size: 16,
+                            color: selected
+                                ? NoxPalette.ground
+                                : NoxPalette.text))),
+                if (selected) ...[
+                  const SizedBox(width: 6),
+                  const Icon(Icons.check_circle,
+                      size: 18, color: NoxPalette.ground),
+                ],
               ]),
             ),
           ),
@@ -353,15 +349,13 @@ class _IdentityStep extends StatelessWidget {
     final birthDate = draft.birthDate;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(l10n.profileIdentityTitle,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontFamily: NoxTypography.editorial,
-              fontWeight: FontWeight.w400)),
+          style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 8),
       Text(l10n.profileIdentityBody,
           style: Theme.of(context)
               .textTheme
               .bodyMedium
-              ?.copyWith(color: WelcomePage.navy)),
+              ?.copyWith(color: NoxPalette.muted)),
       const SizedBox(height: 24),
       TextField(
           key: const Key('profileNameField'),
@@ -381,14 +375,14 @@ class _IdentityStep extends StatelessWidget {
           icon: const Icon(Icons.cake_outlined),
           label: Text(birthDate == null
               ? l10n.profileBirthDatePick
-              : MaterialLocalizations.of(context).formatMediumDate(
+              : MaterialLocalizations.of(context).formatCompactDate(
                   DateTime(birthDate.year, birthDate.month, birthDate.day)))),
       const SizedBox(height: 6),
       Text(l10n.profileBirthDateHelp,
           style: Theme.of(context)
               .textTheme
               .labelMedium
-              ?.copyWith(color: WelcomePage.navy)),
+              ?.copyWith(color: NoxPalette.muted)),
       const SizedBox(height: 20),
       Text(l10n.profileGenderLabel,
           style: Theme.of(context).textTheme.titleSmall),
@@ -420,7 +414,15 @@ class _IdentityStep extends StatelessWidget {
 
 class _PersonalStep extends StatelessWidget {
   const _PersonalStep(
-      {required this.controller, required this.limit, required this.onChanged});
+      {required this.controller,
+      required this.limit,
+      required this.uid,
+      required this.avatar,
+      required this.onAvatar,
+      required this.onChanged});
+  final String uid;
+  final String? avatar;
+  final ValueChanged<String> onAvatar;
   final TextEditingController controller;
   final int limit;
   final ValueChanged<String> onChanged;
@@ -429,42 +431,49 @@ class _PersonalStep extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(l10n.profileDiscoveryEyebrow,
-          style: Theme.of(context)
-              .textTheme
-              .labelLarge
-              ?.copyWith(color: WelcomePage.navy, letterSpacing: 1.4)),
-      const SizedBox(height: 10),
       Text(l10n.profilePersonalTitle,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontFamily: NoxTypography.editorial,
-              fontWeight: FontWeight.w400)),
+          style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 8),
       Text(l10n.profilePersonalBody,
           style: Theme.of(context)
               .textTheme
               .bodyMedium
-              ?.copyWith(color: WelcomePage.navy)),
+              ?.copyWith(color: NoxPalette.muted)),
       const SizedBox(height: 24),
       TextField(
           controller: controller,
           maxLength: limit,
-          minLines: 5,
-          maxLines: 7,
+          minLines: 3,
+          maxLines: 5,
+          style: noxVoice(controller.text, NoxPalette.text),
           onChanged: onChanged,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
               hintText: l10n.profilePersonalHint,
-              alignLabelWithHint: true,
-              filled: true,
-              fillColor: WelcomePage.cream.withValues(alpha: .9),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(20)))),
+              hintStyle: const TextStyle(
+                  fontSize: 17, color: NoxPalette.muted, height: 1.3),
+              hintMaxLines: 3,
+              errorText: sentenceHasContact(controller.text)
+                  ? l10n.sentenceContact
+                  : null,
+              errorMaxLines: 3,
+              counterText: '')),
+      const SizedBox(height: 8),
       Text(l10n.charactersRemaining(limit - controller.text.length),
           style: Theme.of(context)
               .textTheme
               .labelMedium
-              ?.copyWith(color: WelcomePage.navy)),
+              ?.copyWith(color: NoxPalette.muted)),
+      const SizedBox(height: 24),
+      Text(l10n.avatarLabel, style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
+      Text(l10n.avatarHelp, style: const TextStyle(color: NoxPalette.muted)),
+      const SizedBox(height: 14),
+      NoxAvatarPicker(
+          uid: uid,
+          selected: avatar,
+          label: l10n.avatarName,
+          onSelected: onAvatar),
     ]));
   }
 }
@@ -479,32 +488,23 @@ class _SummaryStep extends StatelessWidget {
         draft.selections.entries.where((entry) => entry.value.isNotEmpty);
     return SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(l10n.profileSummaryEyebrow,
-          style: Theme.of(context)
-              .textTheme
-              .labelLarge
-              ?.copyWith(color: WelcomePage.navy, letterSpacing: 1.4)),
-      const SizedBox(height: 10),
       Text(l10n.profileSummaryTitle,
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontFamily: NoxTypography.editorial,
-              fontWeight: FontWeight.w400)),
+          style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 8),
       Text(l10n.profileSummaryBody,
           style: Theme.of(context)
               .textTheme
               .bodyMedium
-              ?.copyWith(color: WelcomePage.navy)),
+              ?.copyWith(color: NoxPalette.muted)),
       const SizedBox(height: 24),
       ...entries.map((entry) => Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: _SummaryGroup(
               title: l10n.profileQuestion(entry.key.name),
               values: entry.value.map(l10n.profileOption).toList()))),
-      if (draft.personalAnswer.trim().isNotEmpty)
+      if (draft.sentence.trim().isNotEmpty)
         _SummaryGroup(
-            title: l10n.profilePersonalTitle,
-            values: [draft.personalAnswer.trim()]),
+            title: l10n.sentenceLabel, values: [draft.sentence.trim()]),
     ]));
   }
 }
@@ -514,19 +514,16 @@ class _SummaryGroup extends StatelessWidget {
   final String title;
   final List<String> values;
   @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-          color: WelcomePage.cream.withValues(alpha: .9),
-          borderRadius: BorderRadius.circular(18)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => NoxCard(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(title, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         Text(values.join(' · '),
             style: Theme.of(context)
                 .textTheme
                 .bodyMedium
-                ?.copyWith(color: WelcomePage.navy))
+                ?.copyWith(color: NoxPalette.muted))
       ]));
 }
 
@@ -551,32 +548,29 @@ class _Actions extends StatelessWidget {
     final definition =
         step < profileQuestions.length ? profileQuestions[step] : null;
     final canContinue = definition == null
-        ? draft.hasIdentity
+        ? draft.hasIdentity &&
+            (step < _personalStep || !sentenceHasContact(draft.sentence))
         : draft.choicesFor(definition.question).length >= definition.minimum;
-    return Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FilledButton(
+          onPressed: canContinue && !saveState.isSaving ? onNext : null,
+          child: saveState.isSaving && isSummary
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(l10n.profileSaving))
+                ])
+              : Text(isSummary ? l10n.profileFinish : l10n.profileContinue)),
+      if (onBack != null || step < profileQuestions.length)
+        Wrap(alignment: WrapAlignment.spaceBetween, children: [
           if (onBack != null)
             TextButton(onPressed: onBack, child: Text(l10n.profileBack)),
           if (step < profileQuestions.length && onSkip != null)
             TextButton(onPressed: onSkip, child: Text(l10n.profileSkip)),
-          const SizedBox(width: 8),
-          FilledButton(
-              onPressed: canContinue && !saveState.isSaving ? onNext : null,
-              child: saveState.isSaving && isSummary
-                  ? Row(mainAxisSize: MainAxisSize.min, children: [
-                      const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                      const SizedBox(width: 8),
-                      Flexible(child: Text(l10n.profileSaving))
-                    ])
-                  : Text(
-                      isSummary ? l10n.profileFinish : l10n.profileContinue)),
-        ]);
+        ]),
+    ]);
   }
 }

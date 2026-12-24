@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
 import '../application/auth_controller.dart';
@@ -36,29 +37,42 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     });
     return AuthScaffold(
         title: l10n.forgotPassword,
+        onBack: () => context.go('/auth/login'),
         child: _sent
-            ? Text(l10n.resetSent, textAlign: TextAlign.center)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(l10n.resetSent, style: const TextStyle(height: 1.45)),
+                const SizedBox(height: 24),
+                FilledButton(
+                    onPressed: () => context.go('/auth/login'),
+                    child: Text(l10n.login)),
+              ])
             : Form(
                 key: _formKey,
-                child: Column(children: [
-                  AuthTextField(
-                      controller: _email,
-                      label: l10n.email,
-                      autofillHints: const [AutofillHints.email],
-                      validator: (value) => emailValue(value, l10n)),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                      onPressed: state.isLoading
-                          ? null
-                          : () {
-                              if (_formKey.currentState!.validate()) {
-                                setState(() => _sent = true);
-                                ref
-                                    .read(authControllerProvider.notifier)
-                                    .resetPassword(_email.text);
-                              }
-                            },
-                      child: Text(l10n.resetPassword))
-                ])));
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(l10n.resetPrompt,
+                          style: const TextStyle(height: 1.45)),
+                      const SizedBox(height: 20),
+                      AuthTextField(
+                          controller: _email,
+                          label: l10n.email,
+                          autofillHints: const [AutofillHints.email],
+                          validator: (value) => emailValue(value, l10n)),
+                      const SizedBox(height: 20),
+                      FilledButton(
+                          onPressed: state.isLoading
+                              ? null
+                              : () {
+                                  if (_formKey.currentState!.validate()) {
+                                    setState(() => _sent = true);
+                                    ref
+                                        .read(authControllerProvider.notifier)
+                                        .resetPassword(_email.text);
+                                  }
+                                },
+                          child: Text(l10n.resetPassword,
+                              textAlign: TextAlign.center))
+                    ])));
   }
 }

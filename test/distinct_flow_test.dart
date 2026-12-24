@@ -372,6 +372,7 @@ void main() {
     await t.tap(find.byType(Switch));
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('Kaydet'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Kaydet'));
     await t.pumpAndSettle();
     final saved = repo.saved.single;

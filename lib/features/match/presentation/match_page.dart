@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_ui.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
-import '../../splash/presentation/welcome_page.dart';
 import '../../discovery/data/profile_reveal_api.dart';
 import 'match_identity.dart';
 import '../../auth/application/auth_controller.dart';
@@ -44,30 +46,21 @@ class MatchPage extends ConsumerWidget {
     final state = ref.watch(matchControllerProvider);
     return OpeningTheme(
         child: Scaffold(
-      appBar: AppBar(
-          backgroundColor: WelcomePage.cream,
-          foregroundColor: WelcomePage.navy,
-          title: Text(l.matchesTitle,
-              style: const TextStyle(fontFamily: 'serif'))),
-      body: Stack(
-        children: [
-          const Positioned.fill(child: WelcomeBackground()),
-          SafeArea(
-              child: state.when(
-            skipLoadingOnRefresh: false,
-            skipLoadingOnReload: false,
-            loading: () => _Loading(label: l.matchesLoading),
-            error: (_, __) => _Message(
-              title: l.matchesUnavailable,
-              actionLabel: l.matchesRetry,
-              onPressed: () =>
-                  ref.read(matchControllerProvider.notifier).retry(),
-            ),
-            data: (matches) =>
-                matches.isEmpty ? _EmptyMessage() : _Profiles(matches: matches),
-          )),
-        ],
-      ),
+      appBar: AppBar(title: Text(l.matchesTitle)),
+      body: NoxBackdrop(
+          child: state.when(
+        skipLoadingOnRefresh: false,
+        skipLoadingOnReload: false,
+        loading: () => _Loading(label: l.matchesLoading),
+        error: (_, __) => _Message(
+          title: l.matchesUnavailable,
+          actionLabel: l.matchesRetry,
+          onPressed: () => ref.read(matchControllerProvider.notifier).retry(),
+        ),
+        data: (matches) => matches.isEmpty
+            ? const _EmptyMessage()
+            : _Profiles(matches: matches),
+      )),
     ));
   }
 }
@@ -151,16 +144,20 @@ class _MatchList extends StatelessWidget {
   final String currentUid;
 
   @override
-  Widget build(BuildContext context) => ListView.separated(
-        padding: const EdgeInsets.all(20),
-        itemCount: profiles.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (_, index) => _MatchCard(
-          profile: profiles[index],
-          match: matchesByOtherUid[profiles[index].uid]!,
-          currentUid: currentUid,
-        ),
-      );
+  Widget build(BuildContext context) =>
+      ListView(padding: const EdgeInsets.only(top: 8), children: [
+        NoxStack(slabs: [
+          for (final profile in profiles)
+            (
+              noxToneOf(profile.uid),
+              _MatchCard(
+                profile: profile,
+                match: matchesByOtherUid[profile.uid]!,
+                currentUid: currentUid,
+              )
+            )
+        ])
+      ]);
 }
 
 class _MatchCard extends ConsumerWidget {
@@ -188,57 +185,33 @@ class _MatchCard extends ConsumerWidget {
       if (visible?.city != null) visible!.city!,
     ];
     return Semantics(
+      container: true,
+      explicitChildNodes: true,
       button: identity != null,
       label: l.matchesCardSemantics(name, visible?.age, visible?.city),
-      child: Card(
-        color: WelcomePage.cream,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: identity == null
-              ? null
-              : () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => PublicProfileDetailPage(profile: visible!))),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 88),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Stack(alignment: Alignment.topCenter, children: [
-                      _ProfilePhoto(identity: identity),
-                      Align(
-                          alignment: Alignment.topRight,
-                          child: MemberSafetyActions(
-                              otherUid: profile.uid,
-                              canEndMatch: true,
-                              closesPage: false)),
-                    ]),
-                    const SizedBox(height: 16),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontFamily: 'serif')),
-                        if (details.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(details.join(' · '),
-                              style: const TextStyle(color: WelcomePage.navy)),
-                        ],
-                        const SizedBox(height: 8),
-                        _DiscoveryAction(match: match, currentUid: currentUid),
-                      ],
-                    ),
-                  ]),
-            ),
-          ),
-        ),
+      child: InkWell(
+        onTap: identity == null
+            ? null
+            : () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PublicProfileDetailPage(profile: visible!))),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _ProfilePhoto(
+                uid: profile.uid, avatar: profile.avatar, identity: identity),
+            const Spacer(),
+            MemberSafetyActions(
+                otherUid: profile.uid, canEndMatch: true, closesPage: false),
+          ]),
+          const SizedBox(height: 10),
+          NoxTitle(name),
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(details.join(' · ')),
+          ],
+          const SizedBox(height: 16),
+          _DiscoveryAction(match: match, currentUid: currentUid),
+        ]),
       ),
     );
   }
@@ -299,43 +272,33 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
                   if (mounted) setState(() => _busy = false);
                 }
               },
-        child: Text(_busy
-            ? 'Açılıyor…'
-            : _label(session.hasError ? null : session.valueOrNull?.status)));
+        child: Text(
+            _busy
+                ? 'Açılıyor…'
+                : _label(session.hasError ? null : session.valueOrNull?.status),
+            textAlign: TextAlign.center));
   }
 }
 
 class _ProfilePhoto extends StatelessWidget {
-  const _ProfilePhoto({required this.identity});
+  const _ProfilePhoto(
+      {required this.uid, required this.avatar, required this.identity});
+  final String? avatar;
+  final String uid;
   final RevealedProfile? identity;
 
   @override
   Widget build(BuildContext context) {
+    final emblem = NoxEmblem(uid: uid, avatar: avatar, size: 72, inverse: true);
+    if (identity == null || identity!.photos.isEmpty) return emblem;
     return ClipOval(
-      child: SizedBox(
-        width: 72,
-        height: 72,
-        child: identity == null || identity!.photos.isEmpty
-            ? const _PhotoFallback()
-            : Image.memory(
-                identity!.photos.first,
-                cacheWidth: 144,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const _PhotoFallback(),
-              ),
-      ),
-    );
+        child: Image.memory(identity!.photos.first,
+            width: 72,
+            height: 72,
+            cacheWidth: 192,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => emblem));
   }
-}
-
-class _PhotoFallback extends StatelessWidget {
-  const _PhotoFallback();
-
-  @override
-  Widget build(BuildContext context) => const ColoredBox(
-        color: Color(0xFFEDE9F1),
-        child: Center(child: Icon(Icons.person_outline)),
-      );
 }
 
 class _CardSkeleton extends StatelessWidget {
@@ -348,11 +311,11 @@ class _CardSkeleton extends StatelessWidget {
         children: List.generate(
             3,
             (_) => Container(
-                  height: 88,
+                  height: 160,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: WelcomePage.cream,
-                    borderRadius: BorderRadius.circular(24),
+                    color: NoxPalette.card.withValues(alpha: .7),
+                    borderRadius: BorderRadius.circular(NoxRadius.card),
                   ),
                 )),
       );
@@ -372,27 +335,12 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: SingleChildScrollView(
-            child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: WelcomePage.cream.withValues(alpha: .9),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(title, textAlign: TextAlign.center),
-                if (body != null) ...[
-                  const SizedBox(height: 8),
-                  Text(body!, textAlign: TextAlign.center),
-                ],
-                const SizedBox(height: 16),
-                FilledButton(onPressed: onPressed, child: Text(actionLabel)),
-              ]),
-            ),
-          ),
-        )),
-      );
+      child: SingleChildScrollView(
+          child: NoxStatus(
+              icon: Icons.favorite_border_rounded,
+              title: title,
+              body: body,
+              actionLabel: actionLabel,
+              onAction: onPressed,
+              primary: true)));
 }

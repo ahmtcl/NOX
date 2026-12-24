@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_talk.dart';
 import '../application/chat_controller.dart';
-import '../domain/chat_message.dart';
 import '../domain/chat_repository.dart';
 import '../../match/presentation/match_identity.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
-import '../../splash/presentation/welcome_page.dart';
 import '../../safety/presentation/member_safety_actions.dart';
 import '../../discovery/domain/anonymous_alias.dart';
 
@@ -68,12 +68,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     return OpeningTheme(
         child: Scaffold(
       appBar: AppBar(
-        backgroundColor: WelcomePage.cream,
-        foregroundColor: WelcomePage.navy,
         leading: const BackButton(),
         title: Text(
             identity?.profile.displayName ?? anonymousAlias(session.otherUid),
-            style: const TextStyle(fontFamily: 'serif'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis),
         actions: [
@@ -89,12 +86,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: Text('Sohbet şu anda yüklenemiyor.'),
             ),
-          _Composer(
-            controller: _textController,
-            isSending: state.isSending,
-            enabled: state.conversation != null && !_accessFailed(state),
-            onSend: () => _send(state),
-          ),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: NoxComposer(
+                controller: _textController,
+                hint: 'Sözünü söyle…',
+                sendKey: const ValueKey('send-message'),
+                sending: state.isSending,
+                enabled: state.conversation != null && !_accessFailed(state),
+                onSend: () => _send(state),
+              )),
         ],
       )),
     ));
@@ -128,12 +129,18 @@ class _Body extends ConsumerWidget {
     // bottom, next to the composer.
     return ListView(
       reverse: true,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       children: [
         for (final message in state.messages)
-          _MessageItem(
-            message: message,
-            isOwn: message.senderUid == session.currentUserUid,
+          Semantics(
+            label: message.senderUid == session.currentUserUid
+                ? 'Benim mesajım'
+                : 'Karşı tarafın mesajı',
+            child: NoxMessage(
+                text: message.text,
+                time: message.createdAt,
+                tone: noxToneOf(session.otherUid),
+                own: message.senderUid == session.currentUserUid),
           ),
         if (state.hasMore)
           Center(
@@ -151,96 +158,4 @@ class _Body extends ConsumerWidget {
       ],
     );
   }
-}
-
-class _MessageItem extends StatelessWidget {
-  const _MessageItem({required this.message, required this.isOwn});
-
-  final ChatMessage message;
-  final bool isOwn;
-
-  @override
-  Widget build(BuildContext context) => Align(
-        alignment: isOwn ? Alignment.centerRight : Alignment.centerLeft,
-        child: Semantics(
-          label: isOwn ? 'Benim mesajım' : 'Karşı tarafın mesajı',
-          child: Container(
-            constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * .78),
-            margin: const EdgeInsets.symmetric(vertical: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-                color: isOwn ? WelcomePage.navy : const Color(0xFFF3EBE5),
-                borderRadius: BorderRadius.circular(20)),
-            child: Column(
-              crossAxisAlignment:
-                  isOwn ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-              children: [
-                Text(message.text,
-                    style: TextStyle(
-                        color: isOwn ? Colors.white : WelcomePage.navy)),
-                if (message.createdAt != null)
-                  Text(
-                    TimeOfDay.fromDateTime(message.createdAt!).format(context),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: isOwn ? Colors.white70 : WelcomePage.navy),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.isSending,
-    required this.enabled,
-    required this.onSend,
-  });
-
-  final TextEditingController controller;
-  final bool isSending;
-  final bool enabled;
-  final VoidCallback onSend;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                enabled: enabled && !isSending,
-                minLines: 1,
-                maxLines: 3,
-                decoration: InputDecoration(
-                    hintText: 'Mesaj yaz',
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28)),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide:
-                            const BorderSide(color: Color(0xFFE5DAD3)))),
-                onSubmitted: (_) => onSend(),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              key: const ValueKey('send-message'),
-              tooltip: 'Gönder',
-              onPressed: enabled && !isSending ? onSend : null,
-              icon: isSending
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send),
-            ),
-          ],
-        ),
-      );
 }

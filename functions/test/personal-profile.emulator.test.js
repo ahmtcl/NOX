@@ -31,6 +31,22 @@ test('owner reads and edits existing private profile without changing photos or 
   assert.equal(next.displayName,'Updated');assert.equal(next.personalAnswer,'Updated answer');
   assert.deepEqual(next.photoUrls,original.photoUrls);assert.deepEqual(next.createdAt,original.createdAt);
 });
+test('owner may store a short sentence but not a long one or another type',async()=>{
+  const save=(collection,sentence)=>request(`${collection}/profile-owner?updateMask.fieldPaths=sentence`,'profile-owner','PATCH',{fields:{sentence}});
+  for(const collection of ['profiles','publicProfiles']) {
+    assert.equal((await save(collection,{stringValue:'Kaybolmak en iyi plan.'})).status,200,collection);
+    assert.equal((await save(collection,{stringValue:'x'.repeat(101)})).status,403,collection);
+    assert.equal((await save(collection,{integerValue:'7'})).status,403,collection);
+  }
+});
+test('owner may only pick an avatar from the list',async()=>{
+  const save=(collection,avatar)=>request(`${collection}/profile-owner?updateMask.fieldPaths=avatar`,'profile-owner','PATCH',{fields:{avatar}});
+  for(const collection of ['profiles','publicProfiles']) {
+    assert.equal((await save(collection,{stringValue:'owl'})).status,200,collection);
+    assert.equal((await save(collection,{stringValue:'https://x.test/me.jpg'})).status,403,collection);
+    assert.equal((await save(collection,{integerValue:'7'})).status,403,collection);
+  }
+});
 test('another user and unauthenticated requests cannot read or edit private profile',async()=>{
   for(const uid of ['profile-other',null]) {
     assert.equal((await request('profiles/profile-owner',uid)).status,403);

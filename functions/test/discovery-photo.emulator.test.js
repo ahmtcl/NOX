@@ -95,6 +95,8 @@ test('without consent, visibility or a photo, or with a block, nothing is sent',
     for (const r of [await photo(), await guess('coffee')]) { assert.equal(r.status, 403); assert.equal(JSON.stringify(r).includes('bytes'), false); }
   };
   const card = async () => ok(await call('getAnonymousProfiles', {})).profiles.find(p => p.uid === 'b');
+  // Looking asks for the verdict that a card needs.
+  ok(await photo());
   assert.equal((await card()).photo, true);
   await closed(() => db.doc('preferences/b').set({uid: 'b'}));
   assert.equal('photo' in await card(), false);

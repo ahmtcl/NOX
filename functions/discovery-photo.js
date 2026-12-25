@@ -4,7 +4,7 @@ const {onCall, HttpsError} = require('firebase-functions/v2/https');
 const sharp = require('sharp');
 const questions = require('./answer-ids.json');
 const {hasContact, showsPhoto, wants} = require('./people');
-const {readPhoto} = require('./photo-file');
+const {checkPhoto, checkRef} = require('./photo-check');
 
 // Two guesses at most: a miss clears half of the frost, the second all of it.
 const GUESSES = 2;
@@ -38,14 +38,17 @@ module.exports = ({options, uid, validUid, input}) => {
   const db = getFirestore();
   const deny = () => { throw new HttpsError('permission-denied', 'Access denied'); };
 
-  async function access(tx, viewer, target) {
+  // Only the very first look may meet a photo that was never judged.
+  async function access(tx, viewer, target, {judged = true} = {}) {
     const guessRef = db.doc(`photoGuesses/${viewer}_${target}`);
     const [card, profile, preferences, mine, myPreferences, ab, ba, guess] = await tx.getAll(
       ...[`publicProfiles/${target}`, `profiles/${target}`, `preferences/${target}`, `profiles/${viewer}`, `preferences/${viewer}`,
         `blocks/${viewer}_${target}`, `blocks/${target}_${viewer}`].map(path => db.doc(path)), guessRef);
     if (ab.exists || ba.exists || card.data()?.discoveryEnabled !== true || !showsPhoto(preferences.data(), profile.data()) ||
         !wants(preferences.data(), {gender: mine.data()?.gender}) || !wants(myPreferences.data(), {gender: profile.data().gender})) deny();
-    return {card: card.data(), url: profile.data().photoUrls[0], guessRef, state: guess.data()};
+    const url = profile.data().photoUrls[0];
+    if (judged && (await tx.get(checkRef(url, target))).data()?.status !== 'ok') deny();
+    return {card: card.data(), url, guessRef, state: guess.data()};
   }
 
   return {
@@ -59,8 +62,12 @@ module.exports = ({options, uid, validUid, input}) => {
       if (!validUid(data.uid) || data.uid === viewer || (guessing && !question?.options.includes(data.option)) ||
           (data.open !== undefined && (data.open !== true || guessing)))
         throw new HttpsError('invalid-argument', 'Invalid guess');
+      const first = await db.runTransaction(tx => access(tx, viewer, data.uid, {judged: false}));
+      const {status, bytes: original} = await checkPhoto(first.url, data.uid);
+      if (status !== 'ok') deny();
       const {url, state} = await db.runTransaction(async tx => {
         const {card, url, guessRef, state} = await access(tx, viewer, data.uid);
+        if (url !== first.url) deny();
         let next = state ?? {missed: [], open: false, first: false};
         if (!next.open && guessing) {
           if (known(card, question).includes(data.option)) next = {...next, open: true, first: next.missed.length === 0};
@@ -79,7 +86,7 @@ module.exports = ({options, uid, validUid, input}) => {
         return {url, state: next};
       });
       const level = state.open ? 'clear' : state.missed.length ? 'half' : 'frosted';
-      const bytes = await render(await readPhoto(url, data.uid), level);
+      const bytes = await render(original, level);
       // Consent or a block may have changed while the photo was read.
       if ((await db.runTransaction(tx => access(tx, viewer, data.uid))).url !== url) deny();
       return {level, missed: state.missed, first: state.first, bytes: bytes.toString('base64')};

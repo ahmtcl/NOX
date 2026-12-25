@@ -4,7 +4,7 @@ const {onCall,HttpsError} = require('firebase-functions/v2/https');
 const {parse,passes} = require('./filters');
 const {planOf} = require('./membership');
 const {hasContact,showsPhoto,wants} = require('./people');
-const {readPhoto} = require('./photo-file');
+const {checkPhoto,checkRef} = require('./photo-check');
 const BOOSTED = 5;
 const options = {region:'europe-west1',maxInstances:10,enforceAppCheck:process.env.FUNCTIONS_EMULATOR !== 'true'};
 const db = () => getFirestore();
@@ -87,7 +87,7 @@ exports.getRevealedProfile=onCall(options,async r=>{
     return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),...publicCard(open.data(),other,profile.gender),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
   });
 });
-exports.getRevealedPhoto=onCall(options,async r=>{
+exports.getRevealedPhoto=onCall({...options,memory:'512MiB'},async r=>{
   const user=caller(r);input(r.data,['sessionId','index']);
   if(!Number.isInteger(r.data.index) || r.data.index<0 || r.data.index>=6) throw new HttpsError('invalid-argument','Invalid photo');
   const source=await db().runTransaction(async tx=>{
@@ -97,9 +97,14 @@ exports.getRevealedPhoto=onCall(options,async r=>{
     if(typeof url!=='string') throw new HttpsError('not-found','Photo unavailable');
     return {url,other};
   });
-  const bytes=await readPhoto(source.url,source.other);
+  const {status,bytes}=await checkPhoto(source.url,source.other);
   // Recheck after Storage I/O, before releasing any bytes.
-  await db().runTransaction(tx=>access(tx,r.data.sessionId,user,true));
+  const now=await db().runTransaction(async tx=>{
+    await access(tx,r.data.sessionId,user,true);
+    return (await tx.get(checkRef(source.url,source.other))).data()?.status;
+  });
+  // A photo waiting for its verdict is left out; the others still open.
+  if(![status,now].every(value=>['ok','noFace'].includes(value))) return {bytes:null};
   return {bytes:bytes.toString('base64')};
 });
 
@@ -152,12 +157,13 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
     }
     const [mine,myPreferences,membership]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`),db().doc(`memberships/${user}`));
     const me={gender:mine.data()?.gender},filter=parse(r.data.filter,planOf(membership));
+    const photos=new Map();
     const suits=f=>{
       const person=present(f.doc,f.profile);
       // Adults-only discovery: legacy profiles without a verified-at-write age stay hidden.
       return f.doc.id!==user && !f.blocked && !f.answered && Number.isInteger(person.age) && person.age>=18 &&
         wants(myPreferences.data(),{gender:f.profile?.gender}) && wants(f.preferences,me) &&
-        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? {...person,...(showsPhoto(f.preferences,f.profile) ? {photo:true} : {})} : null;
+        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? (showsPhoto(f.preferences,f.profile) && photos.set(f.doc.id,f.profile.photoUrls[0]),person) : null;
     };
     const profiles=[],boosted=[];let last=cursor,more=true;
     if(cursor===null) {
@@ -184,6 +190,12 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
         if(profiles.length===limit) {more=more || index<batch.length-1;break;}
       }
     }
+    // Only approved photos are offered; everyone else keeps their character.
+    const refs=[...boosted,...profiles].flatMap(p=>{
+      try {return photos.has(p.uid) ? [[p,checkRef(photos.get(p.uid),p.uid)]] : [];} catch(_) {return [];}
+    });
+    const checks=refs.length ? await tx.getAll(...refs.map(([,ref])=>ref)) : [];
+    refs.forEach(([p],i)=>{if(checks[i].data()?.status==='ok') p.photo=true;});
     return {profiles:[...boosted,...profiles],nextCursor:more ? last : null};
   });
 });

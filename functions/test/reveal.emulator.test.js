@@ -14,7 +14,7 @@ const time=Timestamp.fromMillis(1000);
 const born=Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear()-28,0,1)));
 async function say(user,count,from=0) {for(let i=from;i<from+count;i++) await db.doc(`discoveryConversations/discovery_a_b/messages/${user}${i}`).set({senderUid:user,text:'Merhaba'});}
 const fresh={userAUid:'a',userBUid:'b',status:'hiddenChat',questionIds:['character_001','lifestyle_001','connection_001'],currentQuestionIndex:2,userAWantsReveal:false,userBWantsReveal:false,createdAt:time,updatedAt:time};
-const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6AgsAAAAASUVORK5CYII=','base64');
+const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==','base64');
 async function call(name,user,data={sessionId:'a_b'}) {
   const r=await fetch(`http://127.0.0.1:5001/${project}/europe-west1/${name}`,{method:'POST',headers:{'Content-Type':'application/json',...(user ? {Authorization:`Bearer ${tokens[user] ?? user}`} : {})},body:JSON.stringify({data})});
   return {status:r.status,...await r.json()};

@@ -37,10 +37,11 @@ module.exports = ({options, uid, validUid, input}) => {
       await deleteEach(db.collection('interactions').where('toUid', '==', user));
       await deleteEach(db.collection('photoGuesses').where('viewerUid', '==', user));
       await deleteEach(db.collection('photoGuesses').where('targetUid', '==', user));
+      await deleteEach(db.collection('photoChecks').where('uid', '==', user));
       await deleteEach(db.collection('blocks').where('blockerUid', '==', user));
       await deleteEach(db.collection('blocks').where('blockedUid', '==', user));
       await getStorage().bucket().deleteFiles({prefix: `users/${user}/`});
-      for (const name of ['preferences', 'private_profiles', 'profiles', 'swipeQuotas', 'memberships', 'wallets', 'boosts', 'activity', 'users'])
+      for (const name of ['preferences', 'private_profiles', 'profiles', 'swipeQuotas', 'memberships', 'wallets', 'boosts', 'activity', 'photoLimits', 'users'])
         await db.recursiveDelete(db.doc(`${name}/${user}`));
       // Reports stay: they protect other members and hold no profile data.
       try {

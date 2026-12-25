@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_user.dart';
 import '../data/firebase_profile_photo_repository.dart';
+import '../data/photo_check_api.dart';
 import '../domain/profile_photo.dart';
 import 'personal_profile_provider.dart';
 
@@ -31,6 +32,21 @@ final ownPhotoProvider =
   final uid = ref.watch(authControllerProvider.select((s) => s.user?.id));
   if (uid == null) throw const PhotoFailure('loadFailed');
   return ref.watch(profilePhotoRepositoryProvider).load(uid, reference);
+});
+
+final photoCheckApiProvider =
+    Provider<PhotoCheckApi>((ref) => CallablePhotoCheckApi());
+
+/// Verdicts by photo reference. The key is the gallery itself, so a new or
+/// removed photo asks again.
+final photoChecksProvider = FutureProvider.autoDispose
+    .family<Map<String, PhotoCheck>, String>((ref, gallery) async {
+  ref.watch(authControllerProvider.select((s) => s.user?.id));
+  final references = gallery.split('\n');
+  final checks = await ref.watch(photoCheckApiProvider).own();
+  // The gallery changed while the server was looking.
+  if (checks.length != references.length) return const {};
+  return Map.fromIterables(references, checks);
 });
 
 class PhotoActionState {

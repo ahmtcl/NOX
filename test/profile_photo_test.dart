@@ -12,6 +12,7 @@ import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/profile/application/profile_photo_controller.dart';
+import 'package:nox/features/profile/data/photo_check_api.dart';
 import 'package:nox/features/profile/domain/profile_photo.dart';
 import 'package:nox/features/profile/presentation/profile_photo_section.dart';
 
@@ -84,8 +85,10 @@ void main() {
     late Future<Uint8List?> Function() pick;
     late ProviderContainer container;
     late _Choices choices;
+    late List<PhotoCheck> checks;
     setUp(() {
       choices = _Choices();
+      checks = [];
       photos = _Photos();
       pick = () async => Uint8List(1);
     });
@@ -98,6 +101,7 @@ void main() {
             photoPickerProvider.overrideWithValue(() => pick()),
             photoPreparerProvider.overrideWithValue((bytes) async => bytes),
             profileRepositoryProvider.overrideWithValue(choices),
+            photoCheckApiProvider.overrideWithValue(_Checks(() => checks)),
           ],
           child: MaterialApp(
               locale: const Locale('tr'),
@@ -172,6 +176,28 @@ void main() {
       expect(photos.removed, ['a:p1']);
     });
 
+    testWidgets('approved photos carry no label', (t) async {
+      // A missing face matters only on the first photo.
+      checks = [PhotoCheck.ok, PhotoCheck.noFace];
+      await open(t, count: 2);
+      expect(find.text('Yüz görünmüyor'), findsNothing);
+      checks = [PhotoCheck.noFace, PhotoCheck.ok];
+      container.invalidate(photoChecksProvider);
+      await t.pumpAndSettle();
+      expect(find.text('Yüz görünmüyor'), findsOneWidget);
+      expect(find.textContaining('avatarın görünür'), findsOneWidget);
+    });
+
+    testWidgets('a hidden photo says why', (t) async {
+      checks = [PhotoCheck.review, PhotoCheck.rejected, PhotoCheck.pending];
+      await open(t, count: 3);
+      for (final label in ['İnceleniyor', 'Uygun değil', 'Bekliyor']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.textContaining('Silip başkasını'), findsOneWidget);
+      expect(find.textContaining('onaylanana kadar'), findsOneWidget);
+    });
+
     testWidgets('strangers see nothing until the member says so', (t) async {
       await open(t, count: 1);
       SwitchListTile choice() => t.widget(find.byType(SwitchListTile));
@@ -195,6 +221,13 @@ void main() {
       expect(photos.added, isEmpty);
     });
   });
+}
+
+class _Checks implements PhotoCheckApi {
+  _Checks(this.now);
+  final List<PhotoCheck> Function() now;
+  @override
+  Future<List<PhotoCheck>> own() async => now();
 }
 
 class _Choices implements ProfileRepository {

@@ -21,7 +21,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Nerede saklanıyor',
     body:
-        'Bilgilerin, bizim adımıza veri işleyen Google Firebase altyapısında saklanır. Sunucular yaşadığın ülkenin dışında olabilir. Fotoğraf yüklerken konum bilgisi fotoğraftan silinir.'
+        'Bilgilerin, bizim adımıza veri işleyen Google Firebase altyapısında saklanır. Sunucular yaşadığın ülkenin dışında olabilir. Fotoğraf yüklerken konum bilgisi fotoğraftan silinir. Her fotoğraf, başkasına gösterilmeden önce Google Cloud Vision ile çıplaklık ve şiddet için, bir de içinde yüz olup olmadığına bakmak için otomatik olarak denetlenir. Bu denetim yüzünden kim olduğunu belirlemez. Aynı fotoğrafın başka bir hesapta kullanıldığını anlamak için fotoğrafın kısa bir özetini saklarız. Şüpheli ya da şikâyet edilen fotoğrafa ekibimizden biri bakabilir.'
   ),
   (
     title: 'Silme ve haklar',
@@ -54,7 +54,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Where it is stored',
     body:
-        'Your data is stored on Google Firebase, which processes it on our behalf. Servers may be outside your country. Location data is removed from photos when you upload them.'
+        'Your data is stored on Google Firebase, which processes it on our behalf. Servers may be outside your country. Location data is removed from photos when you upload them. Before anyone else sees a photo, Google Cloud Vision checks it automatically for nudity and violence and for whether it contains a face. This check does not identify you from your face. We keep a short fingerprint of each photo to notice the same picture on another account. Someone on our team may look at a photo that is doubtful or reported.'
   ),
   (
     title: 'Deletion and rights',

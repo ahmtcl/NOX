@@ -588,6 +588,26 @@ class AppLocalizations {
   String get photoSectionBody => isTurkish
       ? 'İkiniz de onaylayana kadar gizli kalırlar.'
       : 'They stay hidden until you both agree.';
+  String photoCheckLabel(String check) => switch (check) {
+        'rejected' => isTurkish ? 'Uygun değil' : 'Not allowed',
+        'review' => isTurkish ? 'İnceleniyor' : 'In review',
+        'noFace' => isTurkish ? 'Yüz görünmüyor' : 'No face',
+        _ => isTurkish ? 'Bekliyor' : 'Waiting',
+      };
+  String photoCheckNote(String check) => switch (check) {
+        'rejected' => isTurkish
+            ? 'Uygun olmayan fotoğraf kimseye gösterilmez. Silip başkasını ekleyebilirsin.'
+            : 'A photo that is not allowed is shown to nobody. You can delete it and add another.',
+        'review' => isTurkish
+            ? 'İncelenen fotoğraf, onaylanana kadar kimseye gösterilmez.'
+            : 'A photo in review is shown to nobody until it is approved.',
+        'noFace' => isTurkish
+            ? 'İlk fotoğrafında yüz seçilemedi. Keşfet’te avatarın görünür.'
+            : 'We could not find a face in your first photo. Discover shows your avatar.',
+        _ => isTurkish
+            ? 'Bekleyen fotoğraf henüz denetlenemedi. Profilini yeniden açtığında tekrar denenir.'
+            : 'A waiting photo could not be checked yet. We try again when you reopen your profile.',
+      };
   String get photoSwitchTitle =>
       isTurkish ? 'İlkini Keşfet’te göster' : 'Show the first in Discover';
   String get photoSwitchBody => isTurkish

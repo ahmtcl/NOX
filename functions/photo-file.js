@@ -31,4 +31,4 @@ async function readPhoto(url,owner) {
     stream.on('end',()=>resolve(Buffer.concat(chunks)));
   });
 }
-module.exports={readPhoto};
+module.exports={photoFile,readPhoto};

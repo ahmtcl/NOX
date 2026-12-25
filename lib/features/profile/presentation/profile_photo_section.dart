@@ -7,6 +7,7 @@ import '../../../core/widgets/nox_ui.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/profile_photo_controller.dart';
 import '../application/profile_setup_controller.dart';
+import '../data/photo_check_api.dart';
 import '../domain/profile_photo.dart';
 import '../domain/user_profile.dart';
 import 'discovery_preferences_page.dart';
@@ -50,6 +51,29 @@ class ProfilePhotoSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(profilePhotoControllerProvider);
+    final l = AppLocalizations.of(context);
+    final checks = references.isEmpty
+        ? const <String, PhotoCheck>{}
+        : ref.watch(photoChecksProvider(references.join('\n'))).valueOrNull ??
+            const <String, PhotoCheck>{};
+    // A missing face matters only on the photo strangers would see.
+    PhotoCheck shown(String reference) {
+      final check = checks[reference] ?? PhotoCheck.ok;
+      return check == PhotoCheck.noFace && reference != references.first
+          ? PhotoCheck.ok
+          : check;
+    }
+
+    final notes = [
+      for (final check in const [
+        PhotoCheck.rejected,
+        PhotoCheck.review,
+        PhotoCheck.pending,
+        PhotoCheck.noFace
+      ])
+        if (references.any((reference) => shown(reference) == check))
+          l.photoCheckNote(check.name)
+    ];
     final full = references.length >= maximumProfilePhotos;
     return NoxCard(
         child:
@@ -57,7 +81,7 @@ class ProfilePhotoSection extends ConsumerWidget {
       Text('Fotoğrafların (${references.length}/$maximumProfilePhotos)',
           style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 4),
-      Text(AppLocalizations.of(context).photoSectionBody,
+      Text(l.photoSectionBody,
           style: const TextStyle(color: NoxPalette.muted, height: 1.45)),
       const SizedBox(height: 12),
       if (references.isNotEmpty) ...[
@@ -70,10 +94,15 @@ class ProfilePhotoSection extends ConsumerWidget {
                     key: ValueKey(reference),
                     number: index + 1,
                     reference: reference,
+                    check: shown(reference),
                     onRemove: state.busy
                         ? null
                         : () => _confirmRemove(context, ref, reference)),
             ])),
+        for (final note in notes)
+          Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(note, style: const TextStyle(height: 1.45))),
         const SizedBox(height: 12),
       ],
       OutlinedButton.icon(
@@ -152,9 +181,11 @@ class _Thumbnail extends ConsumerWidget {
       {super.key,
       required this.number,
       required this.reference,
+      required this.check,
       required this.onRemove});
   final int number;
   final String reference;
+  final PhotoCheck check;
   final VoidCallback? onRemove;
 
   static const _unavailable = Center(
@@ -178,6 +209,19 @@ class _Thumbnail extends ConsumerWidget {
                         cacheWidth: 288,
                         semanticLabel: 'Fotoğraf $number',
                         errorBuilder: (_, __, ___) => _unavailable)),
+                if (check != PhotoCheck.ok)
+                  Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Container(
+                          width: double.infinity,
+                          color: NoxPalette.ground.withValues(alpha: .85),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 5),
+                          child: Text(
+                              AppLocalizations.of(context)
+                                  .photoCheckLabel(check.name),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.labelSmall))),
                 Align(
                     alignment: Alignment.topRight,
                     child: IconButton(

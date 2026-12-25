@@ -9,6 +9,7 @@ function wants(preferences,person) {
 }
 
 // Strangers see a photo only of members who said so, whatever else is open.
+// It also has to be approved; see photo-check.js.
 function showsPhoto(preferences,profile) {
   return preferences?.photoInDiscovery===true && typeof profile?.photoUrls?.[0]==='string';
 }

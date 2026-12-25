@@ -83,7 +83,9 @@ class CallableProfileRevealApi implements ProfileRevealApi {
     for (var i = 0; i < (raw['photoCount'] as int); i++) {
       final photo =
           await _call('getRevealedPhoto', {'sessionId': sessionId, 'index': i});
-      photos.add(base64Decode(photo['bytes'] as String));
+      // Null while the server has not approved the photo.
+      final bytes = photo['bytes'] as String?;
+      if (bytes != null) photos.add(base64Decode(bytes));
     }
     return RevealedProfile(
         PublicProfile.fromFirestore(raw), List.unmodifiable(photos));

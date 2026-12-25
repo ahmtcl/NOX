@@ -135,3 +135,22 @@ holds: other photos, bio and storage paths wait for the mutual reveal.
 - The target learns `guessedFirst` only with an interest that was sent, never of a miss.
 - `answer-ids.json` mirrors `profile_setup_catalog.dart`; `test/discovery_photo_test.dart`
   fails when they differ.
+
+## Every photo is checked before anyone else sees it
+
+`photo-check.js` judges the exact bytes once and keeps the verdict in `photoChecks`,
+which no client can read or write. `getDiscoveryPhoto` releases only `ok`,
+`getRevealedPhoto` also `noFace`; every other state, including a failed check, stays
+closed. A replaced file has different bytes and is judged again.
+
+- Cloud Vision looks for nudity, violence and whether there is a face. It needs the
+  **Cloud Vision API enabled** in the project. The first 1,000 checks a month per
+  feature are free, then paid. At most 40 checks per member and day.
+- The same picture on another account, or one resembling a held photo, goes to `review`.
+- A report for `inappropriatePhoto` or `fakeProfile` holds the photos its sender has
+  really seen. A photo a person has cleared is not held again.
+- `node scripts/review-photos.js` lists what waits, `--approve <id>` and
+  `--reject <id>` decide. Look at it regularly: held photos stay hidden until then.
+- Not covered: proving that the member is the person in the photo, and telling whether
+  someone in a photo is under age. Vision reports neither.
+- In the Functions emulator no picture leaves the machine.

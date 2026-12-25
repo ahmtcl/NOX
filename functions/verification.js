@@ -2,7 +2,8 @@
 const {createHash, randomInt} = require('node:crypto');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {getStorage} = require('firebase-admin/storage');
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {HttpsError} = require('firebase-functions/v2/https');
+const {memberCall: onCall} = require('./standing');
 const {logger} = require('firebase-functions/v2');
 const sharp = require('sharp');
 const {annotate, checkPhoto, checkRef, judge, withinDay} = require('./photo-check');

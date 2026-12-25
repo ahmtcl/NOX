@@ -44,6 +44,11 @@ class AccountSettingsPage extends ConsumerWidget {
         NoxMenu(items: [
           if (reviewer) ...[
             (
+              Icons.flag_outlined,
+              AppLocalizations.of(context).reportsTitle,
+              () => context.push('/settings/reports')
+            ),
+            (
               Icons.photo_library_outlined,
               AppLocalizations.of(context).reviewTitle,
               () => context.push('/settings/photos')
@@ -74,10 +79,7 @@ class AccountSettingsPage extends ConsumerWidget {
             child: const Text('Çıkış yap')),
         const SizedBox(height: 8),
         TextButton(
-            onPressed: () => showDialog<void>(
-                context: context,
-                barrierDismissible: false,
-                builder: (_) => const _DeleteAccountDialog()),
+            onPressed: () => showDeleteAccount(context),
             child: Text('Hesabımı sil',
                 style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ] else if (auth.isLoading)
@@ -178,6 +180,11 @@ class PrivacySettingsPage extends ConsumerWidget {
     ]);
   }
 }
+
+Future<void> showDeleteAccount(BuildContext context) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const _DeleteAccountDialog());
 
 class _DeleteAccountDialog extends ConsumerStatefulWidget {
   const _DeleteAccountDialog();

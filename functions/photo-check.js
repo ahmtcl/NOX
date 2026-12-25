@@ -2,7 +2,7 @@
 const {createHash} = require('node:crypto');
 const {applicationDefault} = require('firebase-admin/app');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
-const {onCall} = require('firebase-functions/v2/https');
+const {memberCall: onCall} = require('./standing');
 const {onDocumentCreated} = require('firebase-functions/v2/firestore');
 const {logger} = require('firebase-functions/v2');
 const sharp = require('sharp');

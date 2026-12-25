@@ -16,7 +16,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Neden kullanıyoruz',
     body:
-        'Hesabını açmak, 18 yaş sınırını uygulamak, sana uygun kişileri göstermek, sohbetleri iletmek ve bildirimleri incelemek için kullanırız. Bilgilerini satmayız ve reklam için kullanmayız.'
+        'Hesabını açmak, 18 yaş sınırını uygulamak, sana uygun kişileri göstermek, sohbetleri iletmek ve bildirimleri incelemek için kullanırız. Sen ya da konuştuğun kişi diğerini bildirirse, ekibimizden biri aranızdaki son mesajları, bildirilen kişinin profilini ve fotoğraflarını inceleyebilir. Başka sohbetlere bakmayız. Bilgilerini satmayız ve reklam için kullanmayız.'
   ),
   (
     title: 'Nerede saklanıyor',
@@ -26,7 +26,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Silme ve haklar',
     body:
-        'Profilini istediğin zaman düzenleyebilirsin. Ayarlar’daki “Hesabımı sil” profilini, fotoğraflarını, eşleşmelerini ve sohbetlerini kalıcı olarak siler. Diğer kullanıcıların güvenliği için gönderilmiş bildirimler saklanır. Bilgilerine erişme, düzeltme ve işlenmesine itiraz etme hakkın vardır.'
+        'Profilini istediğin zaman düzenleyebilirsin. Ayarlar’daki “Hesabımı sil” profilini, fotoğraflarını, eşleşmelerini ve sohbetlerini kalıcı olarak siler. Diğer kullanıcıların güvenliği için gönderilmiş bildirimler ve bunlar hakkında verilen kararlar saklanır. Askıya alınmış ya da kapatılmış bir hesabı silersen, aynı adresle yeniden açılmasını önlemek için e-posta adresinin okunamayan bir özeti kısıtlama bitene kadar tutulur. Bilgilerine erişme, düzeltme ve işlenmesine itiraz etme hakkın vardır.'
   ),
   (
     title: 'İletişim',
@@ -49,7 +49,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Why we use it',
     body:
-        'To run your account, enforce the 18+ rule, show suitable people, deliver chats and review reports. We do not sell your data or use it for advertising.'
+        'To run your account, enforce the 18+ rule, show suitable people, deliver chats and review reports. If you or the person you talk to reports the other, someone on our team may read the latest messages between you and look at the reported person’s profile and photos. We do not look at other chats. We do not sell your data or use it for advertising.'
   ),
   (
     title: 'Where it is stored',
@@ -59,7 +59,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Deletion and rights',
     body:
-        'You can edit your profile at any time. “Hesabımı sil” (Delete my account) in settings permanently erases your profile, photos, matches and chats. Submitted reports are kept to protect other members. You have the right to access and correct your data and to object to its processing.'
+        'You can edit your profile at any time. “Hesabımı sil” (Delete my account) in settings permanently erases your profile, photos, matches and chats. Submitted reports and the decisions made about them are kept to protect other members. If you delete a suspended or closed account, an unreadable digest of your email address is kept until the restriction ends, so that the account cannot be opened again with it. You have the right to access and correct your data and to object to its processing.'
   ),
   (
     title: 'Contact',
@@ -82,7 +82,7 @@ const termsTr = <LegalSection>[
   (
     title: 'Bildirme ve engelleme',
     body:
-        'Her sohbette ve profilde kişiyi bildirebilir veya engelleyebilirsin. Kurallara uymayan hesapları kısıtlayabilir veya kapatabiliriz.'
+        'Her sohbette ve profilde kişiyi bildirebilir veya engelleyebilirsin. Kurallara uymayan hesapları uyarabilir, bir süre askıya alabilir veya kapatabiliriz. Nedenini uygulamada görürsün; yanlış olduğunu düşünürsen mağaza sayfasındaki destek adresine yazabilirsin.'
   ),
   (
     title: 'Güvenliğin',
@@ -110,7 +110,7 @@ const termsEn = <LegalSection>[
   (
     title: 'Reporting and blocking',
     body:
-        'You can report or block a person from every chat and profile. We may restrict or close accounts that break the rules.'
+        'You can report or block a person from every chat and profile. We may warn, suspend or close accounts that break the rules. You see the reason in the app, and if you think it is wrong you can write to the support address on the store page.'
   ),
   (
     title: 'Your safety',

@@ -2,7 +2,8 @@
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
 const {getStorage} = require('firebase-admin/storage');
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {onCall: openCall, HttpsError} = require('firebase-functions/v2/https');
+const {keepOut, memberCall: onCall} = require('./standing');
 
 // A stolen or forgotten session must not be able to erase an account.
 const RECENT_LOGIN_SECONDS = 10 * 60;
@@ -21,12 +22,14 @@ module.exports = ({options, uid, validUid, input}) => {
   return {
     // Idempotent: a retry after a partial failure continues where it stopped.
     // The Auth user goes last so the caller can still authenticate a retry.
-    deleteAccount: onCall({...options, timeoutSeconds: 300}, async request => {
+    deleteAccount: openCall({...options, timeoutSeconds: 300}, async request => {
       const user = uid(request);
       input(request.data, []);
       const signedInAt = request.auth.token.auth_time;
       if (!Number.isInteger(signedInAt) || Date.now() / 1000 - signedInAt > RECENT_LOGIN_SECONDS)
         throw new HttpsError('failed-precondition', 'recent-login-required');
+      // Runs first: it needs the address the account still has.
+      const barred = await keepOut(user);
       // Leave discovery first, so nobody can reach a half-deleted account.
       await db.doc(`publicProfiles/${user}`).delete();
       for (const field of ['userAUid', 'userBUid']) {
@@ -44,6 +47,8 @@ module.exports = ({options, uid, validUid, input}) => {
       await getStorage().bucket().file(`verifications/${user}.jpg`).delete({ignoreNotFound: true});
       for (const name of ['preferences', 'private_profiles', 'profiles', 'swipeQuotas', 'memberships', 'wallets', 'boosts', 'activity', 'photoLimits', 'verifications', 'users'])
         await db.recursiveDelete(db.doc(`${name}/${user}`));
+      // A restriction outlives the account; a warning does not.
+      if (!barred) await db.doc(`standing/${user}`).delete();
       // Reports stay: they protect other members and hold no profile data.
       try {
         await getAuth().deleteUser(user);

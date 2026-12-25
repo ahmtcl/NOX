@@ -1,0 +1,147 @@
+'use strict';
+const {getAuth} = require('firebase-admin/auth');
+const {getFirestore, FieldValue, Timestamp} = require('firebase-admin/firestore');
+const {HttpsError} = require('firebase-functions/v2/https');
+const sharp = require('sharp');
+const {checkPhoto} = require('./photo-check');
+const {administrator} = require('./photo-review');
+const {FOREVER, NEVER, letIn, memberCall, restricted, standingRef} = require('./standing');
+
+// Reports for administrators, one entry per reported member: a decision is
+// about a person, not about one complaint. Every decision is logged in
+// `moderation`; the member only ever sees `standing`.
+const DAY = 24 * 60 * 60 * 1000, DAYS = [1, 7, 30];
+const PAGE = 30, SHOWN = 20, MESSAGES = 30;
+// The dangerous ones come first, however few people wrote them.
+const URGENT = ['threat', 'scam', 'sexualContent', 'harassment'];
+const REASONS = [...URGENT, 'inappropriateMessages', 'fakeProfile', 'inappropriatePhoto', 'spam', 'other'];
+const refuse = reason => { throw new HttpsError('failed-precondition', reason, {reason}); };
+const time = value => value?.toMillis?.() ?? 0;
+const text = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+
+module.exports = ({options, uid, validUid, input}) => {
+  const db = getFirestore();
+  const pendingOf = user => db.collection('reports').where('reportedUid', '==', user).where('status', '==', 'pending');
+  const card = profile => ({name: text(profile?.displayName), age: Number.isInteger(profile?.age) ? profile.age : null});
+
+  async function reviewer(request, keys) {
+    const user = uid(request);
+    input(request.data, keys);
+    await administrator(user);
+    if (keys.includes('uid') && !validUid(request.data.uid)) throw new HttpsError('invalid-argument', 'Invalid member');
+    return user;
+  }
+
+  // What the two wrote to each other, wherever they wrote it. Read only for
+  // someone who reported the other, never for anyone else's conversations.
+  async function between(reporter, reported) {
+    const pair = [reporter, reported].sort().join('_');
+    const newest = path => db.collection(path).orderBy('createdAt', 'desc').limit(MESSAGES).get();
+    const pages = await Promise.all([db.collection(`discoverySessions/${pair}/answers`).limit(MESSAGES).get(),
+      newest(`discoveryConversations/discovery_${pair}/messages`), newest(`conversations/${pair}/messages`)]);
+    return pages.flatMap(page => page.docs.map(doc => doc.data()))
+      .filter(m => typeof m.text === 'string')
+      .map(m => ({byReported: (m.senderUid ?? m.userUid) === reported, text: m.text, at: time(m.createdAt)}))
+      .sort((a, b) => a.at - b.at).slice(-MESSAGES);
+  }
+
+  return {
+    getReports: memberCall(options, async request => {
+      await reviewer(request, []);
+      const people = new Map();
+      for (const doc of (await db.collection('reports').where('status', '==', 'pending').limit(500).get()).docs) {
+        const {reportedUid: user, reporterUid, reason, createdAt} = doc.data();
+        if (!validUid(user)) continue;
+        const one = people.get(user) ?? {uid: user, by: new Set(), reasons: new Set(), since: Infinity};
+        one.by.add(reporterUid); one.reasons.add(reason); one.since = Math.min(one.since, time(createdAt));
+        people.set(user, one);
+      }
+      const urgent = one => URGENT.some(reason => one.reasons.has(reason));
+      const all = [...people.values()].sort((a, b) => urgent(b) - urgent(a) || b.by.size - a.by.size || a.since - b.since);
+      const page = all.slice(0, PAGE);
+      const profiles = page.length ? await db.getAll(...page.map(one => db.doc(`profiles/${one.uid}`))) : [];
+      return {total: all.length, items: page.map((one, i) => ({uid: one.uid, ...card(profiles[i].data()),
+        people: one.by.size, urgent: urgent(one), reasons: REASONS.filter(reason => one.reasons.has(reason)), since: one.since}))};
+    }),
+
+    getReport: memberCall({...options, memory: '1GiB', timeoutSeconds: 60}, async request => {
+      await reviewer(request, ['uid']);
+      const user = request.data.uid;
+      const [pending, past, [profileDoc, standing]] = await Promise.all([pendingOf(user).limit(200).get(),
+        db.collection('moderation').where('uid', '==', user).get(), db.getAll(db.doc(`profiles/${user}`), standingRef(user))]);
+      const docs = pending.docs.sort((a, b) => time(a.data().createdAt) - time(b.data().createdAt)).slice(0, SHOWN);
+      const reporters = [...new Set(docs.map(doc => doc.data().reporterUid))].filter(validUid);
+      const [names, talks] = await Promise.all([
+        reporters.length ? db.getAll(...reporters.map(id => db.doc(`profiles/${id}`))) : [],
+        Promise.all(reporters.map(id => between(id, user)))]);
+      const profile = profileDoc.data(), photos = [];
+      for (const url of (Array.isArray(profile?.photoUrls) ? profile.photoUrls : []).slice(0, 6)) {
+        const small = await checkPhoto(url, user).then(({bytes}) => sharp(bytes, {limitInputPixels: 50e6}).rotate()
+          .resize({width: 800, height: 800, fit: 'inside', withoutEnlargement: true}).flatten().jpeg({quality: 80}).toBuffer()).catch(() => null);
+        if (small) photos.push(small.toString('base64'));
+      }
+      const now = standing.data();
+      return {uid: user, ...card(profile), exists: profileDoc.exists, photos, waiting: pending.size,
+        texts: [profile?.sentence, profile?.bio, profile?.personalAnswer].map(text).filter(Boolean),
+        restriction: restricted(standing) ? {status: now.status, reason: now.reason, until: now.status === 'closed' ? null : time(now.until)} : null,
+        history: past.docs.map(doc => doc.data()).sort((a, b) => time(b.at) - time(a.at)).slice(0, 10)
+          .map(({action, reason, days, at}) => ({action, reason: reason ?? null, days: days ?? null, at: time(at)})),
+        reports: docs.map(doc => ({id: doc.id, by: reporters.indexOf(doc.data().reporterUid), reason: doc.data().reason,
+          details: text(doc.data().details), at: time(doc.data().createdAt)})),
+        reporters: reporters.map((_, i) => ({name: text(names[i].data()?.displayName), messages: talks[i]}))};
+    }),
+
+    // `reports` names the ones that were on the screen; one that came in since
+    // stays open.
+    decideReport: memberCall(options, async request => {
+      const by = await reviewer(request, ['uid', 'action', 'reason', 'days', 'reports']);
+      const {uid: user, action, reason = null, days = null, reports} = request.data, acts = action !== 'dismiss';
+      if (!['dismiss', 'warn', 'suspend', 'close'].includes(action) || !Array.isArray(reports) || !reports.length || reports.length > SHOWN ||
+          new Set(reports).size !== reports.length || !reports.every(id => typeof id === 'string' && /^[\w-]{1,128}$/.test(id)) ||
+          (acts ? !REASONS.includes(reason) : reason !== null) || (action === 'suspend' ? !DAYS.includes(days) : days !== null))
+        throw new HttpsError('invalid-argument', 'Invalid decision');
+      if (acts) {
+        // Administrators are dealt with outside the app.
+        const account = await getAuth().getUser(user).catch(() => null);
+        if (user === by || account?.customClaims?.admin === true) refuse('administrator');
+      }
+      await db.runTransaction(async tx => {
+        const [standing, ...docs] = await tx.getAll(standingRef(user), ...reports.map(id => db.doc(`reports/${id}`)));
+        if (docs.some(doc => doc.data()?.reportedUid !== user)) throw new HttpsError('invalid-argument', 'Invalid decision');
+        if (docs.some(doc => doc.data().status !== 'pending')) refuse('changed');
+        const at = FieldValue.serverTimestamp(), active = restricted(standing);
+        if (action === 'warn') {
+          if (active) refuse('restricted');
+          tx.set(standingRef(user), {status: 'warned', reason, until: NEVER, seen: false, at});
+        } else if (acts) {
+          const until = action === 'close' ? FOREVER : Timestamp.fromMillis(Date.now() + days * DAY);
+          // A shorter pause never cuts a longer one, or a closure, short.
+          if (!active || until.toMillis() > standing.data().until.toMillis())
+            tx.set(standingRef(user), {status: action === 'close' ? 'closed' : 'suspended', reason, until, seen: false, at});
+        }
+        for (const doc of docs) tx.update(doc.ref, {status: 'resolved', decision: action, decidedBy: by, decidedAt: at});
+        tx.create(db.collection('moderation').doc(), {uid: user, action, reports, by, at, ...(acts ? {reason} : {}), ...(days ? {days} : {})});
+      });
+      return {done: true};
+    }),
+
+    getRestricted: memberCall(options, async request => {
+      await reviewer(request, []);
+      const docs = (await db.collection('standing').where('until', '>', Timestamp.now()).orderBy('until').limit(100).get()).docs;
+      const profiles = docs.length ? await db.getAll(...docs.map(doc => db.doc(`profiles/${doc.id}`))) : [];
+      return {items: docs.map((doc, i) => ({uid: doc.id, ...card(profiles[i].data()), status: doc.data().status, reason: doc.data().reason,
+        until: doc.data().status === 'closed' ? null : time(doc.data().until)}))};
+    }),
+
+    liftRestriction: memberCall(options, async request => {
+      const by = await reviewer(request, ['uid']), user = request.data.uid;
+      await db.runTransaction(async tx => {
+        if (!restricted(await tx.get(standingRef(user)))) refuse('changed');
+        tx.delete(standingRef(user));
+        tx.create(db.collection('moderation').doc(), {uid: user, action: 'lift', by, at: FieldValue.serverTimestamp()});
+      });
+      await letIn(user);
+      return {done: true};
+    }),
+  };
+};

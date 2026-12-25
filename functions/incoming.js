@@ -1,6 +1,7 @@
 'use strict';
 const {getFirestore, FieldPath, Timestamp} = require('firebase-admin/firestore');
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {HttpsError} = require('firebase-functions/v2/https');
+const {memberCall: onCall, restricted} = require('./standing');
 const {planOf} = require('./membership');
 
 const LIKES = ['like', 'specialInterest'];
@@ -20,9 +21,9 @@ module.exports = ({options, uid, validUid, input}) => {
     if (!own.length) return [];
     const rows = await db.getAll(...own.flatMap(d => {
       const from = d.data().fromUid;
-      return [`interactions/${user}_${from}`, `blocks/${user}_${from}`, `blocks/${from}_${user}`].map(path => db.doc(path));
+      return [`interactions/${user}_${from}`, `blocks/${user}_${from}`, `blocks/${from}_${user}`, `standing/${from}`].map(path => db.doc(path));
     }));
-    return own.filter((_, i) => !rows.slice(i * 3, i * 3 + 3).some(row => row.exists));
+    return own.filter((_, i) => !rows.slice(i * 4, i * 4 + 3).some(row => row.exists) && !restricted(rows[i * 4 + 3]));
   }
 
   // A cursor is a place in the order, so it outlives the row it came from.

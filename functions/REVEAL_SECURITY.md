@@ -175,3 +175,17 @@ closed. A replaced file has different bytes and is judged again.
 - Not covered: proving that the member is the person in the photo, and telling whether
   someone in a photo is under age. Vision reports neither.
 - In the Functions emulator no picture leaves the machine.
+
+## Reports and restricted accounts
+
+Reports are write-only for members. Administrators read them through `getReports`
+and `getReport`; the messages shown are only those between the reported member and
+someone who reported them. `decideReport` writes `standing/{uid}`, logs the decision
+in `moderation` and closes only the reports that were on the screen.
+
+While `standing/{uid}.until` lies in the future, `memberCall` in `standing.js` refuses
+every callable (only `deleteAccount` stays open), `inGoodStanding()` in
+`firestore.rules` refuses every read and write except the member's own `standing`
+document, and other members no longer see the account. New callables must be created
+with `memberCall`. If such an account is erased, a hash of its email address stays in
+`barred`, and `keepBarredOut` carries the restriction over to a new profile.

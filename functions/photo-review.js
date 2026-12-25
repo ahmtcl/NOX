@@ -2,7 +2,8 @@
 const {createHash} = require('node:crypto');
 const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {HttpsError} = require('firebase-functions/v2/https');
+const {memberCall: onCall} = require('./standing');
 const {checkPhoto} = require('./photo-check');
 
 // Photos waiting for a person, shown in the app to administrators only

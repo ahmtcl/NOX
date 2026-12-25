@@ -1,6 +1,7 @@
 'use strict';
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {HttpsError} = require('firebase-functions/v2/https');
+const {memberCall: onCall, restricted} = require('./standing');
 const sharp = require('sharp');
 const questions = require('./answer-ids.json');
 const {hasContact, showsPhoto, wants} = require('./people');
@@ -41,10 +42,10 @@ module.exports = ({options, uid, validUid, input}) => {
   // Only the very first look may meet a photo that was never judged.
   async function access(tx, viewer, target, {judged = true} = {}) {
     const guessRef = db.doc(`photoGuesses/${viewer}_${target}`);
-    const [card, profile, preferences, mine, myPreferences, ab, ba, guess] = await tx.getAll(
+    const [card, profile, preferences, mine, myPreferences, ab, ba, standing, guess] = await tx.getAll(
       ...[`publicProfiles/${target}`, `profiles/${target}`, `preferences/${target}`, `profiles/${viewer}`, `preferences/${viewer}`,
-        `blocks/${viewer}_${target}`, `blocks/${target}_${viewer}`].map(path => db.doc(path)), guessRef);
-    if (ab.exists || ba.exists || card.data()?.discoveryEnabled !== true || !showsPhoto(preferences.data(), profile.data()) ||
+        `blocks/${viewer}_${target}`, `blocks/${target}_${viewer}`, `standing/${target}`].map(path => db.doc(path)), guessRef);
+    if (ab.exists || ba.exists || restricted(standing) || card.data()?.discoveryEnabled !== true || !showsPhoto(preferences.data(), profile.data()) ||
         !wants(preferences.data(), {gender: mine.data()?.gender}) || !wants(myPreferences.data(), {gender: profile.data().gender})) deny();
     const url = profile.data().photoUrls[0];
     if (judged && (await tx.get(checkRef(url, target))).data()?.status !== 'ok') deny();

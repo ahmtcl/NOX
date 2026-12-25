@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../../features/interest/domain/interaction.dart';
+import '../../features/moderation/data/report_api.dart';
 import '../../features/safety/domain/safety_models.dart';
+import '../../features/standing/data/standing_repository.dart';
 
 class AppLocalizations {
   AppLocalizations(this.locale);
@@ -797,6 +799,159 @@ class AppLocalizations {
             ? 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.'
             : 'It was not saved. Check your connection and try again.',
       };
+  String get reportsTitle => isTurkish ? 'Şikâyetler' : 'Reports';
+  String get reportsWaiting => isTurkish ? 'Bekleyenler' : 'Waiting';
+  String get reportsRestricted =>
+      isTurkish ? 'Kısıtlı hesaplar' : 'Restricted accounts';
+  String get reportsEmptyTitle =>
+      isTurkish ? 'Bekleyen şikâyet yok' : 'No reports are waiting';
+  String get reportsEmptyBody => isTurkish
+      ? 'Üyelerin gönderdiği bildirimler burada sıraya girer.'
+      : 'What members report lines up here.';
+  String get restrictedEmpty =>
+      isTurkish ? 'Kısıtlı hesap yok' : 'No account is restricted';
+  String reportsCount(int total) => isTurkish
+      ? '$total üye inceleme bekliyor'
+      : total == 1
+          ? '1 member is waiting for review'
+          : '$total members are waiting for review';
+  String get reportUrgent => isTurkish ? 'Öncelikli' : 'Urgent';
+  String reportPeople(int people) => isTurkish
+      ? '$people kişi şikâyet etti'
+      : people == 1
+          ? 'Reported by 1 person'
+          : 'Reported by $people people';
+  String memberTitle(String? name, int? age) =>
+      [name ?? reviewNoName, if (age != null) '$age'].join(', ');
+  String get reportLoadFailed =>
+      isTurkish ? 'Şikâyetler yüklenemedi' : 'The reports could not be loaded';
+  String get reportDenied => isTurkish
+      ? 'Şikâyetleri yalnızca yönetici inceleyebilir.'
+      : 'Only an administrator can review reports.';
+  String get reportCaseTitle => isTurkish ? 'Şikâyet' : 'Report';
+  String get reportCaseDone => isTurkish
+      ? 'Bu üye için bekleyen şikâyet kalmadı'
+      : 'No report about this member is waiting';
+  String get reportGone => isTurkish
+      ? 'Bu hesap silinmiş. Yalnızca şikâyeti kapatabilirsin.'
+      : 'This account was deleted. You can only close the report.';
+  String reportCount(int shown, int waiting) => isTurkish
+      ? waiting > shown
+          ? 'Şikâyetler ($waiting, ilk $shown)'
+          : 'Şikâyetler ($waiting)'
+      : waiting > shown
+          ? 'Reports ($waiting, first $shown)'
+          : 'Reports ($waiting)';
+  String reportTalk(String reporter) => isTurkish
+      ? '$reporter ile son mesajları'
+      : 'Latest messages with $reporter';
+  String get reportNoTalk =>
+      isTurkish ? 'Aralarında mesaj yok.' : 'They exchanged no messages.';
+  String get reportHistory => isTurkish ? 'Önceki kararlar' : 'Past decisions';
+  String get reportDismiss => isTurkish ? 'Sorun yok' : 'No problem';
+  String get reportAct => isTurkish ? 'İşlem yap' : 'Take action';
+  String get reportApply => isTurkish ? 'Kararı uygula' : 'Apply decision';
+  String get reportTellReason =>
+      isTurkish ? 'Üyeye gösterilecek neden' : 'Reason shown to the member';
+  String _days(int days) => isTurkish
+      ? '$days gün'
+      : days == 1
+          ? '1 day'
+          : '$days days';
+  String reportOption(ReportAction action, int? days) => switch (action) {
+        ReportAction.dismiss => reportDismiss,
+        ReportAction.warn => isTurkish ? 'Uyar' : 'Warn',
+        ReportAction.suspend => isTurkish
+            ? '${_days(days ?? 1)} askıya al'
+            : 'Suspend for ${_days(days ?? 1)}',
+        ReportAction.close => isTurkish ? 'Hesabı kapat' : 'Close the account',
+      };
+  String reportOptionBody(ReportAction action) => switch (action) {
+        ReportAction.warn => isTurkish
+            ? 'Uyarıyı okur, sonra devam eder.'
+            : 'Reads the warning, then goes on.',
+        ReportAction.close => isTurkish
+            ? 'Süresiz. Kısıtlı hesaplardan geri açabilirsin.'
+            : 'No end date. You can reopen it under restricted accounts.',
+        _ => isTurkish
+            ? 'Uygulamayı kullanamaz, kimse onu görmez.'
+            : 'Cannot use the app and nobody sees them.',
+      };
+  String reportDone(ReportAction action) => switch (action) {
+        ReportAction.dismiss =>
+          isTurkish ? 'Şikâyet kapatıldı.' : 'The report is closed.',
+        ReportAction.warn =>
+          isTurkish ? 'Üye uyarıldı.' : 'The member was warned.',
+        ReportAction.suspend =>
+          isTurkish ? 'Hesap askıya alındı.' : 'The account is suspended.',
+        ReportAction.close =>
+          isTurkish ? 'Hesap kapatıldı.' : 'The account is closed.',
+      };
+  String reportPast(String action, int? days) => switch (action) {
+        'warn' => isTurkish ? 'Uyarıldı' : 'Warned',
+        'suspend' => isTurkish
+            ? '${_days(days ?? 1)} askıya alındı'
+            : 'Suspended for ${_days(days ?? 1)}',
+        'close' => isTurkish ? 'Hesap kapatıldı' : 'Account closed',
+        'lift' => isTurkish ? 'Kısıtlama kaldırıldı' : 'Restriction lifted',
+        _ => isTurkish ? 'Sorun bulunmadı' : 'No problem found',
+      };
+  String get reportLift =>
+      isTurkish ? 'Kısıtlamayı kaldır' : 'Lift restriction';
+  String get reportLiftTitle =>
+      isTurkish ? 'Kısıtlama kaldırılsın mı?' : 'Lift the restriction?';
+  String get reportLiftBody => isTurkish
+      ? 'Üye uygulamayı hemen yeniden kullanabilir ve başkalarına görünür.'
+      : 'The member can use the app again at once and becomes visible.';
+  String get reportLifted =>
+      isTurkish ? 'Kısıtlama kaldırıldı.' : 'The restriction is lifted.';
+  String reportError(String code) => switch (code) {
+        'accessDenied' => reportDenied,
+        'administrator' => isTurkish
+            ? 'Yönetici hesaplarına buradan işlem yapılamaz.'
+            : 'Administrators cannot be restricted here.',
+        'restricted' => isTurkish
+            ? 'Bu hesap zaten kısıtlı, uyarı gönderilemez.'
+            : 'This account is already restricted and cannot be warned.',
+        'changed' => isTurkish
+            ? 'Bu kayıt az önce değişmiş. Liste yenilendi.'
+            : 'This was changed a moment ago. The list is refreshed.',
+        _ => isTurkish
+            ? 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.'
+            : 'It was not saved. Check your connection and try again.',
+      };
+  String standingTitle(StandingStatus status) => switch (status) {
+        StandingStatus.warned =>
+          isTurkish ? 'Bir uyarın var' : 'You have a warning',
+        StandingStatus.suspended =>
+          isTurkish ? 'Hesabın askıya alındı' : 'Your account is suspended',
+        StandingStatus.closed =>
+          isTurkish ? 'Hesabın kapatıldı' : 'Your account is closed',
+      };
+  String get standingReason => isTurkish ? 'Neden' : 'Reason';
+  String get standingUntil => isTurkish ? 'Açılacağı zaman' : 'Opens again';
+  String standingBody(StandingStatus status) => status == StandingStatus.warned
+      ? isTurkish
+          ? 'Hakkında bir bildirim aldık ve inceledik. Kurallara uymayan davranış sürerse hesabın askıya alınabilir veya kapatılabilir.'
+          : 'We received a report about you and reviewed it. If this goes on, your account may be suspended or closed.'
+      : isTurkish
+          ? 'Bu sürede NOX’u kullanamazsın ve kimse seni göremez. Yanlış olduğunu düşünüyorsan uygulama mağazasındaki NOX sayfasında yer alan destek adresine yaz.'
+          : 'Meanwhile you cannot use NOX and nobody can see you. If you think this is wrong, write to the support address on the NOX page in the app store.';
+  String get standingUnderstood => isTurkish ? 'Anladım' : 'I understand';
+  String get standingDelete => isTurkish ? 'Hesabımı sil' : 'Delete my account';
+  String standingShort(Standing standing) => switch (standing.status) {
+        StandingStatus.suspended => isTurkish
+            ? 'Askıda, açılacağı zaman: ${standing.until == null ? '-' : dateTime(standing.until!)}'
+            : 'Suspended until ${standing.until == null ? '-' : dateTime(standing.until!)}',
+        StandingStatus.closed => isTurkish ? 'Hesap kapalı' : 'Account closed',
+        StandingStatus.warned => isTurkish ? 'Uyarıldı' : 'Warned',
+      };
+  String dateTime(DateTime at) {
+    String two(int n) => '$n'.padLeft(2, '0');
+    final t = at.toLocal();
+    return '${two(t.day)}.${two(t.month)}.${t.year} ${two(t.hour)}:${two(t.minute)}';
+  }
+
   String get photoSwitchTitle =>
       isTurkish ? 'İlkini Keşfet’te göster' : 'Show the first in Discover';
   String get photoSwitchBody => isTurkish
@@ -1006,8 +1161,8 @@ class AppLocalizations {
       ? 'Bu kullanıcıyı neden bildiriyorsun?'
       : 'Why are you reporting this person?';
   String get safetyConfidential => isTurkish
-      ? 'Bildirimin gizli tutulur.'
-      : 'Your report is kept confidential.';
+      ? 'Kim olduğun bu kişiye söylenmez. Ekibimiz inceleme için aranızdaki son mesajları görebilir.'
+      : 'We never tell this person who you are. To review it, our team may read the latest messages between you.';
   String get safetyDetails => isTurkish
       ? 'Biraz daha anlatmak ister misin?'
       : 'Would you like to share more?';

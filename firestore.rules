@@ -1,7 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // An administrator can close NOX to an account for a while or for good; see
+    // functions/standing.js. `until` lies in the past for a mere warning.
+    function inGoodStanding() {
+      return !exists(/databases/$(database)/documents/standing/$(request.auth.uid))
+        || get(/databases/$(database)/documents/standing/$(request.auth.uid)).data.until < request.time;
+    }
+    function signedIn() { return request.auth != null && inGoodStanding(); }
     function self(uid) { return signedIn() && request.auth.uid == uid; }
     function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
     function immutableCreated() { return request.resource.data.createdAt == resource.data.createdAt; }
@@ -148,6 +154,13 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if signedIn() && resource.data.blockerUid == request.auth.uid;
     }
+    // The member is told what was decided and why, never by whom.
+    match /standing/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /moderation/{id} { allow read, write: if false; }
+    match /barred/{id} { allow read, write: if false; }
     match /reports/{reportId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['reporterUid', 'reportedUid', 'reason', 'details', 'createdAt', 'status'])

@@ -31,6 +31,10 @@ import '../../features/onboarding/application/onboarding_providers.dart';
 import '../../features/premium/presentation/premium_page.dart';
 import '../../features/moderation/presentation/photo_review_page.dart';
 import '../../features/moderation/presentation/selfie_review_page.dart';
+import '../../features/moderation/presentation/report_case_page.dart';
+import '../../features/moderation/presentation/reports_page.dart';
+import '../../features/standing/application/standing_controller.dart';
+import '../../features/standing/presentation/standing_page.dart';
 import '../../features/verification/presentation/verification_page.dart';
 import 'main_navigation_shell.dart';
 
@@ -39,6 +43,7 @@ final _routerRefreshProvider = Provider<_RouterRefresh>((ref) {
   ref.listen<AuthState>(authControllerProvider, (_, __) => refresh.notify());
   ref.listen<AsyncValue<bool>>(
       profileCompletionProvider, (_, __) => refresh.notify());
+  ref.listen(standingNoticeProvider, (_, __) => refresh.notify());
   ref.onDispose(refresh.dispose);
   return refresh;
 });
@@ -63,6 +68,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location.startsWith('/discovery/sessions/') ||
           location == '/matches' ||
           location == '/premium' ||
+          location == '/standing' ||
           location == '/chat';
       final profileCompleted =
           ref.read(profileCompletionProvider).valueOrNull == true;
@@ -83,6 +89,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
       if (auth.status == AuthStatus.verificationRequired)
         return location == '/auth/verify-email' ? null : '/auth/verify-email';
+      // A warning to read or a closed account comes before everything else.
+      if (ref.read(standingNoticeProvider) != null) {
+        return location == '/standing' || location.startsWith('/legal')
+            ? null
+            : '/standing';
+      }
+      if (location == '/standing') return '/home';
       if (auth.status == AuthStatus.authenticated &&
           mainTabPaths.contains(location)) {
         try {
@@ -164,6 +177,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/settings/selfies',
           builder: (_, __) => const SelfieReviewPage()),
+      GoRoute(
+          path: '/settings/reports', builder: (_, __) => const ReportsPage()),
+      GoRoute(
+          path: '/settings/reports/:uid',
+          builder: (_, state) =>
+              ReportCasePage(uid: state.pathParameters['uid']!)),
+      GoRoute(path: '/standing', builder: (_, __) => const StandingPage()),
       GoRoute(
           path: '/profile/verify',
           builder: (_, __) => const VerificationPage()),

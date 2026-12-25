@@ -1,6 +1,7 @@
 'use strict';
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {HttpsError} = require('firebase-functions/v2/https');
+const {memberCall: onCall} = require('./standing');
 
 // Use the existing authenticated/App Check callable configuration.
 module.exports = ({options, uid, validUid, input, membership}) => {

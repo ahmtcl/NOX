@@ -1,6 +1,7 @@
 'use strict';
 const {getFirestore,FieldValue,FieldPath,Timestamp} = require('firebase-admin/firestore');
-const {onCall,HttpsError} = require('firebase-functions/v2/https');
+const {HttpsError} = require('firebase-functions/v2/https');
+const {memberCall: onCall,restricted} = require('./standing');
 const {parse,passes} = require('./filters');
 const {planOf} = require('./membership');
 const {hasContact,showsPhoto,wants} = require('./people');
@@ -19,8 +20,8 @@ async function access(tx,id,user,requireRevealed=false) {
   if(!validId(id)) throw new HttpsError('invalid-argument','Invalid session');
   const ref=db().doc(`discoverySessions/${id}`),doc=await tx.get(ref),s=doc.data();
   if(!s || !validId(s.userAUid) || !validId(s.userBUid) || s.userAUid>=s.userBUid || id!==`${s.userAUid}_${s.userBUid}` || ![s.userAUid,s.userBUid].includes(user)) deny();
-  const blocks=await tx.getAll(db().doc(`blocks/${s.userAUid}_${s.userBUid}`),db().doc(`blocks/${s.userBUid}_${s.userAUid}`));
-  if(blocks.some(b=>b.exists) || !['hiddenChat','revealed'].includes(s.status) || (requireRevealed && s.status!=='revealed')) deny();
+  const blocks=await tx.getAll(db().doc(`blocks/${s.userAUid}_${s.userBUid}`),db().doc(`blocks/${s.userBUid}_${s.userAUid}`),db().doc(`standing/${s.userAUid===user ? s.userBUid : s.userAUid}`));
+  if(blocks.slice(0,2).some(b=>b.exists) || restricted(blocks[2]) || !['hiddenChat','revealed'].includes(s.status) || (requireRevealed && s.status!=='revealed')) deny();
   // Legacy exposed requests need a trusted migration before use.
   if(s.status==='hiddenChat' && (s.userAWantsReveal!==false || s.userBWantsReveal!==false)) throw new HttpsError('failed-precondition','Session migration required');
   return {ref,s,other:s.userAUid===user ? s.userBUid : s.userAUid};
@@ -132,11 +133,12 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       };
     };
     const people=async docs=>{
-      const paths=id=>[`profiles/${id}`,`preferences/${id}`,`blocks/${user}_${id}`,`blocks/${id}_${user}`,`interactions/${user}_${id}`,`activity/${id}`];
+      const paths=id=>[`profiles/${id}`,`preferences/${id}`,`blocks/${user}_${id}`,`blocks/${id}_${user}`,`interactions/${user}_${id}`,`activity/${id}`,`standing/${id}`];
       const rows=docs.length ? await tx.getAll(...docs.flatMap(d=>paths(d.id)).map(path=>db().doc(path))) : [];
       return docs.map((doc,i)=>{
-        const [profile,preferences,ab,ba,own,activity]=rows.slice(i*6,i*6+6);
-        return {doc,profile:profile.data(),preferences:preferences.data(),blocked:ab.exists||ba.exists,blockedByCaller:ab.exists,answered:own.exists,activeAt:activity.data()?.at};
+        // Someone kept out of NOX disappears like someone blocked.
+        const [profile,preferences,ab,ba,own,activity,standing]=rows.slice(i*7,i*7+7);
+        return {doc,profile:profile.data(),preferences:preferences.data(),blocked:ab.exists||ba.exists||restricted(standing),blockedByCaller:ab.exists,answered:own.exists,activeAt:activity.data()?.at};
       });
     };
     if(ids!==undefined) {

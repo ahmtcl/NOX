@@ -9,12 +9,21 @@ import '../../../core/widgets/nox_ui.dart';
 class ReviewStatus extends StatelessWidget {
   const ReviewStatus(NoxStatus this.child, {super.key})
       : denied = false,
+        title = null,
+        deniedBody = null,
         onRetry = null;
   const ReviewStatus.failed(
-      {super.key, required this.denied, required this.onRetry})
+      {super.key,
+      required this.denied,
+      required this.onRetry,
+      this.title,
+      this.deniedBody})
       : child = null;
   final Widget? child;
   final bool denied;
+
+  /// What could not be loaded; photos, unless something else is said.
+  final String? title, deniedBody;
   final VoidCallback? onRetry;
 
   @override
@@ -26,8 +35,10 @@ class ReviewStatus extends StatelessWidget {
                 NoxStatus(
                     icon:
                         denied ? Icons.lock_outline : Icons.cloud_off_outlined,
-                    title: denied ? l.reviewDeniedTitle : l.reviewLoadFailed,
-                    body: denied ? l.reviewDeniedBody : null,
+                    title: denied
+                        ? l.reviewDeniedTitle
+                        : title ?? l.reviewLoadFailed,
+                    body: denied ? deniedBody ?? l.reviewDeniedBody : null,
                     actionLabel: denied ? null : l.reviewRetry,
                     onAction: denied ? null : onRetry)));
   }

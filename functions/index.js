@@ -87,4 +87,5 @@ const membership = require('./membership')({options, uid, input});
 Object.assign(exports, membership.callables);
 Object.assign(exports, require('./normal-chat')({options, uid, validUid, input, membership}));
 Object.assign(exports, require('./incoming')({options, uid, validUid, input}));
+Object.assign(exports, require('./discovery-photo')({options, uid, validUid, input}));
 Object.assign(exports, require('./account')({options, uid, validUid, input}));

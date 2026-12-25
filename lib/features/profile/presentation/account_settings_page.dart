@@ -110,7 +110,7 @@ class PrivacySettingsPage extends ConsumerWidget {
       const ProfileInfoCard(
           title: 'Fotoğraf gizliliği',
           value:
-              'Fotoğrafların karşılıklı profil açılması tamamlanmadan diğer kullanıcılara gösterilmez.'),
+              'Fotoğrafların, ikiniz de onaylayana kadar gizli kalır. Yalnızca sen izin verirsen ilk fotoğrafın Keşfet’te buzlu başlar ve tahmin edene açılır. Bu izni profilindeki fotoğraf bölümünden değiştirebilirsin.'),
       const SizedBox(height: 12),
       Text('Engellenen kullanıcılar',
           style: Theme.of(context).textTheme.titleLarge),

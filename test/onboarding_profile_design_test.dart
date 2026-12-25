@@ -29,10 +29,15 @@ class _Store implements OnboardingCompletionStore {
 }
 
 class DraftStore implements ProfileSetupDraftStore {
-  ProfileSetupDraft value = ProfileSetupDraft(selections: {
-    for (final q in profileQuestions)
-      q.question: q.choices.take(q.minimum).map((c) => c.id).toSet(),
-  }, birthDate: DateTime.utc(1995, 6, 15), displayName: 'Ada', gender: 'woman');
+  ProfileSetupDraft value = ProfileSetupDraft(
+      photoInDiscovery: false,
+      selections: {
+        for (final q in profileQuestions)
+          q.question: q.choices.take(q.minimum).map((c) => c.id).toSet(),
+      },
+      birthDate: DateTime.utc(1995, 6, 15),
+      displayName: 'Ada',
+      gender: 'woman');
   int clears = 0;
   @override
   Future<ProfileSetupDraft> load() async => value;
@@ -249,6 +254,27 @@ void main() {
     expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
     expect(draft.value.displayName, 'Deniz');
     expect(draft.value.gender, 'woman');
+  });
+  testWidgets('setup asks whether the photo may be seen before it goes on',
+      (tester) async {
+    final draft = DraftStore();
+    final old = draft.value;
+    draft.value = ProfileSetupDraft(
+        selections: old.selections,
+        birthDate: old.birthDate,
+        displayName: 'Deniz',
+        gender: 'woman');
+    await _open(tester, profile: true, draft: draft);
+    for (var i = 0; i < 11; i++) {
+      await _tap(tester, l.profileContinue);
+    }
+    final next = find.widgetWithText(FilledButton, l.profileContinue);
+    expect(tester.widget<FilledButton>(next).onPressed, isNull);
+    await _tap(tester, l.photoChoice('show'));
+    expect(draft.value.photoInDiscovery, isTrue);
+    expect(ProfileSetupDraft.fromJson(draft.value.toJson()).photoInDiscovery,
+        isTrue);
+    expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
   });
   testWidgets('save failure retains draft and permits successful retry',
       (tester) async {

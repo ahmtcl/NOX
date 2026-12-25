@@ -57,6 +57,7 @@ class ProfileSetupDraft {
     this.bio = '',
     this.gender,
     this.preferredGender = 'everyone',
+    this.photoInDiscovery,
   });
 
   final Map<ProfileQuestion, Set<String>> selections;
@@ -68,6 +69,9 @@ class ProfileSetupDraft {
   final DateTime? birthDate;
   final String displayName, city, bio, preferredGender;
   final String? gender;
+
+  /// Asked during setup; null until answered, which counts as no.
+  final bool? photoInDiscovery;
 
   bool get hasIdentity =>
       displayName.trim().isNotEmpty &&
@@ -89,6 +93,7 @@ class ProfileSetupDraft {
     String? bio,
     String? gender,
     String? preferredGender,
+    bool? photoInDiscovery,
   }) =>
       ProfileSetupDraft(
         selections: selections ?? this.selections,
@@ -101,6 +106,7 @@ class ProfileSetupDraft {
         bio: bio ?? this.bio,
         gender: gender ?? this.gender,
         preferredGender: preferredGender ?? this.preferredGender,
+        photoInDiscovery: photoInDiscovery ?? this.photoInDiscovery,
       );
 
   Map<String, dynamic> toJson() => {
@@ -116,6 +122,7 @@ class ProfileSetupDraft {
         'bio': bio,
         if (gender != null) 'gender': gender,
         'preferredGender': preferredGender,
+        if (photoInDiscovery != null) 'photoInDiscovery': photoInDiscovery,
         if (birthDate != null)
           'birthDate':
               '${birthDate!.year.toString().padLeft(4, '0')}-${birthDate!.month.toString().padLeft(2, '0')}-${birthDate!.day.toString().padLeft(2, '0')}',
@@ -151,6 +158,7 @@ class ProfileSetupDraft {
       preferredGender: genderPreferences.contains(json['preferredGender'])
           ? json['preferredGender'] as String
           : 'everyone',
+      photoInDiscovery: json['photoInDiscovery'] as bool?,
       birthDate: parsedBirthDate == null
           ? null
           : DateTime.utc(

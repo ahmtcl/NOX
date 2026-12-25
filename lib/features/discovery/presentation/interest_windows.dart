@@ -309,6 +309,11 @@ class _OpenWindow extends StatelessWidget {
                           ? '${l.discoverySpecialInterest}${reason == null ? '' : ' · ${l.discoverySpecialInterestReason(reason)}'}'
                           : l.windowsLikesYou,
                       style: NoxType.style(700, size: 16, color: tone.ink)),
+                  if (item.interaction.guessedFirst) ...[
+                    const SizedBox(height: 4),
+                    Text(l.guessedYouFirst,
+                        style: NoxType.style(800, size: 16, color: tone.punch)),
+                  ],
                   const SizedBox(height: 12),
                   SizedBox(
                       height: 300,

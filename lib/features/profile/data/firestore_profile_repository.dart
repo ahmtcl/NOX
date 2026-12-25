@@ -33,7 +33,9 @@ class FirestoreProfileRepository implements ProfileRepository {
         final publicProfile =
             PublicProfile.fromPrivateProfile(privateProfile).toFirestore();
         final preferences = UserPreferences(
-                uid: user.id, preferredGender: draft.preferredGender)
+                uid: user.id,
+                preferredGender: draft.preferredGender,
+                photoInDiscovery: draft.photoInDiscovery)
             .toFirestore();
         final now = FieldValue.serverTimestamp();
         metadata['updatedAt'] = now;

@@ -35,6 +35,8 @@ module.exports = ({options, uid, validUid, input}) => {
       }
       await deleteEach(db.collection('interactions').where('fromUid', '==', user));
       await deleteEach(db.collection('interactions').where('toUid', '==', user));
+      await deleteEach(db.collection('photoGuesses').where('viewerUid', '==', user));
+      await deleteEach(db.collection('photoGuesses').where('targetUid', '==', user));
       await deleteEach(db.collection('blocks').where('blockerUid', '==', user));
       await deleteEach(db.collection('blocks').where('blockedUid', '==', user));
       await getStorage().bucket().deleteFiles({prefix: `users/${user}/`});

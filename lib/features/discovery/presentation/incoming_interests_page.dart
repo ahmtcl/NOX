@@ -166,7 +166,7 @@ class _InterestCard extends ConsumerWidget {
     final special = item.interaction.type.name == 'specialInterest';
     return Semantics(
         label:
-            '$alias${p.age == null ? '' : ', ${p.age}'}${p.city == null ? '' : ', ${p.city}'}. ${special ? l.discoverySpecialInterest : l.incomingLikeLabel}',
+            '$alias${p.age == null ? '' : ', ${p.age}'}${p.city == null ? '' : ', ${p.city}'}. ${special ? l.discoverySpecialInterest : l.incomingLikeLabel}${item.interaction.guessedFirst ? '. ${l.guessedYouFirst}' : ''}',
         child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: NoxSlab(
@@ -191,6 +191,12 @@ class _InterestCard extends ConsumerWidget {
                                 Text(special
                                     ? '${l.discoverySpecialInterest}${item.interaction.reason == null ? '' : ' · ${l.discoverySpecialInterestReason(item.interaction.reason!)}'}'
                                     : l.incomingLikeLabel),
+                                if (item.interaction.guessedFirst)
+                                  Text(l.guessedYouFirst,
+                                      style: NoxType.style(800,
+                                          size: 15,
+                                          height: 1.4,
+                                          color: noxToneOf(p.uid).punch)),
                               ])),
                           const SizedBox(width: 10),
                           IconButton.filled(

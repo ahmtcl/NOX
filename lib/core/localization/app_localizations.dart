@@ -35,8 +35,8 @@ class AppLocalizations {
   String get profileIdentityTitle =>
       isTurkish ? 'Seni biraz tanıyalım.' : 'Tell us who you are.';
   String get profileIdentityBody => isTurkish
-      ? 'Adın, yaşın ve şehrin profilinde görünür. Avatarların cinsiyetine göre sunulur. Fotoğrafların ancak ikiniz de onaylayınca açılır.'
-      : 'Your name, age and city are shown on your profile. Your avatars match your gender. Your photos open only when you both agree.';
+      ? 'Adın, yaşın ve şehrin profilinde görünür. Avatarların cinsiyetine göre sunulur. Fotoğrafların gizlidir; ilkinin Keşfet’te görünmesine birazdan sen karar vereceksin.'
+      : 'Your name, age and city are shown on your profile. Your avatars match your gender. Your photos are hidden; you will soon choose whether the first one shows in Discover.';
   String get profileNameLabel => isTurkish ? 'Adın' : 'Your name';
   String get profileBioLabel =>
       isTurkish ? 'Hakkında (isteğe bağlı)' : 'About you (optional)';
@@ -559,6 +559,46 @@ class AppLocalizations {
   String get guessRight =>
       isTurkish ? 'Beni tanıyor gibisin!' : 'You seem to know me!';
   String get guessWrong => isTurkish ? 'Şaşırttım mı?' : 'Surprised?';
+  String get guessHint =>
+      isTurkish ? 'Bil, yüzümü gör.' : 'Guess and see my face.';
+  String get guessAgain => isTurkish
+      ? 'Bu değildi. Bir hakkın daha var.'
+      : 'Not that one. One more try.';
+  String get guessFirst => isTurkish ? 'İlk tahminde bildin!' : 'First try!';
+  String get guessSecond => isTurkish ? 'İkincide bildin!' : 'Second try!';
+  String get guessFailed => isTurkish
+      ? 'Tahminin gönderilemedi. Tekrar dene.'
+      : 'Your guess was not sent. Try again.';
+  String get guessedYouFirst =>
+      isTurkish ? 'Seni ilk tahminde bildi' : 'Guessed you on the first try';
+  String get photoShow => isTurkish ? 'Fotoğrafı Gör' : 'See the photo';
+  String photoState(String clarity) => switch (clarity) {
+        'frosted' => isTurkish ? 'Buzlu fotoğraf' : 'Frosted photo',
+        'half' => isTurkish ? 'Yarısı açılmış fotoğraf' : 'Half-cleared photo',
+        _ => isTurkish ? 'Fotoğraf' : 'Photo',
+      };
+  String get photoChoiceTitle =>
+      isTurkish ? 'Fotoğrafın Keşfet’te' : 'Your photo in Discover';
+  String get photoChoiceBody => isTurkish
+      ? 'İlk fotoğrafın buzlu başlar, seninle ilgili bir soruya tahminde bulunana açılır. Diğer fotoğrafların ikiniz de onaylayana kadar gizli kalır. Bunu profilinden değiştirebilirsin.'
+      : 'Your first photo starts frosted and opens for those who guess an answer about you. Your other photos stay hidden until you both agree. You can change this in your profile.';
+  String photoChoice(String id) => id == 'show'
+      ? (isTurkish ? 'Tahmin edene görünsün' : 'Show it to those who guess')
+      : (isTurkish ? 'Gizli kalsın' : 'Keep it hidden');
+  String get photoSectionBody => isTurkish
+      ? 'İkiniz de onaylayana kadar gizli kalırlar.'
+      : 'They stay hidden until you both agree.';
+  String get photoSwitchTitle =>
+      isTurkish ? 'İlkini Keşfet’te göster' : 'Show the first in Discover';
+  String get photoSwitchBody => isTurkish
+      ? 'Yalnızca tahmin edene açılır.'
+      : 'It opens only for those who guess.';
+  String get photoSwitchEmpty => isTurkish
+      ? 'Bir fotoğraf eklediğinde görünmeye başlar.'
+      : 'It will show once you add a photo.';
+  String get photoSwitchFailed => isTurkish
+      ? 'Seçimin kaydedilemedi. Tekrar dene.'
+      : 'Your choice was not saved. Try again.';
   String get guessAsk => isTurkish ? 'Bunu ona sor' : 'Ask about it';
   String guessTopic(String option) => isTurkish
       ? '“${profileOption(option)}” demişsin. Biraz anlatsana?'

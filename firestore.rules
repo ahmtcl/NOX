@@ -36,7 +36,8 @@ service cloud.firestore {
         && (!('gender' in data) || data.gender in ['woman', 'man', 'nonbinary']);
     }
     function validPreferences(data) {
-      return (!('preferredGender' in data) || data.preferredGender in ['woman', 'man', 'everyone'])
+      return data.get('photoInDiscovery', false) is bool
+        && (!('preferredGender' in data) || data.preferredGender in ['woman', 'man', 'everyone'])
         && (!('preferredAgeRange' in data)
           || (data.preferredAgeRange is list && data.preferredAgeRange.size() == 2
             && data.preferredAgeRange[0] is int && data.preferredAgeRange[1] is int
@@ -112,7 +113,7 @@ service cloud.firestore {
     match /preferences/{uid} {
       allow read: if self(uid);
       allow create, update: if self(uid)
-        && onlyKeys(['uid', 'preferredAgeRange', 'preferredDistanceKm', 'preferredGender', 'relationshipIntent', 'discoveryEnabled', 'createdAt', 'updatedAt'])
+        && onlyKeys(['uid', 'preferredAgeRange', 'preferredDistanceKm', 'preferredGender', 'relationshipIntent', 'discoveryEnabled', 'photoInDiscovery', 'createdAt', 'updatedAt'])
         && validPreferences(request.resource.data)
         && request.resource.data.uid == uid;
       allow delete: if false;

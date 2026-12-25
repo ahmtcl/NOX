@@ -15,9 +15,11 @@ class MatchCelebration extends StatelessWidget {
       required this.otherUid,
       required this.name,
       this.avatar,
+      this.guessedFirst = false,
       required this.onViewMatches});
   final String otherUid, name;
   final String? avatar;
+  final bool guessedFirst;
   final VoidCallback onViewMatches;
 
   @override
@@ -89,6 +91,18 @@ class MatchCelebration extends StatelessWidget {
                                                                 .headlineMedium),
                                                         const SizedBox(
                                                             height: 10),
+                                                        if (guessedFirst) ...[
+                                                          Text(
+                                                              l.guessedYouFirst,
+                                                              style: NoxType.style(
+                                                                  800,
+                                                                  size: 17,
+                                                                  height: 1.4,
+                                                                  color: tone
+                                                                      .punch)),
+                                                          const SizedBox(
+                                                              height: 6),
+                                                        ],
                                                         Text(
                                                             l.matchFeedbackBody,
                                                             style:

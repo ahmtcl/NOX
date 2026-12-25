@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_ui.dart';
+import '../../auth/application/auth_controller.dart';
 import '../application/profile_photo_controller.dart';
+import '../application/profile_setup_controller.dart';
 import '../domain/profile_photo.dart';
+import '../domain/user_profile.dart';
+import 'discovery_preferences_page.dart';
 
 class ProfilePhotoSection extends ConsumerWidget {
   const ProfilePhotoSection({super.key, required this.references});
@@ -52,9 +57,8 @@ class ProfilePhotoSection extends ConsumerWidget {
       Text('Fotoğrafların (${references.length}/$maximumProfilePhotos)',
           style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 4),
-      const Text(
-          'Fotoğrafların, ikiniz de profil açmayı kabul edene kadar gizli kalır.',
-          style: TextStyle(color: NoxPalette.muted, height: 1.45)),
+      Text(AppLocalizations.of(context).photoSectionBody,
+          style: const TextStyle(color: NoxPalette.muted, height: 1.45)),
       const SizedBox(height: 12),
       if (references.isNotEmpty) ...[
         // One row, so photos never stretch the page.
@@ -91,7 +95,55 @@ class ProfilePhotoSection extends ConsumerWidget {
                 child: Text(_message(state.errorCode!),
                     style: TextStyle(
                         color: Theme.of(context).colorScheme.error)))),
+      _InDiscovery(hasPhoto: references.isNotEmpty),
     ]));
+  }
+}
+
+/// The member's own choice; off until they turn it on.
+class _InDiscovery extends ConsumerStatefulWidget {
+  const _InDiscovery({required this.hasPhoto});
+  final bool hasPhoto;
+
+  @override
+  ConsumerState<_InDiscovery> createState() => _InDiscoveryState();
+}
+
+class _InDiscoveryState extends ConsumerState<_InDiscovery> {
+  bool _saving = false;
+
+  Future<void> _save(bool show) async {
+    final uid = ref.read(authControllerProvider).user?.id;
+    if (uid == null) return;
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(profileRepositoryProvider)
+          .updatePreferences(UserPreferences(uid: uid, photoInDiscovery: show));
+      ref.invalidate(discoveryPreferencesProvider);
+      await ref.read(discoveryPreferencesProvider.future);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l.photoSwitchFailed)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final preferences = ref.watch(discoveryPreferencesProvider);
+    final on = preferences.valueOrNull?.photoInDiscovery ?? false;
+    return SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        visualDensity: const VisualDensity(vertical: -4),
+        title: Text(l.photoSwitchTitle),
+        subtitle: Text(
+            on && !widget.hasPhoto ? l.photoSwitchEmpty : l.photoSwitchBody),
+        value: on,
+        onChanged: _saving || !preferences.hasValue ? null : _save);
   }
 }
 

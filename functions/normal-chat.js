@@ -111,10 +111,11 @@ module.exports = ({options, uid, validUid, input, membership}) => {
       const reverse = db.doc(`interactions/${data.toUid}_${data.fromUid}`);
       const matchRef = db.doc(`matches/${p.id}`);
       const created = await run(async tx => {
-        const [policy, ab, ba, own, other, match, target, ...plan] = await tx.getAll(
+        const [policy, ab, ba, own, other, match, target, guess, ...plan] = await tx.getAll(
           db.doc('serverSecurity/normalChat'), db.doc(`blocks/${a}_${b}`),
           db.doc(`blocks/${b}_${a}`), outgoing, reverse, matchRef,
-          db.doc(`publicProfiles/${data.toUid}`), ...membership.refs(caller));
+          db.doc(`publicProfiles/${data.toUid}`),
+          db.doc(`photoGuesses/${caller}_${data.toUid}`), ...membership.refs(caller));
         if (policy.data()?.canonicalBlocksReady !== true || ab.exists || ba.exists) deny();
         const legacy = await Promise.all([a, b].map(from => tx.get(
           db.collection('blocks').where('blockerUid', '==', from)
@@ -131,15 +132,17 @@ module.exports = ({options, uid, validUid, input, membership}) => {
           other.data().fromUid === data.toUid && other.data().toUid === caller &&
           ['like', 'specialInterest'].includes(other.data().type);
         spend(tx);
+        // The other person learns only of a right first guess, never of a miss.
         tx.set(outgoing, {...data,
+          ...(data.type !== 'pass' && guess.data()?.first === true ? {guessedFirst: true} : {}),
           createdAt: own.data()?.createdAt ?? FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp()});
         if (mutual && !match.exists) {
           tx.create(matchRef, {userAUid: a, userBUid: b, status: 'active',
             createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
-          return true;
+          return {guessedFirst: other.data().guessedFirst === true};
         }
-        return false;
+        return null;
       });
       // Return only a newly created Match; retries must not repeat the UI feedback.
       if (!created) return {match: null};
@@ -147,7 +150,7 @@ module.exports = ({options, uid, validUid, input, membership}) => {
         if (!await authorize(tx, p)) deny();
         const match = await tx.get(matchRef);
         if (!validMatch(match, p)) deny();
-        return {match: serialize(match, p, false)};
+        return {match: serialize(match, p, false), ...(created.guessedFirst ? {guessedFirst: true} : {})};
       });
     }),
     createNormalMatch: onCall(options, request => create(request, false)),

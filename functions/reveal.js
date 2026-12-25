@@ -1,9 +1,10 @@
 'use strict';
 const {getFirestore,FieldValue,FieldPath,Timestamp} = require('firebase-admin/firestore');
-const {getStorage} = require('firebase-admin/storage');
 const {onCall,HttpsError} = require('firebase-functions/v2/https');
 const {parse,passes} = require('./filters');
 const {planOf} = require('./membership');
+const {hasContact,showsPhoto,wants} = require('./people');
+const {readPhoto} = require('./photo-file');
 const BOOSTED = 5;
 const options = {region:'europe-west1',maxInstances:10,enforceAppCheck:process.env.FUNCTIONS_EMULATOR !== 'true'};
 const db = () => getFirestore();
@@ -57,9 +58,6 @@ function currentAge(profile,fallback) {
   const before=now.getUTCMonth()<born.getUTCMonth() || (now.getUTCMonth()===born.getUTCMonth() && now.getUTCDate()<born.getUTCDate());
   return now.getUTCFullYear()-born.getUTCFullYear()-(before ? 1 : 0);
 }
-// The one line a member writes for strangers. Lines carrying a way to reach
-// them outside NOX are dropped. Same patterns as member_sentence.dart.
-const hasContact=text=>/@|https?:|www\.|\.(com|net|org|me|io|app|tr)\b|(\d[\s().-]*){7,}/i.test(text);
 // Same lists and default as member_avatar.dart; firestore.rules has the ids too.
 const womanAvatars=['womanBun','womanLong','womanBob','womanCurls','womanPonytail','womanFringe','womanWaves','womanScarf'];
 const manAvatars=['manQuiff','manBeard','manShort','manCurls','manGlasses','manCap','manLong','manMoustache'];
@@ -89,20 +87,6 @@ exports.getRevealedProfile=onCall(options,async r=>{
     return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),...publicCard(open.data(),other,profile.gender),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
   });
 });
-function photoFile(url,owner) {
-  let bucket,path;
-  try {
-    const u=new URL(url);
-    if(u.protocol==='gs:') {bucket=u.hostname;path=decodeURIComponent(u.pathname.slice(1));}
-    else if(u.protocol==='https:' && u.hostname==='firebasestorage.googleapis.com') {
-      const m=u.pathname.match(/^\/v0\/b\/([^/]+)\/o\/(.+)$/);
-      if(!m) deny(); bucket=m[1];path=decodeURIComponent(m[2]);
-    } else deny();
-  } catch(_) {deny();}
-  const project=process.env.GCLOUD_PROJECT;
-  if(![`${project}.appspot.com`,`${project}.firebasestorage.app`].includes(bucket) || !path.startsWith(`users/${owner}/`) || path.includes('/../')) deny();
-  return getStorage().bucket(bucket).file(path);
-}
 exports.getRevealedPhoto=onCall(options,async r=>{
   const user=caller(r);input(r.data,['sessionId','index']);
   if(!Number.isInteger(r.data.index) || r.data.index<0 || r.data.index>=6) throw new HttpsError('invalid-argument','Invalid photo');
@@ -113,28 +97,11 @@ exports.getRevealedPhoto=onCall(options,async r=>{
     if(typeof url!=='string') throw new HttpsError('not-found','Photo unavailable');
     return {url,other};
   });
-  const file=photoFile(source.url,source.other),[meta]=await file.getMetadata();
-  if(!['image/jpeg','image/png','image/webp'].includes(meta.contentType) || Number(meta.size)>2*1024*1024) throw new HttpsError('failed-precondition','Unsupported photo');
-  const bytes=await new Promise((resolve,reject)=>{
-    const chunks=[],stream=file.createReadStream();let size=0;
-    stream.on('data',chunk=>{
-      size+=chunk.length;
-      if(size>2*1024*1024) stream.destroy(new HttpsError('failed-precondition','Unsupported photo'));
-      else chunks.push(chunk);
-    });
-    stream.on('error',reject);
-    stream.on('end',()=>resolve(Buffer.concat(chunks)));
-  });
+  const bytes=await readPhoto(source.url,source.other);
   // Recheck after Storage I/O, before releasing any bytes.
   await db().runTransaction(tx=>access(tx,r.data.sessionId,user,true));
   return {bytes:bytes.toString('base64')};
 });
-
-// Who someone wants to meet counts both ways. Age is a filter, not a preference.
-function wants(preferences,person) {
-  const gender=preferences?.preferredGender;
-  return !['woman','man'].includes(gender) || person.gender===gender;
-}
 
 // Replace public document access with an anonymous allowlist gateway.
 const anonymous=['uid','age','city','personalityTraits','freeTimePreferences','datePreferences','conversationStyles','lifeGoals','musicPreferences','travelStyles','connectionValues','discoveryEnabled'];
@@ -190,7 +157,7 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       // Adults-only discovery: legacy profiles without a verified-at-write age stay hidden.
       return f.doc.id!==user && !f.blocked && !f.answered && Number.isInteger(person.age) && person.age>=18 &&
         wants(myPreferences.data(),{gender:f.profile?.gender}) && wants(f.preferences,me) &&
-        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? person : null;
+        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? {...person,...(showsPhoto(f.preferences,f.profile) ? {photo:true} : {})} : null;
     };
     const profiles=[],boosted=[];let last=cursor,more=true;
     if(cursor===null) {

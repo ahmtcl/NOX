@@ -19,6 +19,7 @@ import '../../premium/presentation/swipe_limit_page.dart';
 import '../../match/domain/match.dart';
 import '../application/discovery_controller.dart';
 import '../application/discovery_filter_controller.dart';
+import '../application/discovery_photo_controller.dart';
 import '../../profile/application/personal_profile_provider.dart';
 import '../../profile/domain/user_profile.dart';
 import '../domain/common_ground.dart';
@@ -158,7 +159,7 @@ class _DiscoveryContent extends ConsumerWidget {
       _advance(ref, profile.uid);
       if (result.createdMatch != null && context.mounted) {
         _retryIncoming(ref, fromUid);
-        showMatchCelebration(context, profile);
+        showMatchCelebration(context, profile, result.createdMatch!);
       }
     } else if (ref.read(interestControllerProvider).error
         case InterestFailure(code: 'swipeLimit', :final wait?)) {
@@ -201,7 +202,7 @@ class _DiscoveryContent extends ConsumerWidget {
       if (sent == true && context.mounted) {
         if (createdMatch != null) {
           _retryIncoming(ref, ref.read(authControllerProvider).user?.id);
-          showMatchCelebration(context, profile);
+          showMatchCelebration(context, profile, createdMatch!);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(
@@ -485,7 +486,7 @@ class _BoostedTag extends StatelessWidget {
                   ])))));
 }
 
-class _Deck extends StatefulWidget {
+class _Deck extends ConsumerStatefulWidget {
   const _Deck(
       {required this.person,
       required this.next,
@@ -504,10 +505,10 @@ class _Deck extends StatefulWidget {
   static const _round = BorderRadius.vertical(bottom: Radius.circular(40));
 
   @override
-  State<_Deck> createState() => _DeckState();
+  ConsumerState<_Deck> createState() => _DeckState();
 }
 
-class _DeckState extends State<_Deck> {
+class _DeckState extends ConsumerState<_Deck> {
   /// Side the answered card leaves to: left for a pass, right for interest.
   int _exit = -1;
   bool _busy = false;
@@ -539,6 +540,10 @@ class _DeckState extends State<_Deck> {
     final l = AppLocalizations.of(context);
     final person = widget.person, next = widget.next;
     final tone = noxToneOf(person.uid);
+    // Without a photo to show, the character stands in.
+    bool hasPhoto(PublicProfile p) =>
+        p.photo && !ref.watch(discoveryPhotoProvider(p.uid)).hasError;
+    final onPhoto = hasPhoto(person);
     final still = MediaQuery.disableAnimationsOf(context);
     final large = MediaQuery.textScalerOf(context).scale(10) > 14;
     final actions = Padding(
@@ -561,10 +566,16 @@ class _DeckState extends State<_Deck> {
                 child: ExcludeSemantics(
                     child: IgnorePointer(
                         child: RepaintBoundary(
-                            child: _PersonCard(
-                                key: ValueKey('next-${next.uid}'),
-                                profile: next,
-                                mine: widget.mine))))),
+                            child: hasPhoto(next)
+                                ? _PhotoCard(
+                                    key: ValueKey('next-${next.uid}'),
+                                    profile: next,
+                                    mine: widget.mine,
+                                    live: false)
+                                : _PersonCard(
+                                    key: ValueKey('next-${next.uid}'),
+                                    profile: next,
+                                    mine: widget.mine))))),
           AnimatedSwitcher(
               duration:
                   still ? Duration.zero : const Duration(milliseconds: 460),
@@ -598,16 +609,20 @@ class _DeckState extends State<_Deck> {
                   key: ValueKey(person.uid),
                   profile: person,
                   mine: widget.mine,
+                  photo: onPhoto,
                   onSwipe: _answer)),
           Align(
               alignment: Alignment.topCenter,
-              child: SafeArea(bottom: false, child: widget.header(tone.ink))),
+              child: SafeArea(
+                  bottom: false,
+                  child: widget.header(onPhoto ? Colors.white : tone.ink))),
         ]));
     return AnnotatedRegion<SystemUiOverlayStyle>(
-        value:
-            ThemeData.estimateBrightnessForColor(tone.slab) == Brightness.dark
-                ? SystemUiOverlayStyle.light
-                : SystemUiOverlayStyle.dark,
+        value: onPhoto ||
+                ThemeData.estimateBrightnessForColor(tone.slab) ==
+                    Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         child: Semantics(
             label: l.discoveryTitle,
             container: true,
@@ -633,8 +648,10 @@ class _SwipeCard extends StatefulWidget {
       {super.key,
       required this.profile,
       required this.mine,
+      required this.photo,
       required this.onSwipe});
   final PublicProfile profile;
+  final bool photo;
   final UserProfile? mine;
   final Future<bool> Function(int side) onSwipe;
 
@@ -715,14 +732,18 @@ class _SwipeCardState extends State<_SwipeCard>
                                   BoxShadow(
                                       color: NoxPalette.ground, spreadRadius: 5)
                                 ])),
-                            _PersonCard(
-                                profile: widget.profile,
-                                mine: widget.mine,
-                                gaze: pull,
-                                live: true,
-                                picked: _picked,
-                                onPick: (option) =>
-                                    setState(() => _picked = option)),
+                            if (widget.photo)
+                              _PhotoCard(
+                                  profile: widget.profile, mine: widget.mine)
+                            else
+                              _PersonCard(
+                                  profile: widget.profile,
+                                  mine: widget.mine,
+                                  gaze: pull,
+                                  live: true,
+                                  picked: _picked,
+                                  onPick: (option) =>
+                                      setState(() => _picked = option)),
                             if (pull != 0)
                               Align(
                                   alignment:
@@ -873,10 +894,188 @@ class _PersonCard extends StatelessWidget {
                                 tone: tone,
                                 guess: guess,
                                 reasons: reasons,
-                                picked: picked,
+                                answered: guess == null || picked != null,
+                                result: picked == guess?.answer
+                                    ? l.guessRight
+                                    : l.guessWrong,
                                 onPick: onPick)),
                       ],
                     ]))));
+  }
+}
+
+/// The card of someone whose photo opens by guessing: frosted at first, half
+/// clear after a miss, open after two guesses at most.
+class _PhotoCard extends ConsumerStatefulWidget {
+  const _PhotoCard(
+      {super.key, required this.profile, required this.mine, this.live = true});
+  final PublicProfile profile;
+  final UserProfile? mine;
+
+  /// The waiting card underneath takes no guesses and says nothing.
+  final bool live;
+
+  @override
+  ConsumerState<_PhotoCard> createState() => _PhotoCardState();
+}
+
+class _PhotoCardState extends ConsumerState<_PhotoCard> {
+  bool _sending = false;
+
+  Future<void> _ask(
+      Future<bool> Function(DiscoveryPhotoController photo) ask) async {
+    if (_sending) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = AppLocalizations.of(context).guessFailed;
+    setState(() => _sending = true);
+    final sent = await ask(
+        ref.read(discoveryPhotoProvider(widget.profile.uid).notifier));
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!sent) messenger.showSnackBar(SnackBar(content: Text(failed)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final profile = widget.profile;
+    final tone = noxToneOf(profile.uid);
+    final photo = ref.watch(discoveryPhotoProvider(profile.uid)).valueOrNull;
+    final open = photo?.open ?? false;
+    final missed = photo?.missed ?? const <String>[];
+    final alias = profile.nameOr(l.isTurkish);
+    final text = memberPosterText(l, profile);
+    final common = commonGround(widget.mine, profile).length;
+    final guess = guessAbout(profile);
+    final reasons = swipeReasons(widget.mine, profile, guess);
+    void show() => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PublicProfileDetailPage(profile: profile)));
+    final picture = Stack(fit: StackFit.expand, children: [
+      AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 900),
+          switchInCurve: const Interval(.15, 1, curve: Curves.easeInOut),
+          // The frost stays underneath until the clearer picture covers it.
+          switchOutCurve: const Threshold(0),
+          layoutBuilder: (current, previous) => Stack(
+              fit: StackFit.expand,
+              children: [...previous, if (current != null) current]),
+          child: photo == null
+              ? const SizedBox.expand()
+              : Image.memory(photo.bytes,
+                  key: ValueKey(photo.clarity),
+                  fit: BoxFit.cover,
+                  // Faces sit in the upper half of a portrait.
+                  alignment: const Alignment(0, -.5),
+                  filterQuality: FilterQuality.medium,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, __, ___) => const SizedBox.expand())),
+      const DecoratedBox(
+          decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [
+            0,
+            .24,
+            .45,
+            1
+          ],
+                  colors: [
+            Color(0x99160B12),
+            Color(0x00160B12),
+            Color(0x00160B12),
+            Color(0xE6160B12)
+          ]))),
+      Padding(
+          padding: const EdgeInsets.fromLTRB(20, 66, 20, 18),
+          child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.4,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (profile.boosted) _BoostedTag(tone),
+                    const Spacer(),
+                    Text(text,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: NoxType.display(28, color: Colors.white)),
+                    const SizedBox(height: 10),
+                    Text(
+                        '$alias${profile.age == null ? '' : ', ${profile.age}'}',
+                        style: NoxType.style(800,
+                            width: 112,
+                            size: 20,
+                            height: 1.2,
+                            color: Colors.white)),
+                    if (profile.city != null || common > 0)
+                      Text(
+                          [
+                            if (profile.city != null) profile.city!,
+                            if (common > 0) l.discoveryCommonGround(common)
+                          ].join(' · '),
+                          style: NoxType.style(600,
+                              size: 15, height: 1.35, color: Colors.white)),
+                  ]))),
+    ]);
+    return ClipRRect(
+        borderRadius: _Deck._round,
+        child: ColoredBox(
+            color: tone.slab,
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                      child: Semantics(
+                          container: true,
+                          button: true,
+                          label:
+                              '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
+                                if (photo != null)
+                                  l.photoState(photo.clarity.name),
+                                if (profile.boosted) l.discoveryBoosted,
+                                if (common > 0) l.discoveryCommonGround(common)
+                              ])}',
+                          onTap: show,
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: show,
+                              child: picture))),
+                  if (guess != null ||
+                      !open ||
+                      reasons.together != null ||
+                      reasons.apart != null)
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                        child: MediaQuery.withClampedTextScaling(
+                            maxScaleFactor: 1.6,
+                            child: _GuessPanel(
+                                tone: tone,
+                                guess: guess,
+                                reasons: reasons,
+                                answered: open,
+                                hint:
+                                    missed.isEmpty ? l.guessHint : l.guessAgain,
+                                result: photo?.first ?? false
+                                    ? l.guessFirst
+                                    : missed.length < 2
+                                        ? l.guessSecond
+                                        : l.guessWrong,
+                                missed: missed,
+                                onPick: photo == null ||
+                                        _sending ||
+                                        !widget.live
+                                    ? null
+                                    : (option) => _ask((photo) => photo.guess(
+                                        guess!.question.name, option)),
+                                onOpen: photo == null ||
+                                        _sending ||
+                                        !widget.live
+                                    ? null
+                                    : () => _ask((photo) => photo.open())))),
+                ])));
   }
 }
 
@@ -887,13 +1086,29 @@ class _GuessPanel extends StatelessWidget {
       {required this.tone,
       required this.guess,
       required this.reasons,
-      required this.picked,
-      required this.onPick});
+      required this.answered,
+      required this.result,
+      required this.onPick,
+      this.hint,
+      this.missed = const [],
+      this.onOpen});
   final NoxTone tone;
   final MemberGuess? guess;
   final SwipeReasons reasons;
-  final String? picked;
+
+  /// Shows the answer and the reasons instead of the question.
+  final bool answered;
+
+  /// What stands over the answer.
+  final String result;
+
+  /// A line under the question, and options already tried and gone.
+  final String? hint;
+  final List<String> missed;
   final ValueChanged<String>? onPick;
+
+  /// Stands in for the question when there is nothing to guess.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -914,14 +1129,13 @@ class _GuessPanel extends StatelessWidget {
           TextSpan(text: text),
         ], style: body)));
     final answer = Semantics(
-        liveRegion: picked != null,
+        liveRegion: answered,
         child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (guess != null) ...[
-                Text(picked == guess.answer ? l.guessRight : l.guessWrong,
-                    style: title),
+                Text(result, style: title),
                 const SizedBox(height: 4),
                 Text.rich(TextSpan(children: [
                   TextSpan(text: '${l.guessQuestion(guess.question.name)} '),
@@ -943,37 +1157,70 @@ class _GuessPanel extends StatelessWidget {
             borderRadius: BorderRadius.circular(24)),
         child: Padding(
             padding: EdgeInsets.all(narrow ? 12 : 15),
-            child: guess == null
-                ? answer
-                : IndexedStack(
-                    index: picked == null ? 0 : 1,
-                    alignment: Alignment.centerLeft,
-                    children: [
-                        Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(l.guessQuestion(guess.question.name),
-                                  style: title),
-                              const SizedBox(height: 10),
-                              Wrap(spacing: 7, runSpacing: 7, children: [
-                                for (final option in guess.options)
-                                  FilledButton(
-                                      style: FilledButton.styleFrom(
-                                          minimumSize: const Size(48, 48),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 15),
-                                          backgroundColor: tone.ink,
-                                          foregroundColor: tone.slab,
-                                          textStyle:
-                                              NoxType.style(700, size: 15)),
-                                      onPressed: () => onPick?.call(option),
-                                      child: Text(l.profileOption(option)))
-                              ]),
-                            ]),
-                        answer,
-                      ])));
+            child: IndexedStack(
+                index: answered ? 1 : 0,
+                alignment: Alignment.centerLeft,
+                children: [
+                  if (guess != null)
+                    Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(l.guessQuestion(guess.question.name),
+                              style: title),
+                          if (hint != null)
+                            Semantics(
+                                liveRegion: missed.isNotEmpty,
+                                child: Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Text(hint!, style: body))),
+                          const SizedBox(height: 10),
+                          Wrap(spacing: 7, runSpacing: 7, children: [
+                            for (final option in guess.options)
+                              _Option(
+                                  tone: tone,
+                                  text: l.profileOption(option),
+                                  gone: missed.contains(option),
+                                  onPressed: onPick == null
+                                      ? null
+                                      : () => onPick!(option))
+                          ]),
+                        ])
+                  else if (!answered)
+                    _Option(tone: tone, text: l.photoShow, onPressed: onOpen)
+                  else
+                    const SizedBox.shrink(),
+                  answer,
+                ])));
   }
+}
+
+class _Option extends StatelessWidget {
+  const _Option(
+      {required this.tone,
+      required this.text,
+      required this.onPressed,
+      this.gone = false});
+  final NoxTone tone;
+  final String text;
+  final bool gone;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+      style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          backgroundColor: tone.ink,
+          foregroundColor: tone.slab,
+          // A guess on its way keeps its looks; a tried option steps back.
+          disabledBackgroundColor:
+              gone ? tone.ink.withValues(alpha: .14) : tone.ink,
+          disabledForegroundColor: gone ? tone.ink : tone.slab,
+          textStyle: NoxType.style(700, size: 15)
+              .copyWith(decoration: gone ? TextDecoration.lineThrough : null)),
+      onPressed: gone ? null : onPressed,
+      child: Text(text));
 }
 
 class _Actions extends StatelessWidget {

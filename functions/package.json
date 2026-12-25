@@ -7,11 +7,12 @@
   },
   "scripts": {
     "generate:questions": "node scripts/question-manifest.js",
-    "test:emulator": "node --test --test-concurrency=1 test/discovery.emulator.test.js test/reveal.emulator.test.js test/normal-chat.emulator.test.js test/hardening.emulator.test.js test/account.emulator.test.js test/membership.emulator.test.js test/filters.emulator.test.js test/incoming.emulator.test.js"
+    "test:emulator": "node --test --test-concurrency=1 test/discovery.emulator.test.js test/reveal.emulator.test.js test/normal-chat.emulator.test.js test/hardening.emulator.test.js test/account.emulator.test.js test/membership.emulator.test.js test/filters.emulator.test.js test/incoming.emulator.test.js test/discovery-photo.emulator.test.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
-    "firebase-functions": "^6.0.0"
+    "firebase-functions": "^6.0.0",
+    "sharp": "^0.34.5"
   },
   "devDependencies": {
     "@firebase/app": "0.14.0",

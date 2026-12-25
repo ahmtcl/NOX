@@ -46,7 +46,8 @@ class CallableInterestRepository implements AtomicInterestRepository {
           match[field] =
               Timestamp.fromMillisecondsSinceEpoch(match[field] as int);
       }
-      return NoxMatch.fromFirestore(match);
+      return NoxMatch.fromFirestore(
+          {...match, 'guessedFirst': response['guessedFirst'] == true});
     } on FirebaseFunctionsException catch (e) {
       final details = e.details;
       final reason = details is Map ? details['reason'] : null;
@@ -105,6 +106,7 @@ class CallableInterestRepository implements AtomicInterestRepository {
             fromUid: item['fromUid'] as String,
             toUid: uid,
             type: InteractionType.values.byName(item['type'] as String),
+            guessedFirst: item['guessedFirst'] == true,
             reason: SpecialInterestReason.values
                 .where((value) => value.name == item['reason'])
                 .firstOrNull)

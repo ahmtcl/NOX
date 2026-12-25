@@ -65,8 +65,9 @@ module.exports = ({options, uid, validUid, input}) => {
         const query = newest(user).limit(limit);
         const docs = (await (after ? query.startAfter(...after) : query).get()).docs;
         items = (await waiting(user, docs)).map(d => {
-          const {fromUid, type, specialInterestReason: reason} = d.data();
-          return {fromUid, type, ...(type === 'specialInterest' && reason ? {reason} : {})};
+          const {fromUid, type, specialInterestReason: reason, guessedFirst} = d.data();
+          return {fromUid, type, ...(type === 'specialInterest' && reason ? {reason} : {}),
+            ...(guessedFirst === true ? {guessedFirst} : {})};
         });
         nextCursor = docs.length === limit ? mark(docs.at(-1)) : null;
         if (!nextCursor) break;

@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:nox/features/profile/domain/user_profile.dart';
+import 'package:nox/features/profile/domain/profile_repository.dart';
+import 'package:nox/features/profile/application/profile_setup_controller.dart';
+import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/profile/application/profile_photo_controller.dart';
@@ -79,7 +83,9 @@ void main() {
     late _Photos photos;
     late Future<Uint8List?> Function() pick;
     late ProviderContainer container;
+    late _Choices choices;
     setUp(() {
+      choices = _Choices();
       photos = _Photos();
       pick = () async => Uint8List(1);
     });
@@ -91,13 +97,17 @@ void main() {
             profilePhotoRepositoryProvider.overrideWithValue(photos),
             photoPickerProvider.overrideWithValue(() => pick()),
             photoPreparerProvider.overrideWithValue((bytes) async => bytes),
+            profileRepositoryProvider.overrideWithValue(choices),
           ],
           child: MaterialApp(
+              locale: const Locale('tr'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                   body: SingleChildScrollView(
                       child: ProfilePhotoSection(references: [
-            for (var i = 0; i < count; i++) 'p$i'
-          ]))))));
+                for (var i = 0; i < count; i++) 'p$i'
+              ]))))));
       await t.pumpAndSettle();
       container =
           ProviderScope.containerOf(t.element(find.byType(MaterialApp)));
@@ -162,6 +172,22 @@ void main() {
       expect(photos.removed, ['a:p1']);
     });
 
+    testWidgets('strangers see nothing until the member says so', (t) async {
+      await open(t, count: 1);
+      SwitchListTile choice() => t.widget(find.byType(SwitchListTile));
+      expect(choice().value, isFalse);
+      await t.tap(find.byType(SwitchListTile));
+      await t.pumpAndSettle();
+      expect(choices.saved.single.toFirestore(),
+          {'uid': 'a', 'photoInDiscovery': true});
+      expect(choice().value, isTrue);
+      choices.fail = true;
+      await t.tap(find.byType(SwitchListTile));
+      await t.pumpAndSettle();
+      expect(choice().value, isTrue);
+      expect(find.textContaining('kaydedilemedi'), findsOneWidget);
+    });
+
     testWidgets('a full gallery cannot grow', (t) async {
       await open(t, count: maximumProfilePhotos);
       await t.tap(find.text('Fotoğraf ekle'), warnIfMissed: false);
@@ -169,4 +195,19 @@ void main() {
       expect(photos.added, isEmpty);
     });
   });
+}
+
+class _Choices implements ProfileRepository {
+  final saved = <UserPreferences>[];
+  bool fail = false;
+  @override
+  Future<UserPreferences?> getPreferences(String uid) async => saved.lastOrNull;
+  @override
+  Future<void> updatePreferences(UserPreferences preferences) async {
+    if (fail) throw const ProfileFailure('networkError');
+    saved.add(preferences);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

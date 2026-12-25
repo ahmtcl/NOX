@@ -8,11 +8,16 @@ class NoxMatch {
       required this.userBUid,
       this.status = MatchStatus.active,
       this.createdAt,
-      this.updatedAt})
+      this.updatedAt,
+      this.guessedFirst = false})
       : assert(userAUid != userBUid && userAUid != '' && userBUid != '');
   final String userAUid, userBUid;
   final MatchStatus status;
   final DateTime? createdAt, updatedAt;
+
+  /// Known only at the moment of the match: the other person had guessed right
+  /// about the member on their first try.
+  final bool guessedFirst;
   String get matchId => idFor(userAUid, userBUid);
   static String idFor(String a, String b) {
     if (a.isEmpty || b.isEmpty || a == b)
@@ -32,5 +37,6 @@ class NoxMatch {
           : null,
       updatedAt: data['updatedAt'] is Timestamp
           ? (data['updatedAt'] as Timestamp).toDate()
-          : null);
+          : null,
+      guessedFirst: data['guessedFirst'] == true);
 }

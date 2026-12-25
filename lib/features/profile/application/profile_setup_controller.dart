@@ -124,6 +124,11 @@ class ProfileSetupController extends AsyncNotifier<ProfileSetupDraft> {
             .copyWith(avatar: avatar),
       );
 
+  Future<void> setPhotoInDiscovery(bool show) => _save(
+        (state.valueOrNull ?? const ProfileSetupDraft())
+            .copyWith(photoInDiscovery: show),
+      );
+
   Future<void> setSentence(String sentence) => _save(
         (state.valueOrNull ?? const ProfileSetupDraft())
             .copyWith(sentence: sentence),

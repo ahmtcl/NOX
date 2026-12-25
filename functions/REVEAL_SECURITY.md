@@ -116,3 +116,22 @@ No live deployment, migration or token revocation was performed in this task.
 
 Security verified locally is not equivalent to a live rollout. Legacy exposed
 requests and already distributed photo URLs are release blockers until audited.
+
+## One photo in discovery, by guessing
+
+A member may let strangers see their first photo: `preferences/{uid}.photoInDiscovery`,
+written by its owner only, absent means no. Discovery cards then carry `photo: true`
+and `getDiscoveryPhoto` returns the picture. Everything else in this document still
+holds: other photos, bio and storage paths wait for the mutual reveal.
+
+- The server renders the picture. `frosted` and `half` are made from 14 and 30 pixels
+  of width, so the detail is gone before anything is sent; `clear` is re-encoded and
+  loses its metadata.
+- Guesses are kept in `photoGuesses/{viewer}_{target}`, which no client can read or
+  write. A right guess or the second miss opens the photo. `{open: true}` is accepted
+  only when the member's answers leave nothing to guess.
+- Consent, visibility, both gender preferences and blocks are checked before the photo
+  is read and again before it is released.
+- The target learns `guessedFirst` only with an interest that was sent, never of a miss.
+- `answer-ids.json` mirrors `profile_setup_catalog.dart`; `test/discovery_photo_test.dart`
+  fails when they differ.

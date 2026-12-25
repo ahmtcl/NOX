@@ -167,6 +167,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         uid: ref.watch(authControllerProvider).user?.id ?? '',
         avatar: draft.avatar,
         gender: draft.gender,
+        photo: draft.photoInDiscovery,
+        onPhoto: (show) => ref
+            .read(profileSetupControllerProvider.notifier)
+            .setPhotoInDiscovery(show),
         onAvatar: (id) =>
             ref.read(profileSetupControllerProvider.notifier).setAvatar(id),
         onChanged: (value) => ref
@@ -195,7 +199,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     }
     if (_step < _summaryStep) {
       if (draft.hasIdentity &&
-          (_step != _personalStep || !sentenceHasContact(draft.sentence))) {
+          (_step != _personalStep ||
+              (draft.photoInDiscovery != null &&
+                  !sentenceHasContact(draft.sentence)))) {
         _moveTo(_step + 1);
       }
       return;
@@ -445,10 +451,14 @@ class _PersonalStep extends StatelessWidget {
       required this.uid,
       required this.avatar,
       required this.gender,
+      required this.photo,
+      required this.onPhoto,
       required this.onAvatar,
       required this.onChanged});
   final String uid;
   final String? avatar, gender;
+  final bool? photo;
+  final ValueChanged<bool> onPhoto;
   final ValueChanged<String> onAvatar;
   final TextEditingController controller;
   final int limit;
@@ -502,6 +512,22 @@ class _PersonalStep extends StatelessWidget {
           selected: avatar,
           label: l10n.avatarName,
           onSelected: onAvatar),
+      const SizedBox(height: 28),
+      Text(l10n.photoChoiceTitle,
+          style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
+      Text(l10n.photoChoiceBody,
+          style: const TextStyle(color: NoxPalette.muted)),
+      const SizedBox(height: 14),
+      ProfileOptionChips(
+          options: const ['show', 'hide'],
+          selected: switch (photo) {
+            true => 'show',
+            false => 'hide',
+            null => null
+          },
+          label: l10n.photoChoice,
+          onSelected: (choice) => onPhoto(choice == 'show')),
     ]));
   }
 }
@@ -577,7 +603,8 @@ class _Actions extends StatelessWidget {
         step < profileQuestions.length ? profileQuestions[step] : null;
     final canContinue = definition == null
         ? draft.hasIdentity &&
-            (step < _personalStep || !sentenceHasContact(draft.sentence))
+            (step < _personalStep || !sentenceHasContact(draft.sentence)) &&
+            (step != _personalStep || draft.photoInDiscovery != null)
         : draft.choicesFor(definition.question).length >= definition.minimum;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FilledButton(

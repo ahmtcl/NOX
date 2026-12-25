@@ -53,7 +53,7 @@ class PremiumPage extends ConsumerWidget {
       const ProfileInfoCard(
           title: 'Herkes için ücretsiz',
           value:
-              'Eşleşme, üç soru, sohbet ve fotoğraf açma ücretli değildir. Hiçbir plan fotoğrafları erken açmaz: fotoğraflar yalnızca ikiniz de onaylayınca açılır.'),
+              'Eşleşme, üç soru, sohbet ve fotoğraf açma ücretli değildir. Hiçbir plan fotoğrafları erken açmaz, tahmin hakkını artırmaz.'),
     ]);
   }
 }

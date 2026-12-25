@@ -7,6 +7,7 @@ import '../../auth/application/auth_controller.dart';
 import '../../interest/application/incoming_interests_controller.dart';
 import '../../interest/application/interest_controller.dart';
 import '../../interest/domain/interaction.dart';
+import '../../match/domain/match.dart';
 import '../../match/presentation/match_celebration.dart';
 import '../application/discovery_controller.dart';
 import '../domain/public_profile.dart';
@@ -31,14 +32,15 @@ Future<void> answerInterest(BuildContext context, WidgetRef ref,
   ref.read(discoveryControllerProvider.notifier).removeProfile(person.uid);
   ref.invalidate(incomingInterestSummaryProvider(uid));
   if (result.createdMatch != null) {
-    showMatchCelebration(context, person);
+    showMatchCelebration(context, person, result.createdMatch!);
   } else if (type != InteractionType.pass) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(l.incomingLikeLabel)));
   }
 }
 
-void showMatchCelebration(BuildContext context, PublicProfile other) =>
+void showMatchCelebration(
+        BuildContext context, PublicProfile other, NoxMatch match) =>
     showDialog<void>(
         context: context,
         useSafeArea: false,
@@ -46,4 +48,5 @@ void showMatchCelebration(BuildContext context, PublicProfile other) =>
             otherUid: other.uid,
             name: other.nameOr(AppLocalizations.of(context).isTurkish),
             avatar: other.avatar,
+            guessedFirst: match.guessedFirst,
             onViewMatches: () => context.go('/matches')));

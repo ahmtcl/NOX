@@ -27,6 +27,7 @@ class PublicProfile {
       this.weekendStyles,
       this.discoveryEnabled = true,
       this.boosted = false,
+      this.photo = false,
       this.updatedAt});
   final String uid;
 
@@ -59,6 +60,9 @@ class PublicProfile {
 
   /// Set by the server while this member's boost lasts.
   final bool boosted;
+
+  /// Whether this member lets strangers guess their way to one photo.
+  final bool photo;
   final DateTime? updatedAt;
   factory PublicProfile.fromPrivateProfile(UserProfile profile,
           {bool discoveryEnabled = true}) =>
@@ -126,6 +130,7 @@ class PublicProfile {
           weekendStyles: _strings(data['weekendStyles']),
           discoveryEnabled: data['discoveryEnabled'] as bool? ?? false,
           boosted: data['boosted'] == true,
+          photo: data['photo'] == true,
           updatedAt: data['updatedAt'] is Timestamp
               ? (data['updatedAt'] as Timestamp).toDate()
               : null);

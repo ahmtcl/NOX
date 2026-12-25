@@ -183,12 +183,16 @@ class UserPreferences {
       this.preferredDistanceKm,
       this.preferredGender,
       this.relationshipIntent,
-      this.discoveryEnabled});
+      this.discoveryEnabled,
+      this.photoInDiscovery});
   final String uid;
   final List<int>? preferredAgeRange;
   final int? preferredDistanceKm;
   final String? preferredGender, relationshipIntent;
   final bool? discoveryEnabled;
+
+  /// Whether strangers may see the first photo. Nothing said means no.
+  final bool? photoInDiscovery;
   Map<String, Object?> toFirestore() => {
         'uid': uid,
         if (preferredAgeRange != null) 'preferredAgeRange': preferredAgeRange,
@@ -197,7 +201,8 @@ class UserPreferences {
         if (preferredGender != null) 'preferredGender': preferredGender,
         if (relationshipIntent != null)
           'relationshipIntent': relationshipIntent,
-        if (discoveryEnabled != null) 'discoveryEnabled': discoveryEnabled
+        if (discoveryEnabled != null) 'discoveryEnabled': discoveryEnabled,
+        if (photoInDiscovery != null) 'photoInDiscovery': photoInDiscovery
       };
   factory UserPreferences.fromFirestore(Map<String, dynamic> data) =>
       UserPreferences(
@@ -207,7 +212,8 @@ class UserPreferences {
           preferredDistanceKm: data['preferredDistanceKm'] as int?,
           preferredGender: data['preferredGender'] as String?,
           relationshipIntent: data['relationshipIntent'] as String?,
-          discoveryEnabled: data['discoveryEnabled'] as bool?);
+          discoveryEnabled: data['discoveryEnabled'] as bool?,
+          photoInDiscovery: data['photoInDiscovery'] as bool?);
 }
 
 DateTime? _date(Object? value) => value is Timestamp ? value.toDate() : null;

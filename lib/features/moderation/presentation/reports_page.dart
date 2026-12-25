@@ -101,7 +101,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                                               title: l.restrictedEmpty))
                                           : list([
                                               for (final m in members)
-                                                _Member(
+                                                MemberTile(
                                                     name: l.memberTitle(
                                                         m.name, m.age),
                                                     lines: [
@@ -138,7 +138,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                                                           color: NoxPalette
                                                               .muted))),
                                               for (final m in queue.items)
-                                                _Member(
+                                                MemberTile(
                                                     name: l.memberTitle(
                                                         m.name, m.age),
                                                     urgent: m.urgent,
@@ -155,9 +155,10 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   }
 }
 
-class _Member extends StatelessWidget {
-  const _Member(
-      {required this.name,
+class MemberTile extends StatelessWidget {
+  const MemberTile(
+      {super.key,
+      required this.name,
       required this.lines,
       this.urgent = false,
       this.onTap,

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../../features/interest/domain/interaction.dart';
 import '../../features/moderation/data/report_api.dart';
+import '../../features/premium/domain/membership.dart';
 import '../../features/safety/domain/safety_models.dart';
 import '../../features/standing/data/standing_repository.dart';
 
@@ -828,7 +829,7 @@ class AppLocalizations {
   String get reportDenied => isTurkish
       ? 'Şikâyetleri yalnızca yönetici inceleyebilir.'
       : 'Only an administrator can review reports.';
-  String get reportCaseTitle => isTurkish ? 'Şikâyet' : 'Report';
+  String get memberCaseTitle => isTurkish ? 'Üye' : 'Member';
   String get reportCaseDone => isTurkish
       ? 'Bu üye için bekleyen şikâyet kalmadı'
       : 'No report about this member is waiting';
@@ -893,6 +894,11 @@ class AppLocalizations {
             ? '${_days(days ?? 1)} askıya alındı'
             : 'Suspended for ${_days(days ?? 1)}',
         'close' => isTurkish ? 'Hesap kapatıldı' : 'Account closed',
+        'photo' => isTurkish ? 'Fotoğraf kaldırıldı' : 'Photo removed',
+        'texts' => isTurkish ? 'Yazıları silindi' : 'Texts cleared',
+        'plan' => isTurkish ? 'Planı değiştirildi' : 'Plan changed',
+        'extras' => isTurkish ? 'Hak verildi' : 'Extras given',
+        'erase' => isTurkish ? 'Hesap silindi' : 'Account erased',
         'lift' => isTurkish ? 'Kısıtlama kaldırıldı' : 'Restriction lifted',
         _ => isTurkish ? 'Sorun bulunmadı' : 'No problem found',
       };
@@ -908,8 +914,8 @@ class AppLocalizations {
   String reportError(String code) => switch (code) {
         'accessDenied' => reportDenied,
         'administrator' => isTurkish
-            ? 'Yönetici hesaplarına buradan işlem yapılamaz.'
-            : 'Administrators cannot be restricted here.',
+            ? 'Yönetici hesapları buradan kısıtlanamaz veya silinemez.'
+            : 'Administrators cannot be restricted or erased here.',
         'restricted' => isTurkish
             ? 'Bu hesap zaten kısıtlı, uyarı gönderilemez.'
             : 'This account is already restricted and cannot be warned.',
@@ -951,6 +957,79 @@ class AppLocalizations {
     final t = at.toLocal();
     return '${two(t.day)}.${two(t.month)}.${t.year} ${two(t.hour)}:${two(t.minute)}';
   }
+
+  String get membersTitle => isTurkish ? 'Üyeler' : 'Members';
+  String get membersSearch =>
+      isTurkish ? 'Ad, e-posta veya üye kimliği' : 'Name, email or member id';
+  String get membersFind => isTurkish ? 'Ara' : 'Search';
+  String get membersNone => isTurkish ? 'Üye bulunamadı' : 'No member found';
+  String get membersFailed =>
+      isTurkish ? 'Arama yapılamadı' : 'The search did not work';
+  String get memberRestricted => isTurkish ? 'Hesap kısıtlı' : 'Restricted';
+  String get memberManage => isTurkish ? 'Yönet' : 'Manage';
+  String memberPlan(MembershipPlan plan, DateTime? until,
+      ({int swipes, int specials, int boosts}) extras) {
+    final end = plan == MembershipPlan.free
+        ? ''
+        : until == null
+            ? (isTurkish ? ' (süresiz)' : ' (no end)')
+            : ' (${dateTime(until)})';
+    return [
+      '${grantPlanName(plan)}$end',
+      if (extras.swipes > 0) '${grantExtra('swipes')} ${extras.swipes}',
+      if (extras.specials > 0) '${grantExtra('specials')} ${extras.specials}',
+      if (extras.boosts > 0) '${grantExtra('boosts')} ${extras.boosts}',
+    ].join(' · ');
+  }
+
+  String get grantTitle =>
+      isTurkish ? 'Plan veya hak ver' : 'Give a plan or extras';
+  String get grantPlan => 'Plan';
+  String grantPlanName(MembershipPlan? plan) => switch (plan) {
+        null => isTurkish ? 'Aynı kalsın' : 'Keep as it is',
+        MembershipPlan.free => isTurkish ? 'Ücretsiz' : 'Free',
+        MembershipPlan.basic => 'Basic',
+        MembershipPlan.deluxe => 'Deluxe',
+      };
+  String get grantHowLong => isTurkish ? 'Süre' : 'How long';
+  String grantDays(int? days) => switch (days) {
+        null => isTurkish ? 'Süresiz' : 'No end',
+        365 => isTurkish ? '1 yıl' : '1 year',
+        _ => _days(days),
+      };
+  String grantExtra(String key) => switch (key) {
+        'swipes' => isTurkish ? 'Kaydırma' : 'Swipes',
+        'specials' => isTurkish ? 'Özel İlgi' : 'Special interest',
+        _ => 'Boost',
+      };
+  String get grantNone => isTurkish ? 'Yok' : 'None';
+  String get grantApply => isTurkish ? 'Ver' : 'Give';
+  String get grantDone => isTurkish ? 'Kaydedildi.' : 'Saved.';
+  String get photoRemove => isTurkish ? 'Kaldır' : 'Remove';
+  String get photoIsRemoved => isTurkish ? 'Gizli' : 'Hidden';
+  String get photoRemoved => isTurkish
+      ? 'Fotoğraf başkalarından gizlendi.'
+      : 'The photo is hidden from others.';
+  String get photoRemoveTitle =>
+      isTurkish ? 'Fotoğraf kaldırılsın mı?' : 'Remove this photo?';
+  String get photoRemoveBody => isTurkish
+      ? 'Başka kimse göremez. Üye kendi profilinde reddedildiğini görür.'
+      : 'Nobody else can see it. The member sees that it was rejected.';
+  String get textsClear =>
+      isTurkish ? 'Profil yazılarını sil' : 'Clear profile texts';
+  String get textsClearTitle =>
+      isTurkish ? 'Yazılar silinsin mi?' : 'Clear the texts?';
+  String get textsClearBody => isTurkish
+      ? 'Kartındaki söz, hakkında yazısı ve kişisel yanıtı silinir. Geri alınamaz, üye yenisini yazabilir.'
+      : 'The line on the card, the bio and the personal answer are deleted. This cannot be undone; the member can write new ones.';
+  String get textsCleared => isTurkish ? 'Yazılar silindi.' : 'Texts cleared.';
+  String get erase => isTurkish ? 'Hesabı kalıcı sil' : 'Erase account';
+  String eraseTitle(String member) =>
+      isTurkish ? '$member silinsin mi?' : 'Erase $member?';
+  String eraseBody({required bool restricted}) => isTurkish
+      ? 'Profili, fotoğrafları, eşleşmeleri ve bütün sohbetleri kalıcı olarak silinir. Geri alınamaz. ${restricted ? 'Kısıtlama sürdükçe aynı e-postayla dönemez.' : 'Aynı e-postayla yeniden kayıt olabilir. Dönmesini istemiyorsan önce hesabı kapat.'}'
+      : 'The profile, photos, matches and all chats are deleted for good. This cannot be undone. ${restricted ? 'While the restriction lasts the same email cannot return.' : 'The same email can sign up again. Close the account first to prevent that.'}';
+  String get erased => isTurkish ? 'Hesap silindi.' : 'The account is erased.';
 
   String get photoSwitchTitle =>
       isTurkish ? 'İlkini Keşfet’te göster' : 'Show the first in Discover';

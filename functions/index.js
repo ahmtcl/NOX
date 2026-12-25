@@ -92,6 +92,8 @@ Object.assign(exports, require('./discovery-photo')({options, uid, validUid, inp
 Object.assign(exports, require('./photo-check').callables({options, uid, input}));
 Object.assign(exports, require('./photo-review').callables({options, uid, input}));
 Object.assign(exports, require('./verification').callables({options, uid, validUid, input}));
-Object.assign(exports, require('./account')({options, uid, validUid, input}));
+const account = require('./account')({options, uid, validUid, input});
+Object.assign(exports, account.callables);
+Object.assign(exports, require('./members')({options, uid, validUid, input, erase: account.erase}));
 Object.assign(exports, require('./reports')({options, uid, validUid, input}));
 Object.assign(exports, require('./standing').callables({options, uid, input}));

@@ -99,7 +99,7 @@ test('a dismissed report closes without touching the member, and a newer one sta
 test('a decision must be complete and about this member', async () => {
   await report('r1', 'a', 'b', 'spam');
   for (const [action, ids, extra] of [['warn', ['r1'], {}], ['suspend', ['r1'], {reason: 'spam'}], ['suspend', ['r1'], {reason: 'spam', days: 2}],
-    ['close', ['r1'], {reason: 'spam', days: 7}], ['dismiss', ['r1'], {reason: 'spam'}], ['close', [], {reason: 'spam'}], ['close', ['r1'], {reason: 'x'}],
+    ['close', ['r1'], {reason: 'spam', days: 7}], ['dismiss', ['r1'], {reason: 'spam'}], ['dismiss', [], {}], ['close', ['r1'], {reason: 'x'}],
     ['ban', ['r1'], {reason: 'spam'}], ['close', ['r1', 'r1'], {reason: 'spam'}], ['close', ['a/b'], {reason: 'spam'}]])
     assert.equal((await decide('b', action, ids, extra)).status, 400, `${action} ${JSON.stringify(extra)}`);
   assert.equal((await decide('c', 'close', ['r1'], {reason: 'spam'})).status, 400);

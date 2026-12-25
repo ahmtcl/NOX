@@ -49,6 +49,11 @@ class AccountSettingsPage extends ConsumerWidget {
               () => context.push('/settings/reports')
             ),
             (
+              Icons.manage_accounts_outlined,
+              AppLocalizations.of(context).membersTitle,
+              () => context.push('/settings/members')
+            ),
+            (
               Icons.photo_library_outlined,
               AppLocalizations.of(context).reviewTitle,
               () => context.push('/settings/photos')

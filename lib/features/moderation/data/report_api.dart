@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../../../core/firebase/functions_error.dart';
+import '../../premium/domain/membership.dart';
 import '../../safety/domain/safety_models.dart';
 import '../../standing/data/standing_repository.dart';
 
@@ -56,6 +57,28 @@ typedef PastDecision = ({
   DateTime at
 });
 
+class FoundMember {
+  const FoundMember(this.uid,
+      {this.name, this.age, this.city, this.restricted = false});
+  final String uid;
+  final String? name, city;
+  final int? age;
+  final bool restricted;
+}
+
+/// [sha] names the exact picture; [removed] ones are hidden already.
+typedef MemberPhoto = ({Uint8List bytes, String sha, bool removed});
+
+/// [days] null has no end. A null [plan] leaves the plan as it is.
+typedef Grant = ({
+  MembershipPlan? plan,
+  int? days,
+  int swipes,
+  int specials,
+  int boosts
+});
+
+/// One member as an administrator sees them, with or without reports.
 class ReportCase {
   const ReportCase(
       {required this.uid,
@@ -65,6 +88,10 @@ class ReportCase {
       this.waiting = 0,
       this.name,
       this.age,
+      this.email,
+      this.plan = MembershipPlan.free,
+      this.planUntil,
+      this.extras = (swipes: 0, specials: 0, boosts: 0),
       this.texts = const [],
       this.photos = const [],
       this.history = const [],
@@ -79,7 +106,13 @@ class ReportCase {
   /// Everything that waits, which can be more than [reports].
   final int waiting;
   final List<String> texts;
-  final List<Uint8List> photos;
+  final List<MemberPhoto> photos;
+  final String? email;
+  final MembershipPlan plan;
+
+  /// Null for a plan without an end.
+  final DateTime? planUntil;
+  final ({int swipes, int specials, int boosts}) extras;
   final List<MemberReport> reports;
   final List<Reporter> reporters;
   final List<PastDecision> history;
@@ -95,6 +128,11 @@ abstract interface class ReportApi {
       {ReportReason? reason, int? days});
   Future<List<RestrictedMember>> restricted();
   Future<void> lift(String uid);
+  Future<List<FoundMember>> find(String query);
+  Future<void> removePhoto(String uid, String sha);
+  Future<void> clearTexts(String uid);
+  Future<void> grant(String uid, Grant grant);
+  Future<void> erase(String uid);
 }
 
 class CallableReportApi implements ReportApi {
@@ -109,7 +147,11 @@ class CallableReportApi implements ReportApi {
       final raw = _invoke != null
           ? await _invoke(name, data)
           : (await FirebaseFunctions.instanceFor(region: 'europe-west1')
-                  .httpsCallable(name)
+                  .httpsCallable(name,
+                      // Erasing an account walks through all its chats.
+                      options: HttpsCallableOptions(
+                          timeout:
+                              Duration(minutes: name == 'eraseMember' ? 5 : 1)))
                   .call<Object?>(data))
               .data;
       return Map<String, dynamic>.from(raw as Map);
@@ -159,16 +201,29 @@ class CallableReportApi implements ReportApi {
   Future<ReportCase> open(String uid) async {
     final data = await _call('getReport', {'uid': uid});
     final restriction = data['restriction'] as Map?;
+    final extras = data['extras'] as Map;
     return ReportCase(
         uid: uid,
         name: data['name'] as String?,
         age: data['age'] as int?,
+        email: data['email'] as String?,
+        plan: MembershipPlan.values.byName(data['plan'] as String),
+        planUntil: data['planUntil'] == null ? null : _time(data['planUntil']),
+        extras: (
+          swipes: extras['swipes'] as int,
+          specials: extras['specials'] as int,
+          boosts: extras['boosts'] as int
+        ),
         exists: data['exists'] == true,
         waiting: data['waiting'] as int,
         texts: (data['texts'] as List).cast<String>(),
         photos: [
           for (final photo in data['photos'] as List)
-            base64Decode(photo as String)
+            (
+              bytes: base64Decode((photo as Map)['bytes'] as String),
+              sha: photo['sha'] as String,
+              removed: photo['removed'] == true
+            )
         ],
         restriction: restriction == null ? null : _standing(restriction),
         reports: [
@@ -227,4 +282,35 @@ class CallableReportApi implements ReportApi {
 
   @override
   Future<void> lift(String uid) => _call('liftRestriction', {'uid': uid});
+
+  @override
+  Future<List<FoundMember>> find(String query) async => [
+        for (final item
+            in _maps((await _call('findMembers', {'query': query}))['items']))
+          FoundMember(item['uid'] as String,
+              name: item['name'] as String?,
+              age: item['age'] as int?,
+              city: item['city'] as String?,
+              restricted: item['restricted'] == true)
+      ];
+
+  @override
+  Future<void> removePhoto(String uid, String sha) =>
+      _call('removePhoto', {'uid': uid, 'sha': sha});
+
+  @override
+  Future<void> clearTexts(String uid) => _call('clearTexts', {'uid': uid});
+
+  @override
+  Future<void> grant(String uid, Grant grant) => _call('grantMember', {
+        'uid': uid,
+        if (grant.plan != null) 'plan': grant.plan!.name,
+        if (grant.days != null) 'days': grant.days,
+        if (grant.swipes > 0) 'swipes': grant.swipes,
+        if (grant.specials > 0) 'specials': grant.specials,
+        if (grant.boosts > 0) 'boosts': grant.boosts,
+      });
+
+  @override
+  Future<void> erase(String uid) => _call('eraseMember', {'uid': uid});
 }

@@ -7,7 +7,9 @@ import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_ui.dart';
 import '../../safety/domain/safety_models.dart';
 import '../application/report_controller.dart';
+import '../../premium/application/membership_controller.dart';
 import '../data/report_api.dart';
+import 'grant_sheet.dart';
 import 'review_widgets.dart';
 
 /// Everything that is known about one reported member, and the decision.
@@ -54,6 +56,90 @@ class _ReportCasePageState extends ConsumerState<ReportCasePage> {
     }
   }
 
+  /// Changes that keep the page open and show the new state.
+  Future<void> _change(Future<void> Function(ReportApi) action, String done,
+      {bool leave = false}) async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    messenger.hideCurrentSnackBar();
+    var code = '';
+    try {
+      await action(ref.read(reportApiProvider));
+      messenger.showSnackBar(SnackBar(content: Text(done)));
+    } on Object catch (error) {
+      code = error is ReportFailure ? error.code : 'unavailable';
+      messenger.showSnackBar(SnackBar(content: Text(l.reportError(code))));
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (code == 'unavailable') return;
+    ref.invalidate(reportQueueProvider);
+    ref.invalidate(restrictedMembersProvider);
+    // The administrator may have changed their own plan.
+    ref.invalidate(membershipProvider);
+    if (leave && code.isEmpty) {
+      context.canPop() ? context.pop() : context.go('/settings/reports');
+    } else {
+      ref.invalidate(reportCaseProvider(widget.uid));
+    }
+  }
+
+  Future<bool> _sure(String title, String body, String action) async =>
+      await showDialog<bool>(
+          context: context,
+          builder: (context) =>
+              AlertDialog(title: Text(title), content: Text(body), actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(AppLocalizations.of(context).safetyCancel)),
+                FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(action)),
+              ])) ==
+      true;
+
+  Future<void> _removePhoto(MemberPhoto photo) async {
+    final l = AppLocalizations.of(context);
+    if (!await _sure(l.photoRemoveTitle, l.photoRemoveBody, l.photoRemove) ||
+        !mounted) return;
+    await _change(
+        (api) => api.removePhoto(widget.uid, photo.sha), l.photoRemoved);
+  }
+
+  Future<void> _clearTexts() async {
+    final l = AppLocalizations.of(context);
+    if (!await _sure(l.textsClearTitle, l.textsClearBody, l.textsClear) ||
+        !mounted) return;
+    await _change((api) => api.clearTexts(widget.uid), l.textsCleared);
+  }
+
+  Future<void> _grant() async {
+    final l = AppLocalizations.of(context);
+    final grant = await showModalBottomSheet<Grant>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => const GrantSheet());
+    if (grant == null || !mounted) return;
+    await _change((api) => api.grant(widget.uid, grant), l.grantDone);
+  }
+
+  Future<void> _lift() async {
+    final l = AppLocalizations.of(context);
+    if (!await _sure(l.reportLiftTitle, l.reportLiftBody, l.reportLift) ||
+        !mounted) return;
+    await _change((api) => api.lift(widget.uid), l.reportLifted);
+  }
+
+  Future<void> _erase(ReportCase shown) async {
+    final l = AppLocalizations.of(context);
+    if (!await _sure(l.eraseTitle(l.memberTitle(shown.name, shown.age)),
+            l.eraseBody(restricted: shown.restriction != null), l.erase) ||
+        !mounted) return;
+    await _change((api) => api.erase(widget.uid), l.erased, leave: true);
+  }
+
   Future<void> _act(ReportCase shown) async {
     final choice = await showModalBottomSheet<_Choice>(
         context: context,
@@ -69,13 +155,15 @@ class _ReportCasePageState extends ConsumerState<ReportCasePage> {
     final l = AppLocalizations.of(context);
     final value = ref.watch(reportCaseProvider(widget.uid));
     final shown = value.isLoading ? null : value.valueOrNull;
-    final open = shown != null && shown.reports.isNotEmpty;
+    final open = shown != null && (shown.exists || shown.reports.isNotEmpty);
     return Scaffold(
-        appBar: AppBar(title: Text(l.reportCaseTitle)),
+        appBar: AppBar(title: Text(l.memberCaseTitle)),
         bottomNavigationBar: open
             ? _Bar(
-                onDismiss:
-                    _busy ? null : () => _decide(shown, ReportAction.dismiss),
+                showDismiss: shown.reports.isNotEmpty,
+                onDismiss: shown.reports.isEmpty || _busy
+                    ? null
+                    : () => _decide(shown, ReportAction.dismiss),
                 onAct: _busy || !shown.exists ? null : () => _act(shown))
             : null,
         body: NoxBackdrop(
@@ -93,16 +181,49 @@ class _ReportCasePageState extends ConsumerState<ReportCasePage> {
                             deniedBody: l.reportDenied,
                             onRetry: () =>
                                 ref.invalidate(reportCaseProvider(widget.uid))),
-                        data: (shown) => shown.reports.isEmpty
+                        data: (shown) => shown.reports.isEmpty && !shown.exists
                             ? ReviewStatus(NoxStatus(
                                 icon: Icons.check_rounded,
                                 title: l.reportCaseDone))
-                            : _Case(shown))))));
+                            : _Case(shown,
+                                onPhoto: _busy ? null : _removePhoto,
+                                actions: [
+                                    if (shown.exists)
+                                      (
+                                        Icons.card_giftcard_rounded,
+                                        l.grantTitle,
+                                        _grant
+                                      ),
+                                    if (shown.texts.isNotEmpty)
+                                      (
+                                        Icons.notes_rounded,
+                                        l.textsClear,
+                                        _clearTexts
+                                      ),
+                                    if (shown.restriction != null)
+                                      (
+                                        Icons.lock_open_rounded,
+                                        l.reportLift,
+                                        _lift
+                                      ),
+                                    if (shown.exists)
+                                      (
+                                        Icons.delete_forever_outlined,
+                                        l.erase,
+                                        () => _erase(shown)
+                                      ),
+                                  ]))))));
   }
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.onDismiss, required this.onAct});
+  const _Bar(
+      {required this.showDismiss,
+      required this.onDismiss,
+      required this.onAct});
+
+  /// Only with a report there is something to close.
+  final bool showDismiss;
   final VoidCallback? onDismiss, onAct;
 
   @override
@@ -121,10 +242,11 @@ class _Bar extends StatelessWidget {
                     child: Padding(
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                         child: Row(spacing: 10, children: [
-                          Expanded(
-                              child: OutlinedButton(
-                                  onPressed: onDismiss,
-                                  child: label(l.reportDismiss))),
+                          if (showDismiss)
+                            Expanded(
+                                child: OutlinedButton(
+                                    onPressed: onDismiss,
+                                    child: label(l.reportDismiss))),
                           Expanded(
                               child: FilledButton(
                                   onPressed: onAct, child: label(l.reportAct))),
@@ -133,8 +255,10 @@ class _Bar extends StatelessWidget {
 }
 
 class _Case extends StatelessWidget {
-  const _Case(this.shown);
+  const _Case(this.shown, {required this.onPhoto, required this.actions});
   final ReportCase shown;
+  final ValueChanged<MemberPhoto>? onPhoto;
+  final List<(IconData, String, VoidCallback)> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +284,15 @@ class _Case extends StatelessWidget {
             Text(l.standingShort(standing),
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
+          if (shown.email != null) ...[
+            const SizedBox(height: 8),
+            Text(shown.email!, style: muted),
+          ],
+          if (shown.exists) ...[
+            const SizedBox(height: 8),
+            Text(l.memberPlan(shown.plan, shown.planUntil, shown.extras),
+                style: muted),
+          ],
           for (final text in shown.texts) ...[
             const SizedBox(height: 8),
             Text(text, style: muted),
@@ -167,24 +300,40 @@ class _Case extends StatelessWidget {
           if (shown.photos.isNotEmpty) ...[
             const SizedBox(height: 14),
             SizedBox(
-                height: 140,
+                height: 190,
                 child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: shown.photos.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 10),
-                    itemBuilder: (context, i) => Material(
-                        color: NoxPalette.card,
-                        borderRadius: BorderRadius.circular(18),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                            onTap: () => PhotoZoom.open(context,
-                                shown.photos[i], l.reviewPhotoOf(member)),
-                            child: Image.memory(shown.photos[i],
-                                width: 105,
-                                fit: BoxFit.cover,
-                                semanticLabel: l.reviewPhotoOf(member)))))),
+                    itemBuilder: (context, i) => Column(children: [
+                          Material(
+                              color: NoxPalette.card,
+                              borderRadius: BorderRadius.circular(18),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                  onTap: () => PhotoZoom.open(
+                                      context,
+                                      shown.photos[i].bytes,
+                                      l.reviewPhotoOf(member)),
+                                  child: Image.memory(shown.photos[i].bytes,
+                                      width: 105,
+                                      height: 140,
+                                      fit: BoxFit.cover,
+                                      semanticLabel: l.reviewPhotoOf(member)))),
+                          MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: 1.2,
+                              child: TextButton(
+                                  onPressed:
+                                      shown.photos[i].removed || onPhoto == null
+                                          ? null
+                                          : () => onPhoto!(shown.photos[i]),
+                                  child: Text(shown.photos[i].removed
+                                      ? l.photoIsRemoved
+                                      : l.photoRemove))),
+                        ]))),
           ],
-          heading(l.reportCount(shown.reports.length, shown.waiting)),
+          if (shown.reports.isNotEmpty)
+            heading(l.reportCount(shown.reports.length, shown.waiting)),
           for (final report in shown.reports)
             NoxCard(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -250,6 +399,10 @@ class _Case extends StatelessWidget {
                       ].join(' · '),
                       style: muted)),
           ],
+          if (actions.isNotEmpty) ...[
+            heading(l.memberManage),
+            NoxMenu(items: actions),
+          ],
         ]);
   }
 }
@@ -266,7 +419,8 @@ class _ActionSheet extends StatefulWidget {
 
 class _ActionSheetState extends State<_ActionSheet> {
   (ReportAction, int?)? _action;
-  late ReportReason _reason = widget.shown.reports.first.reason;
+  late ReportReason _reason =
+      widget.shown.reports.firstOrNull?.reason ?? ReportReason.other;
 
   @override
   Widget build(BuildContext context) {

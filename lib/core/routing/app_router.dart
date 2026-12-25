@@ -32,6 +32,7 @@ import '../../features/premium/presentation/premium_page.dart';
 import '../../features/moderation/presentation/photo_review_page.dart';
 import '../../features/moderation/presentation/selfie_review_page.dart';
 import '../../features/moderation/presentation/report_case_page.dart';
+import '../../features/moderation/presentation/members_page.dart';
 import '../../features/moderation/presentation/reports_page.dart';
 import '../../features/standing/application/standing_controller.dart';
 import '../../features/standing/presentation/standing_page.dart';
@@ -179,6 +180,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const SelfieReviewPage()),
       GoRoute(
           path: '/settings/reports', builder: (_, __) => const ReportsPage()),
+      GoRoute(
+          path: '/settings/members', builder: (_, __) => const MembersPage()),
       GoRoute(
           path: '/settings/reports/:uid',
           builder: (_, state) =>

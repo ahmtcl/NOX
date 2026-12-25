@@ -1,10 +1,12 @@
 'use strict';
+const {createHash} = require('node:crypto');
 const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, FieldValue, Timestamp} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const sharp = require('sharp');
 const {checkPhoto} = require('./photo-check');
 const {administrator} = require('./photo-review');
+const {planOf} = require('./membership');
 const {FOREVER, NEVER, letIn, memberCall, restricted, standingRef} = require('./standing');
 
 // Reports for administrators, one entry per reported member: a decision is
@@ -67,8 +69,9 @@ module.exports = ({options, uid, validUid, input}) => {
     getReport: memberCall({...options, memory: '1GiB', timeoutSeconds: 60}, async request => {
       await reviewer(request, ['uid']);
       const user = request.data.uid;
-      const [pending, past, [profileDoc, standing]] = await Promise.all([pendingOf(user).limit(200).get(),
-        db.collection('moderation').where('uid', '==', user).get(), db.getAll(db.doc(`profiles/${user}`), standingRef(user))]);
+      const [pending, past, [profileDoc, standing, membership, wallet], email] = await Promise.all([pendingOf(user).limit(200).get(),
+        db.collection('moderation').where('uid', '==', user).get(), db.getAll(...['profiles', 'standing', 'memberships', 'wallets'].map(name => db.doc(`${name}/${user}`))),
+        getAuth().getUser(user).then(account => account.email ?? null, () => null)]);
       const docs = pending.docs.sort((a, b) => time(a.data().createdAt) - time(b.data().createdAt)).slice(0, SHOWN);
       const reporters = [...new Set(docs.map(doc => doc.data().reporterUid))].filter(validUid);
       const [names, talks] = await Promise.all([
@@ -76,12 +79,14 @@ module.exports = ({options, uid, validUid, input}) => {
         Promise.all(reporters.map(id => between(id, user)))]);
       const profile = profileDoc.data(), photos = [];
       for (const url of (Array.isArray(profile?.photoUrls) ? profile.photoUrls : []).slice(0, 6)) {
-        const small = await checkPhoto(url, user).then(({bytes}) => sharp(bytes, {limitInputPixels: 50e6}).rotate()
-          .resize({width: 800, height: 800, fit: 'inside', withoutEnlargement: true}).flatten().jpeg({quality: 80}).toBuffer()).catch(() => null);
-        if (small) photos.push(small.toString('base64'));
+        const small = await checkPhoto(url, user).then(async ({bytes, status}) => ({sha: createHash('sha256').update(bytes).digest('hex'), removed: status === 'rejected', bytes: (await sharp(bytes, {limitInputPixels: 50e6}).rotate()
+          .resize({width: 800, height: 800, fit: 'inside', withoutEnlargement: true}).flatten().jpeg({quality: 80}).toBuffer()).toString('base64')})).catch(() => null);
+        if (small) photos.push(small);
       }
       const now = standing.data();
-      return {uid: user, ...card(profile), exists: profileDoc.exists, photos, waiting: pending.size,
+      const plan = planOf(membership), extra = key => Math.max(0, wallet.data()?.[key] ?? 0);
+      return {uid: user, ...card(profile), email, plan, planUntil: plan === 'free' || membership.data().expiresAt.toMillis() >= FOREVER.toMillis() ? null : time(membership.data().expiresAt),
+        extras: {swipes: extra('swipes'), specials: extra('specials'), boosts: extra('boosts')}, exists: profileDoc.exists, photos, waiting: pending.size,
         texts: [profile?.sentence, profile?.bio, profile?.personalAnswer].map(text).filter(Boolean),
         restriction: restricted(standing) ? {status: now.status, reason: now.reason, until: now.status === 'closed' ? null : time(now.until)} : null,
         history: past.docs.map(doc => doc.data()).sort((a, b) => time(b.at) - time(a.at)).slice(0, 10)
@@ -92,11 +97,11 @@ module.exports = ({options, uid, validUid, input}) => {
     }),
 
     // `reports` names the ones that were on the screen; one that came in since
-    // stays open.
+    // stays open. An administrator may also act without any report.
     decideReport: memberCall(options, async request => {
       const by = await reviewer(request, ['uid', 'action', 'reason', 'days', 'reports']);
       const {uid: user, action, reason = null, days = null, reports} = request.data, acts = action !== 'dismiss';
-      if (!['dismiss', 'warn', 'suspend', 'close'].includes(action) || !Array.isArray(reports) || !reports.length || reports.length > SHOWN ||
+      if (!['dismiss', 'warn', 'suspend', 'close'].includes(action) || !Array.isArray(reports) || (!acts && !reports.length) || reports.length > SHOWN ||
           new Set(reports).size !== reports.length || !reports.every(id => typeof id === 'string' && /^[\w-]{1,128}$/.test(id)) ||
           (acts ? !REASONS.includes(reason) : reason !== null) || (action === 'suspend' ? !DAYS.includes(days) : days !== null))
         throw new HttpsError('invalid-argument', 'Invalid decision');

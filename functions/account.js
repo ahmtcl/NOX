@@ -19,42 +19,46 @@ module.exports = ({options, uid, validUid, input}) => {
     }
   }
 
-  return {
-    // Idempotent: a retry after a partial failure continues where it stopped.
-    // The Auth user goes last so the caller can still authenticate a retry.
+  // Idempotent: a retry after a partial failure continues where it stopped.
+  // The Auth user goes last so the caller can still authenticate a retry.
+  async function erase(user) {
+    // Runs first: it needs the address the account still has.
+    const barred = await keepOut(user);
+    // Leave discovery first, so nobody can reach a half-deleted account.
+    await db.doc(`publicProfiles/${user}`).delete();
+    for (const field of ['userAUid', 'userBUid']) {
+      for (const name of ['matches', 'conversations', 'discoveryConversations', 'discoverySessions'])
+        await deleteEach(db.collection(name).where(field, '==', user));
+    }
+    await deleteEach(db.collection('interactions').where('fromUid', '==', user));
+    await deleteEach(db.collection('interactions').where('toUid', '==', user));
+    await deleteEach(db.collection('photoGuesses').where('viewerUid', '==', user));
+    await deleteEach(db.collection('photoGuesses').where('targetUid', '==', user));
+    await deleteEach(db.collection('photoChecks').where('uid', '==', user));
+    await deleteEach(db.collection('blocks').where('blockerUid', '==', user));
+    await deleteEach(db.collection('blocks').where('blockedUid', '==', user));
+    await getStorage().bucket().deleteFiles({prefix: `users/${user}/`});
+    await getStorage().bucket().file(`verifications/${user}.jpg`).delete({ignoreNotFound: true});
+    for (const name of ['preferences', 'private_profiles', 'profiles', 'swipeQuotas', 'memberships', 'wallets', 'boosts', 'activity', 'photoLimits', 'verifications', 'users'])
+      await db.recursiveDelete(db.doc(`${name}/${user}`));
+    // A restriction outlives the account; a warning does not.
+    if (!barred) await db.doc(`standing/${user}`).delete();
+    // Reports stay: they protect other members and hold no profile data.
+    try {
+      await getAuth().deleteUser(user);
+    } catch (error) {
+      if (error.code !== 'auth/user-not-found') throw error;
+    }
+  }
+
+  return {erase, callables: {
     deleteAccount: openCall({...options, timeoutSeconds: 300}, async request => {
       const user = uid(request);
       input(request.data, []);
       const signedInAt = request.auth.token.auth_time;
       if (!Number.isInteger(signedInAt) || Date.now() / 1000 - signedInAt > RECENT_LOGIN_SECONDS)
         throw new HttpsError('failed-precondition', 'recent-login-required');
-      // Runs first: it needs the address the account still has.
-      const barred = await keepOut(user);
-      // Leave discovery first, so nobody can reach a half-deleted account.
-      await db.doc(`publicProfiles/${user}`).delete();
-      for (const field of ['userAUid', 'userBUid']) {
-        for (const name of ['matches', 'conversations', 'discoveryConversations', 'discoverySessions'])
-          await deleteEach(db.collection(name).where(field, '==', user));
-      }
-      await deleteEach(db.collection('interactions').where('fromUid', '==', user));
-      await deleteEach(db.collection('interactions').where('toUid', '==', user));
-      await deleteEach(db.collection('photoGuesses').where('viewerUid', '==', user));
-      await deleteEach(db.collection('photoGuesses').where('targetUid', '==', user));
-      await deleteEach(db.collection('photoChecks').where('uid', '==', user));
-      await deleteEach(db.collection('blocks').where('blockerUid', '==', user));
-      await deleteEach(db.collection('blocks').where('blockedUid', '==', user));
-      await getStorage().bucket().deleteFiles({prefix: `users/${user}/`});
-      await getStorage().bucket().file(`verifications/${user}.jpg`).delete({ignoreNotFound: true});
-      for (const name of ['preferences', 'private_profiles', 'profiles', 'swipeQuotas', 'memberships', 'wallets', 'boosts', 'activity', 'photoLimits', 'verifications', 'users'])
-        await db.recursiveDelete(db.doc(`${name}/${user}`));
-      // A restriction outlives the account; a warning does not.
-      if (!barred) await db.doc(`standing/${user}`).delete();
-      // Reports stay: they protect other members and hold no profile data.
-      try {
-        await getAuth().deleteUser(user);
-      } catch (error) {
-        if (error.code !== 'auth/user-not-found') throw error;
-      }
+      await erase(user);
       return {deleted: true};
     }),
 
@@ -79,5 +83,5 @@ module.exports = ({options, uid, validUid, input}) => {
       });
       return {ended: true};
     }),
-  };
+  }};
 };

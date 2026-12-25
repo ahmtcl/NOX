@@ -82,7 +82,7 @@ const termsTr = <LegalSection>[
   (
     title: 'Bildirme ve engelleme',
     body:
-        'Her sohbette ve profilde kişiyi bildirebilir veya engelleyebilirsin. Kurallara uymayan hesapları uyarabilir, bir süre askıya alabilir veya kapatabiliriz. Nedenini uygulamada görürsün; yanlış olduğunu düşünürsen mağaza sayfasındaki destek adresine yazabilirsin.'
+        'Her sohbette ve profilde kişiyi bildirebilir veya engelleyebilirsin. Kurallara uymayan hesapları uyarabilir, bir süre askıya alabilir veya kapatabiliriz. Kurallara aykırı fotoğraf ve yazıları kaldırabiliriz. Nedenini uygulamada görürsün; yanlış olduğunu düşünürsen mağaza sayfasındaki destek adresine yazabilirsin.'
   ),
   (
     title: 'Güvenliğin',
@@ -110,7 +110,7 @@ const termsEn = <LegalSection>[
   (
     title: 'Reporting and blocking',
     body:
-        'You can report or block a person from every chat and profile. We may warn, suspend or close accounts that break the rules. You see the reason in the app, and if you think it is wrong you can write to the support address on the store page.'
+        'You can report or block a person from every chat and profile. We may warn, suspend or close accounts that break the rules. We may remove photos and texts that break them. You see the reason in the app, and if you think it is wrong you can write to the support address on the store page.'
   ),
   (
     title: 'Your safety',

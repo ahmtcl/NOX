@@ -183,6 +183,12 @@ and `getReport`; the messages shown are only those between the reported member a
 someone who reported them. `decideReport` writes `standing/{uid}`, logs the decision
 in `moderation` and closes only the reports that were on the screen.
 
+`members.js` lets an administrator act on any member without a report: find them,
+hide a photo, clear profile texts, give a plan or extras, or erase the account. Every
+change is logged in `moderation`. Administrators cannot restrict or erase each other
+or themselves. Erasing only keeps the address out when the account was restricted
+first. No callable shows a chat that nobody reported.
+
 While `standing/{uid}.until` lies in the future, `memberCall` in `standing.js` refuses
 every callable (only `deleteAccount` stays open), `inGoodStanding()` in
 `firestore.rules` refuses every read and write except the member's own `standing`

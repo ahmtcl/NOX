@@ -14,9 +14,11 @@ import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
 import 'package:nox/features/moderation/application/report_controller.dart';
 import 'package:nox/features/moderation/data/report_api.dart';
+import 'package:nox/features/moderation/presentation/members_page.dart';
 import 'package:nox/features/moderation/presentation/report_case_page.dart';
 import 'package:nox/features/moderation/presentation/reports_page.dart';
 import 'package:nox/features/onboarding/application/onboarding_providers.dart';
+import 'package:nox/features/premium/domain/membership.dart';
 import 'package:nox/features/profile/application/profile_completion_provider.dart';
 import 'package:nox/features/safety/domain/safety_models.dart';
 import 'package:nox/features/standing/application/standing_controller.dart';
@@ -87,27 +89,63 @@ class FakeReports implements ReportApi {
     sent.add('lift $uid');
     closed = [];
   }
+
+  var found = const [
+    FoundMember('b', name: 'Burak', age: 30, city: 'İzmir', restricted: true)
+  ];
+  ReportFailure? changeFailure;
+  void _change(String what) {
+    if (changeFailure != null) throw changeFailure!;
+    sent.add(what);
+  }
+
+  @override
+  Future<List<FoundMember>> find(String query) async {
+    if (listFailure != null) throw listFailure!;
+    sent.add('find $query');
+    return found;
+  }
+
+  @override
+  Future<void> removePhoto(String uid, String sha) async =>
+      _change('photo $uid $sha');
+  @override
+  Future<void> clearTexts(String uid) async => _change('texts $uid');
+  @override
+  Future<void> grant(String uid, Grant grant) async =>
+      _change('grant $uid ${grant.plan?.name} ${grant.days} '
+          '${grant.swipes} ${grant.specials} ${grant.boosts}');
+  @override
+  Future<void> erase(String uid) async => _change('erase $uid');
 }
 
 final _picture = img.encodePng(img.Image(width: 3, height: 4));
-ReportCase reportCase({bool exists = true, Standing? restriction}) =>
+ReportCase reportCase(
+        {bool exists = true, Standing? restriction, bool reported = true}) =>
     ReportCase(
         uid: 'b',
         name: 'Burak',
         age: 30,
         exists: exists,
-        waiting: 1,
+        waiting: reported ? 1 : 0,
+        email: 'burak@example.com',
+        plan: MembershipPlan.deluxe,
+        extras: (swipes: 5, specials: 0, boosts: 0),
         texts: const ['Kısa bir söz'],
-        photos: [_picture],
+        photos: [
+          (bytes: _picture, sha: 'one', removed: false),
+          (bytes: _picture, sha: 'two', removed: true)
+        ],
         restriction: restriction,
         reports: [
-          (
-            id: 'r1',
-            by: 0,
-            reason: ReportReason.threat,
-            details: 'Adresimi biliyor.',
-            at: DateTime(2026, 1, 2, 3, 4)
-          )
+          if (reported)
+            (
+              id: 'r1',
+              by: 0,
+              reason: ReportReason.threat,
+              details: 'Adresimi biliyor.',
+              at: DateTime(2026, 1, 2, 3, 4)
+            )
         ],
         reporters: const [
           (
@@ -264,6 +302,145 @@ void main() {
     });
   });
 
+  group('members', () {
+    Future<void> press(WidgetTester t, String text) async {
+      if (find.text(text).evaluate().isEmpty) {
+        await t.scrollUntilVisible(find.text(text), 200,
+            scrollable: find.byType(Scrollable).hitTestable().first);
+      }
+      await t.ensureVisible(find.text(text).last);
+      await t.pumpAndSettle();
+      await t.tap(find.text(text).last);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('finds a member and opens them without a report', (t) async {
+      api.shown = reportCase(reported: false);
+      final c = await app(t, FakeStanding());
+      c.read(appRouterProvider).go('/settings/members');
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'b');
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pumpAndSettle();
+      expect(api.sent, isEmpty);
+      await t.enterText(find.byType(TextField), ' bur ');
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pumpAndSettle();
+      expect(api.sent, ['find bur']);
+      expect(find.text('Hesap kısıtlı'), findsOneWidget);
+      await press(t, 'Burak, 30');
+      expect(find.text('burak@example.com'), findsOneWidget);
+      expect(find.text('Deluxe (süresiz) · Kaydırma 5'), findsOneWidget);
+      expect(find.text('Sorun yok'), findsNothing);
+      await press(t, 'İşlem yap');
+      await press(t, 'Hesabı kapat');
+      await press(t, 'Kararı uygula');
+      expect(api.sent.last, 'b close other null');
+    });
+    testWidgets('says when nobody is found, and who may search', (t) async {
+      api.found = const [];
+      await open(t, const MembersPage());
+      await t.enterText(find.byType(TextField), 'yok');
+      await t.tap(find.byIcon(Icons.search));
+      await t.pumpAndSettle();
+      expect(find.text('Üye bulunamadı'), findsOneWidget);
+      api.listFailure = const ReportFailure('accessDenied');
+      await t.tap(find.byIcon(Icons.search));
+      await t.pumpAndSettle();
+      expect(find.text('Üye bulunamadı'), findsNothing);
+      expect(find.text('Tekrar dene'), findsNothing);
+    });
+    testWidgets('removes the photo that is shown, and the texts, once asked',
+        (t) async {
+      await open(t, const ReportCasePage(uid: 'b'));
+      expect(find.text('Gizli'), findsOneWidget);
+      await press(t, 'Kaldır');
+      await press(t, 'Vazgeç');
+      expect(api.sent, isEmpty);
+      await press(t, 'Kaldır');
+      await t.tap(find.widgetWithText(FilledButton, 'Kaldır'));
+      await t.pumpAndSettle();
+      await press(t, 'Profil yazılarını sil');
+      await t.tap(find.widgetWithText(FilledButton, 'Profil yazılarını sil'));
+      await t.pumpAndSettle();
+      expect(api.sent, ['photo b one', 'texts b']);
+    });
+    testWidgets('gives a plan without an end and extras', (t) async {
+      await open(t, const ReportCasePage(uid: 'b'));
+      await press(t, 'Plan veya hak ver');
+      final give = find.widgetWithText(FilledButton, 'Ver');
+      expect(t.widget<FilledButton>(give).onPressed, isNull);
+      expect(find.text('Süresiz'), findsNothing);
+      await press(t, 'Deluxe');
+      await press(t, '1 yıl');
+      await press(t, 'Süresiz');
+      await press(t, '+1000');
+      await press(t, 'Ver');
+      expect(api.sent, ['grant b deluxe null 0 0 1000']);
+      expect(find.text('Kaydedildi.'), findsOneWidget);
+    });
+    testWidgets('a time picked for a paid plan is not sent with the free one',
+        (t) async {
+      await open(t, const ReportCasePage(uid: 'b'));
+      await press(t, 'Plan veya hak ver');
+      await press(t, 'Basic');
+      await press(t, '30 gün');
+      await press(t, 'Ücretsiz');
+      await press(t, 'Ver');
+      expect(api.sent, ['grant b free null 0 0 0']);
+    });
+    testWidgets('lifts a restriction from the member itself', (t) async {
+      api.shown = reportCase(
+          restriction:
+              const Standing(StandingStatus.closed, ReportReason.scam));
+      await open(t, const ReportCasePage(uid: 'b'));
+      await press(t, 'Kısıtlamayı kaldır');
+      await t.tap(find.widgetWithText(FilledButton, 'Kısıtlamayı kaldır'));
+      await t.pumpAndSettle();
+      expect(api.sent, ['lift b']);
+    });
+    testWidgets('erases only after a clear yes, and never an administrator',
+        (t) async {
+      final c = await app(t, FakeStanding());
+      c.read(appRouterProvider).go('/settings/reports/b');
+      await t.pumpAndSettle();
+      await press(t, 'Hesabı kalıcı sil');
+      expect(find.text('Burak, 30 silinsin mi?'), findsOneWidget);
+      expect(find.textContaining('Geri alınamaz'), findsOneWidget);
+      await press(t, 'Vazgeç');
+      expect(api.sent, isEmpty);
+      final yes = find.widgetWithText(FilledButton, 'Hesabı kalıcı sil');
+      api.changeFailure = const ReportFailure('administrator');
+      await press(t, 'Hesabı kalıcı sil');
+      await t.tap(yes);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Yönetici hesapları'), findsOneWidget);
+      expect(location(c), '/settings/reports/b');
+      api.changeFailure = null;
+      // The message lies over the end of the page until it goes away.
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      await press(t, 'Hesabı kalıcı sil');
+      await t.tap(yes);
+      await t.pumpAndSettle();
+      expect(api.sent, ['erase b']);
+      expect(location(c), '/settings/reports');
+    });
+    testWidgets('all of it fits a small screen with large text', (t) async {
+      await open(t, const ReportCasePage(uid: 'b'), scale: 2);
+      expect(t.takeException(), isNull);
+      await press(t, 'Plan veya hak ver');
+      await press(t, 'Deluxe');
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      await open(t, const MembersPage(), scale: 2);
+      await t.enterText(find.byType(TextField), 'bur');
+      await t.tap(find.byIcon(Icons.search));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  });
+
   group('administrator', () {
     testWidgets('sees who, why and how many, the dangerous ones marked',
         (t) async {
@@ -395,7 +572,13 @@ void main() {
           'exists': true,
           'waiting': 4,
           'texts': ['x'],
-          'photos': <String>[],
+          'email': 'b@example.com',
+          'plan': 'basic',
+          'planUntil': 5,
+          'extras': {'swipes': 1, 'specials': 2, 'boosts': 3},
+          'photos': [
+            {'sha': 's', 'removed': true, 'bytes': 'AQI='}
+          ],
           'restriction': {'status': 'closed', 'reason': 'scam', 'until': null},
           'reports': [
             {'id': 'r1', 'by': 0, 'reason': 'odd', 'details': null, 'at': 5}
@@ -417,6 +600,21 @@ void main() {
       expect(shown.reports.single.reason, ReportReason.other);
       expect(shown.restriction!.status, StandingStatus.closed);
       expect(shown.reporters.single.messages.single.byReported, isTrue);
+      expect((shown.plan, shown.planUntil),
+          (MembershipPlan.basic, DateTime.fromMillisecondsSinceEpoch(5)));
+      expect(shown.extras, (swipes: 1, specials: 2, boosts: 3));
+      expect(
+          (shown.photos.single.sha, shown.photos.single.removed), ('s', true));
+      expect(shown.photos.single.bytes, [1, 2]);
+      await api.grant('b', (
+        plan: MembershipPlan.deluxe,
+        days: null,
+        swipes: 0,
+        specials: 0,
+        boosts: 50
+      ));
+      expect(calls.last.$1, 'grantMember');
+      expect(calls.last.$2, {'uid': 'b', 'plan': 'deluxe', 'boosts': 50});
       await api.decide(shown, ReportAction.suspend,
           reason: ReportReason.scam, days: 30);
       expect(calls.last.$1, 'decideReport');

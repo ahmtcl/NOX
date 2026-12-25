@@ -10,6 +10,7 @@ import '../../auth/domain/auth_user.dart';
 import '../../discovery/application/discovery_controller.dart';
 import '../../discovery/domain/anonymous_alias.dart';
 import '../../match/application/match_controller.dart';
+import '../../moderation/application/photo_review_controller.dart';
 import '../../safety/application/safety_controller.dart';
 import '../../safety/domain/safety_models.dart';
 import '../../../core/localization/app_localizations.dart';
@@ -30,6 +31,7 @@ class AccountSettingsPage extends ConsumerWidget {
       }
     });
     final auth = ref.watch(authControllerProvider);
+    final reviewer = ref.watch(photoReviewerProvider).valueOrNull ?? false;
     return PersonalProfileFrame(title: 'Ayarlar', children: [
       if (auth.status == AuthStatus.authenticated) ...[
         ProfileInfoCard(
@@ -40,6 +42,12 @@ class AccountSettingsPage extends ConsumerWidget {
             value: auth.user!.emailVerified ? 'Doğrulandı' : 'Doğrulanmadı'),
         const SizedBox(height: 4),
         NoxMenu(items: [
+          if (reviewer)
+            (
+              Icons.photo_library_outlined,
+              AppLocalizations.of(context).reviewTitle,
+              () => context.push('/settings/photos')
+            ),
           for (final (icon, title, path) in const [
             (Icons.edit_outlined, 'Profilini Düzenle', '/profile/edit'),
             (

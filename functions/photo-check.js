@@ -12,7 +12,7 @@ const {photoFile, readPhoto} = require('./photo-file');
 // belongs to the exact bytes, so replacing the file asks for a new one.
 //   ok        may be shown anywhere its owner agreed to
 //   noFace    only after the mutual reveal, never to strangers
-//   review    hidden until a person decides (scripts/review-photos.js)
+//   review    hidden until a person decides (photo-review.js)
 //   rejected  hidden
 //   pending   could not be judged yet; hidden, tried again next time
 const DAILY = 40;
@@ -102,7 +102,7 @@ async function checkPhoto(url, owner) {
       const now = (await tx.get(ref)).data();
       // Someone else judged or held the same bytes meanwhile.
       if (now?.sha === content) return now.status;
-      tx.set(ref, {uid: owner, path: photoFile(url, owner).name, sha: content, print, parts: print && telling(print) ? parts(print) : [],
+      tx.set(ref, {uid: owner, url, path: photoFile(url, owner).name, sha: content, print, parts: print && telling(print) ? parts(print) : [],
         faces, ...verdict, cleared: false, checkedAt: FieldValue.serverTimestamp()});
       return verdict.status;
     });

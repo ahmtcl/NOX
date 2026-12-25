@@ -608,6 +608,60 @@ class AppLocalizations {
             ? 'Bekleyen fotoğraf henüz denetlenemedi. Profilini yeniden açtığında tekrar denenir.'
             : 'A waiting photo could not be checked yet. We try again when you reopen your profile.',
       };
+  String get reviewTitle => isTurkish ? 'Fotoğraf onayı' : 'Photo review';
+  String get reviewApprove => isTurkish ? 'Onayla' : 'Approve';
+  String get reviewReject => isTurkish ? 'Reddet' : 'Reject';
+  String get reviewLater => isTurkish ? 'Sonraya bırak' : 'Leave for later';
+  String get reviewApproved =>
+      isTurkish ? 'Fotoğraf onaylandı.' : 'Photo approved.';
+  String get reviewRejected =>
+      isTurkish ? 'Fotoğraf reddedildi.' : 'Photo rejected.';
+  String get reviewUndo => isTurkish ? 'Geri al' : 'Undo';
+  String get reviewRetry => isTurkish ? 'Tekrar dene' : 'Try again';
+  String get reviewRefresh => isTurkish ? 'Yenile' : 'Refresh';
+  String get reviewEmptyTitle =>
+      isTurkish ? 'Bekleyen fotoğraf yok' : 'No photos are waiting';
+  String get reviewEmptyBody => isTurkish
+      ? 'Emin olunamayan veya şikâyet edilen fotoğraflar burada sıraya girer.'
+      : 'Photos that are doubtful or reported line up here.';
+  String get reviewLoadFailed =>
+      isTurkish ? 'Fotoğraflar yüklenemedi' : 'The photos could not be loaded';
+  String get reviewDeniedTitle =>
+      isTurkish ? 'Bu ekranı açamazsın' : 'You cannot open this screen';
+  String get reviewDeniedBody => isTurkish
+      ? 'Fotoğrafları yalnızca yönetici inceleyebilir.'
+      : 'Only an administrator can review photos.';
+  String get reviewPhotoFailed =>
+      isTurkish ? 'Fotoğraf açılamadı.' : 'The photo could not be opened.';
+  String get reviewNoName => isTurkish ? 'İsimsiz üye' : 'Unnamed member';
+  String reviewCount(int total) => isTurkish
+      ? '$total fotoğraf bekliyor'
+      : total == 1
+          ? '1 photo is waiting'
+          : '$total photos are waiting';
+  String reviewPhotoOf(String member) =>
+      isTurkish ? 'İncelenen fotoğraf: $member' : 'Photo in review: $member';
+  String reviewReason(String reason) => switch (reason) {
+        'reported' => isTurkish ? 'Şikâyet edildi' : 'Reported by a member',
+        'duplicate' => isTurkish
+            ? 'Aynı fotoğraf başka bir hesapta da var'
+            : 'The same photo is on another account',
+        'seenBefore' => isTurkish
+            ? 'Daha önce durdurulan bir fotoğrafa benziyor'
+            : 'Looks like a photo that was held before',
+        _ => isTurkish
+            ? 'Çıplaklık içerebilir, emin olunamadı'
+            : 'May contain nudity, the check was not sure',
+      };
+  String reviewError(String code) => switch (code) {
+        'accessDenied' => reviewDeniedBody,
+        'changed' => isTurkish
+            ? 'Bu fotoğraf değişmiş ya da karara bağlanmış. Liste yenilendi.'
+            : 'This photo changed or was already decided. The list is refreshed.',
+        _ => isTurkish
+            ? 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.'
+            : 'It was not saved. Check your connection and try again.',
+      };
   String get photoSwitchTitle =>
       isTurkish ? 'İlkini Keşfet’te göster' : 'Show the first in Discover';
   String get photoSwitchBody => isTurkish

@@ -6,7 +6,7 @@ const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
 const {getStorage} = require('firebase-admin/storage');
 const sharp = require('sharp');
-const {waiting, decide} = require('../scripts/review-photos');
+const {waiting, decide} = require('../photo-review');
 const {judge} = require('../photo-check');
 const project = 'demo-nox';
 if (process.env.GCLOUD_PROJECT !== project || !process.env.FIRESTORE_EMULATOR_HOST ||
@@ -118,7 +118,7 @@ test('the same face picture under another account waits for a person', async () 
   assert.deepEqual(await own(), ['ok', 'ok']);
   const [item] = await waiting(db);
   assert.deepEqual([item.uid, item.reason], ['a', 'duplicate']);
-  await decide(db, item.id, true);
+  await decide(db, item.id, 'approve');
   assert.deepEqual(await own('a'), ['ok', 'ok']);
 });
 test('a report hides photos only when the reporter has seen them', async () => {
@@ -148,7 +148,7 @@ test('a held photo cannot come back as a new upload; a cleared one stays open', 
   await db.doc('profiles/b').update({photoUrls: [url('b', '3')]});
   assert.deepEqual(await own(), ['review']);
   await db.doc('profiles/b').update({photoUrls: [url('b', '1')]});
-  await decide(db, (await waiting(db)).find(x => x.path === 'users/b/1.jpg').id, true);
+  await decide(db, (await waiting(db)).find(x => x.path === 'users/b/1.jpg').id, 'approve');
   await report('inappropriatePhoto');
   await new Promise(r => setTimeout(r, 3000));
   assert.deepEqual(await own(), ['ok']);

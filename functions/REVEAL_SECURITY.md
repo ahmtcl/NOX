@@ -149,8 +149,13 @@ closed. A replaced file has different bytes and is judged again.
 - The same picture on another account, or one resembling a held photo, goes to `review`.
 - A report for `inappropriatePhoto` or `fakeProfile` holds the photos its sender has
   really seen. A photo a person has cleared is not held again.
-- `node scripts/review-photos.js` lists what waits, `--approve <id>` and
-  `--reject <id>` decide. Look at it regularly: held photos stay hidden until then.
+- `photo-review.js` shows what waits to administrators, in the app under Settings.
+  Look at it regularly: held photos stay hidden until then. `node scripts/set-admin.js
+  <email or uid>` gives the right, `--remove` takes it away. The server reads the
+  account on every call, so the app's menu row alone opens nothing.
+- A decision names the exact bytes that were looked at and records who made it. A
+  photo replaced meanwhile is judged on its own.
+- `node scripts/review-photos.js` does the same from a terminal.
 - Not covered: proving that the member is the person in the photo, and telling whether
   someone in a photo is under age. Vision reports neither.
 - In the Functions emulator no picture leaves the machine.

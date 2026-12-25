@@ -599,6 +599,20 @@ class AppLocalizations {
   String get discoveryError =>
       isTurkish ? 'Bir şeyler ters gitti.' : 'Something went wrong.';
   String get discoveryLoadMore => isTurkish ? 'Daha fazlasını gör' : 'See more';
+  String get windowsTitle =>
+      isTurkish ? 'Penceresini sana açanlar' : 'Windows open for you';
+  String windowsCount(int count) => isTurkish
+      ? '$count kişi sana bakıyor'
+      : '$count ${count == 1 ? 'person is' : 'people are'} looking at you';
+  String get windowsAll => isTurkish ? 'Tümü' : 'All';
+  String get windowsUnlock => isTurkish ? 'Kim onlar?' : 'Who are they?';
+  String get windowsHidden => isTurkish
+      ? 'Seni beğenen biri. Kim olduğunu Deluxe planında görebilirsin.'
+      : 'Someone likes you. See who with the Deluxe plan.';
+  String get windowsLikesYou => isTurkish ? 'Seni beğendi' : 'Likes you';
+  String get windowsLikeBack =>
+      isTurkish ? 'Benim de İlgimi Çekti' : 'I\'m interested too';
+  String get windowsProfile => isTurkish ? 'Profiline Bak' : 'See profile';
   String get discoveryIncomingTitle =>
       isTurkish ? 'Sana İlgi Var' : 'You Have Interest';
   String get incomingInterestsTitle =>

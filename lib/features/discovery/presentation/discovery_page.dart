@@ -8,7 +8,6 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_ui.dart';
-import '../../match/presentation/match_celebration.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../interest/application/interest_controller.dart';
@@ -25,6 +24,7 @@ import '../../profile/domain/user_profile.dart';
 import '../domain/common_ground.dart';
 import '../domain/member_guess.dart';
 import '../domain/public_profile.dart';
+import 'interest_answer.dart';
 import 'member_poster.dart';
 import 'public_profile_detail_page.dart';
 
@@ -158,7 +158,7 @@ class _DiscoveryContent extends ConsumerWidget {
       _advance(ref, profile.uid);
       if (result.createdMatch != null && context.mounted) {
         _retryIncoming(ref, fromUid);
-        _showMatchFeedback(context, profile);
+        showMatchCelebration(context, profile);
       }
     } else if (ref.read(interestControllerProvider).error
         case InterestFailure(code: 'swipeLimit', :final wait?)) {
@@ -201,7 +201,7 @@ class _DiscoveryContent extends ConsumerWidget {
       if (sent == true && context.mounted) {
         if (createdMatch != null) {
           _retryIncoming(ref, ref.read(authControllerProvider).user?.id);
-          _showMatchFeedback(context, profile);
+          showMatchCelebration(context, profile);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(
@@ -260,16 +260,6 @@ class _DiscoveryContent extends ConsumerWidget {
     }
     return result;
   }
-
-  void _showMatchFeedback(BuildContext context, PublicProfile other) =>
-      showDialog<void>(
-          context: context,
-          useSafeArea: false,
-          builder: (_) => MatchCelebration(
-              otherUid: other.uid,
-              name: other.nameOr(AppLocalizations.of(context).isTurkish),
-              avatar: other.avatar,
-              onViewMatches: () => context.go('/matches')));
 }
 
 class _IncomingInterestCard extends StatelessWidget {

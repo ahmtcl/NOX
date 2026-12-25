@@ -10,6 +10,9 @@ import '../application/discovery_room_controller.dart';
 import '../application/discovery_controller.dart';
 import '../domain/discovery_session.dart';
 import '../domain/discovery_session_repository.dart';
+import '../../interest/application/incoming_interests_controller.dart';
+import '../../interest/application/interest_controller.dart';
+import 'interest_windows.dart';
 
 class DiscoveryRoomPage extends ConsumerWidget {
   const DiscoveryRoomPage({super.key});
@@ -24,6 +27,8 @@ class DiscoveryRoomPage extends ConsumerWidget {
           child: RefreshIndicator(
         onRefresh: () async {
           try {
+            ref.invalidate(incomingInterestSummaryProvider(uid));
+            ref.invalidate(incomingInterestsControllerProvider);
             ref.invalidate(discoveryRoomProvider(uid));
             await ref.read(discoveryRoomProvider(uid).future);
           } catch (_) {
@@ -33,41 +38,46 @@ class DiscoveryRoomPage extends ConsumerWidget {
         child: ListView(
             padding: const EdgeInsets.only(top: 8),
             physics: const AlwaysScrollableScrollPhysics(),
-            children: sessions.when(
-              loading: () => [const Center(child: CircularProgressIndicator())],
-              error: (error, __) => [
-                NoxStatus(
-                    icon: Icons.cloud_off_rounded,
-                    title: error is DiscoverySessionFailure &&
-                            error.code == 'backendUnavailable'
-                        ? 'Oturum listeleme için güvenli sunucu bağlantısı gerekiyor.'
-                        : 'Oturumlar yüklenemedi.',
-                    actionLabel: 'Tekrar dene',
-                    onAction: () => ref.invalidate(discoveryRoomProvider(uid))),
-              ],
-              data: (items) => items.isEmpty
-                  ? [
-                      const NoxStatus(
-                          icon: Icons.forum_outlined,
-                          title: 'Henüz keşif oturumu yok.',
-                          body:
-                              'Bir eşleşmenle keşfe başladığında sohbetin burada görünür.')
-                    ]
-                  : [
-                      NoxStack(slabs: [
-                        for (final session in items)
-                          (
-                            session.status == DiscoverySessionStatus.closed
-                                ? _closedTone
-                                : noxToneOf(_other(session, uid)),
-                            _SessionCard(
-                                key: ValueKey(session.id),
-                                session: session,
-                                uid: uid)
-                          )
-                      ])
-                    ],
-            )),
+            children: [
+              const InterestWindows(),
+              ...sessions.when(
+                loading: () =>
+                    [const Center(child: CircularProgressIndicator())],
+                error: (error, __) => [
+                  NoxStatus(
+                      icon: Icons.cloud_off_rounded,
+                      title: error is DiscoverySessionFailure &&
+                              error.code == 'backendUnavailable'
+                          ? 'Oturum listeleme için güvenli sunucu bağlantısı gerekiyor.'
+                          : 'Oturumlar yüklenemedi.',
+                      actionLabel: 'Tekrar dene',
+                      onAction: () =>
+                          ref.invalidate(discoveryRoomProvider(uid))),
+                ],
+                data: (items) => items.isEmpty
+                    ? [
+                        const NoxStatus(
+                            icon: Icons.forum_outlined,
+                            title: 'Henüz keşif oturumu yok.',
+                            body:
+                                'Bir eşleşmenle keşfe başladığında sohbetin burada görünür.')
+                      ]
+                    : [
+                        NoxStack(slabs: [
+                          for (final session in items)
+                            (
+                              session.status == DiscoverySessionStatus.closed
+                                  ? _closedTone
+                                  : noxToneOf(_other(session, uid)),
+                              _SessionCard(
+                                  key: ValueKey(session.id),
+                                  session: session,
+                                  uid: uid)
+                            )
+                        ])
+                      ],
+              )
+            ]),
       )),
     ));
   }

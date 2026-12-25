@@ -9,7 +9,7 @@ import '../../auth/application/auth_controller.dart';
 import '../../interest/application/incoming_interests_controller.dart';
 import '../../interest/application/interest_controller.dart';
 import '../../interest/domain/interaction.dart';
-import '../application/discovery_controller.dart';
+import 'interest_answer.dart';
 import 'public_profile_detail_page.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 
@@ -158,31 +158,6 @@ class _FreeGate extends ConsumerWidget {
 class _InterestCard extends ConsumerWidget {
   const _InterestCard({required this.item});
   final IncomingInterest item;
-  Future<void> _likeBack(BuildContext context, WidgetRef ref) async {
-    final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final uid = ref.read(authControllerProvider).user?.id;
-    if (uid == null) return;
-    final result = await ref
-        .read(interestControllerProvider.notifier)
-        .sendWithMatch(Interaction(
-            fromUid: uid, toUid: item.profile.uid, type: InteractionType.like));
-    if (result.sent) {
-      ref
-          .read(incomingInterestsControllerProvider.notifier)
-          .remove(item.profile.uid);
-      ref
-          .read(discoveryControllerProvider.notifier)
-          .removeProfile(item.profile.uid);
-    }
-    messenger.showSnackBar(SnackBar(
-        content: Text(!result.sent
-            ? l.discoveryError
-            : result.createdMatch == null
-                ? l.incomingLikeLabel
-                : l.matchFeedbackTitle)));
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
@@ -220,7 +195,8 @@ class _InterestCard extends ConsumerWidget {
                           const SizedBox(width: 10),
                           IconButton.filled(
                               tooltip: l.discoveryLike,
-                              onPressed: () => _likeBack(context, ref),
+                              onPressed: () => answerInterest(
+                                  context, ref, p, InteractionType.like),
                               style: IconButton.styleFrom(
                                   fixedSize: const Size(56, 56),
                                   backgroundColor: noxToneOf(p.uid).ink,

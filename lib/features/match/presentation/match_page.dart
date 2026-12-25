@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_ui.dart';
 import '../../../core/localization/app_localizations.dart';
@@ -186,7 +187,8 @@ class _MatchCard extends ConsumerWidget {
         container: true,
         button: true,
         excludeSemantics: true,
-        label: l.matchesCardSemantics(name, profile.age, profile.city),
+        label:
+            '${l.matchesCardSemantics(name, profile.age, profile.city)}${profile.verified ? ' ${l.verifiedLabel}.' : ''}',
         child: InkWell(
             borderRadius: BorderRadius.circular(28),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -200,7 +202,8 @@ class _MatchCard extends ConsumerWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(name,
+                    NoxName(name,
+                        verified: profile.verified,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: NoxType.style(800,

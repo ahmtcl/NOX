@@ -136,6 +136,22 @@ holds: other photos, bio and storage paths wait for the mutual reveal.
 - `answer-ids.json` mirrors `profile_setup_catalog.dart`; `test/discovery_photo_test.dart`
   fails when they differ.
 
+## The verified mark
+
+`verification.js` gives a member a random pose, takes one selfie and lets an
+administrator compare it with the approved profile photos. The mark means only that
+the first photo is of the person who took the selfie. It proves neither a name nor
+an age.
+
+- `verified: true` is added by the server to a profile it sends. `verifications/{uid}`
+  and the selfie in Storage can be read or written by no client.
+- The decision keeps the hashes of the pictures that were compared. Another first
+  photo, or one that is held after a report, has no mark.
+- The selfie is deleted with the decision and with the account. No face data is
+  computed or stored; a person compares.
+- A pose lasts 15 minutes. The app opens the camera, but a changed app could send any
+  picture: the random pose is what makes an old one unlikely to fit.
+
 ## Every photo is checked before anyone else sees it
 
 `photo-check.js` judges the exact bytes once and keeps the verdict in `photoChecks`,

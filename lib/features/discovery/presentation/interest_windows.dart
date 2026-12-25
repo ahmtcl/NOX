@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_avatar.dart';
 import '../../../core/widgets/nox_emblem.dart';
@@ -67,7 +68,9 @@ class _InterestWindowsState extends ConsumerState<InterestWindows> {
               tone: noxToneOf(item.profile.uid),
               special: _isSpecial(item),
               name: item.profile.nameOr(l.isTurkish),
-              label: '${item.profile.nameOr(l.isTurkish)}. '
+              verified: item.profile.verified,
+              label:
+                  '${item.profile.nameOr(l.isTurkish)}. ${item.profile.verified ? '${l.verifiedLabel}. ' : ''}'
                   '${_isSpecial(item) ? l.discoverySpecialInterest : l.incomingLikeLabel}',
               onTap: () => _open(context, ref, item),
               child: NoxLiveAvatar(
@@ -141,10 +144,11 @@ class _Window extends StatelessWidget {
       required this.label,
       required this.onTap,
       required this.child,
-      this.name});
+      this.name,
+      this.verified = false});
   final int order;
   final NoxTone tone;
-  final bool special;
+  final bool special, verified;
   final String label;
   final String? name;
   final VoidCallback onTap;
@@ -201,7 +205,8 @@ class _Window extends StatelessWidget {
                                 color: tone.ink,
                                 child: name == null
                                     ? null
-                                    : Text(name!,
+                                    : NoxName(name!,
+                                        verified: verified,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: NoxType.style(800,
@@ -323,7 +328,8 @@ class _OpenWindow extends StatelessWidget {
                           text: memberPosterText(l, p),
                           live: true)),
                   const SizedBox(height: 14),
-                  Text(
+                  NoxName(
+                      verified: p.verified,
                       [
                         '${p.nameOr(l.isTurkish)}${p.age == null ? '' : ', ${p.age}'}',
                         if (p.city?.isNotEmpty == true) p.city!

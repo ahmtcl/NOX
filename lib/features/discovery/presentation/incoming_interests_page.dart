@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_ui.dart';
@@ -166,7 +167,7 @@ class _InterestCard extends ConsumerWidget {
     final special = item.interaction.type.name == 'specialInterest';
     return Semantics(
         label:
-            '$alias${p.age == null ? '' : ', ${p.age}'}${p.city == null ? '' : ', ${p.city}'}. ${special ? l.discoverySpecialInterest : l.incomingLikeLabel}${item.interaction.guessedFirst ? '. ${l.guessedYouFirst}' : ''}',
+            '$alias${p.age == null ? '' : ', ${p.age}'}${p.city == null ? '' : ', ${p.city}'}. ${p.verified ? '${l.verifiedLabel}. ' : ''}${special ? l.discoverySpecialInterest : l.incomingLikeLabel}${item.interaction.guessedFirst ? '. ${l.guessedYouFirst}' : ''}',
         child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: NoxSlab(
@@ -183,7 +184,8 @@ class _InterestCard extends ConsumerWidget {
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                Text(alias,
+                                NoxName(alias,
+                                    verified: p.verified,
                                     style: Theme.of(context)
                                         .textTheme
                                         .headlineSmall),

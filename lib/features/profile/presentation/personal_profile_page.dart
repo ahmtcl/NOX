@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/widgets/nox_ui.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
@@ -12,6 +13,9 @@ import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../discovery/domain/member_avatar.dart';
 import '../../discovery/presentation/member_poster.dart';
 import '../../premium/presentation/packs.dart';
+import '../../verification/application/verification_controller.dart';
+import '../../verification/data/verification_api.dart';
+import '../../verification/presentation/verification_page.dart';
 import '../application/personal_profile_provider.dart';
 import '../application/profile_photo_controller.dart';
 import '../domain/profile_setup_catalog.dart';
@@ -227,12 +231,12 @@ class _AnswersState extends State<_Answers> {
 }
 
 /// The member's own photos, or their figure while they have none.
-class _OwnCard extends StatelessWidget {
+class _OwnCard extends ConsumerWidget {
   const _OwnCard({required this.profile});
   final UserProfile profile;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final tone = noxToneOf(profile.uid);
     final sentence = profile.sentence?.trim() ?? '';
@@ -248,7 +252,9 @@ class _OwnCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (name.isNotEmpty)
-            Text(name,
+            NoxName(name,
+                verified: ref.watch(verificationProvider).valueOrNull?.status ==
+                    VerificationStatus.verified,
                 style: NoxType.style(800,
                     width: 112,
                     size: photos.isEmpty ? 20 : 28,
@@ -328,6 +334,10 @@ class _OwnPhotosState extends ConsumerState<_OwnPhotos> {
                       semanticLabel: '${index + 1}. fotoğrafın',
                       errorBuilder: (_, __, ___) => missing)),
           ]),
+      const Align(
+          alignment: Alignment.topLeft,
+          child:
+              Padding(padding: EdgeInsets.all(14), child: VerificationPill())),
       IgnorePointer(
           child: Align(
               alignment: Alignment.bottomCenter,

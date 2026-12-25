@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/nox_theme.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_talk.dart';
 import '../../../core/widgets/nox_ui.dart';
@@ -131,7 +132,8 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                              Text(watchMemberName(ref, otherUid),
+                              NoxName(watchMemberName(ref, otherUid),
+                                  verified: watchMemberVerified(ref, otherUid),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context)

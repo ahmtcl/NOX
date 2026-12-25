@@ -5,6 +5,7 @@ const {parse,passes} = require('./filters');
 const {planOf} = require('./membership');
 const {hasContact,showsPhoto,wants} = require('./people');
 const {checkPhoto,checkRef} = require('./photo-check');
+const {verifiedAmong} = require('./verification');
 const BOOSTED = 5;
 const options = {region:'europe-west1',maxInstances:10,enforceAppCheck:process.env.FUNCTIONS_EMULATOR !== 'true'};
 const db = () => getFirestore();
@@ -84,7 +85,8 @@ exports.getRevealedProfile=onCall(options,async r=>{
     const profile=own.data();
     if(!profile) throw new HttpsError('not-found','Profile unavailable');
     const shown={...profile,age:currentAge(profile,profile.age)};
-    return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),...publicCard(open.data(),other,profile.gender),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
+    const marked=await verifiedAmong((...refs)=>tx.getAll(...refs),[[other,profile]]);
+    return {profile:{uid:other,...Object.fromEntries(visible.filter(k=>shown[k]!==undefined).map(k=>[k,shown[k]])),...publicCard(open.data(),other,profile.gender),...(marked.has(other) ? {verified:true} : {}),photoCount:Array.isArray(profile.photoUrls) ? Math.min(profile.photoUrls.length,6) : 0}};
   });
 });
 exports.getRevealedPhoto=onCall({...options,memory:'512MiB'},async r=>{
@@ -153,17 +155,18 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
         const yes=doc=>['like','specialInterest'].includes(doc.data()?.type);
         return m?.status==='active' && m.userAUid===a && m.userBUid===b && yes(mine) && yes(theirs);
       };
-      return {profiles:found.map((f,i)=>f.blocked ? null : present(f.doc,f.profile,matched(i))).filter(Boolean),nextCursor:null};
+      const marked=await verifiedAmong((...refs)=>tx.getAll(...refs),found.filter(f=>!f.blocked).map(f=>[f.doc.id,f.profile]));
+      return {profiles:found.map((f,i)=>f.blocked ? null : {...present(f.doc,f.profile,matched(i)),...(marked.has(f.doc.id) ? {verified:true} : {})}).filter(Boolean),nextCursor:null};
     }
     const [mine,myPreferences,membership]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`),db().doc(`memberships/${user}`));
     const me={gender:mine.data()?.gender},filter=parse(r.data.filter,planOf(membership));
-    const photos=new Map();
+    const photos=new Map(),chosen=new Map();
     const suits=f=>{
       const person=present(f.doc,f.profile);
       // Adults-only discovery: legacy profiles without a verified-at-write age stay hidden.
       return f.doc.id!==user && !f.blocked && !f.answered && Number.isInteger(person.age) && person.age>=18 &&
         wants(myPreferences.data(),{gender:f.profile?.gender}) && wants(f.preferences,me) &&
-        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? (showsPhoto(f.preferences,f.profile) && photos.set(f.doc.id,f.profile.photoUrls[0]),person) : null;
+        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? (chosen.set(f.doc.id,f.profile),showsPhoto(f.preferences,f.profile) && photos.set(f.doc.id,f.profile.photoUrls[0]),person) : null;
     };
     const profiles=[],boosted=[];let last=cursor,more=true;
     if(cursor===null) {
@@ -196,6 +199,8 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
     });
     const checks=refs.length ? await tx.getAll(...refs.map(([,ref])=>ref)) : [];
     refs.forEach(([p],i)=>{if(checks[i].data()?.status==='ok') p.photo=true;});
+    const marked=await verifiedAmong((...refs)=>tx.getAll(...refs),[...boosted,...profiles].map(p=>[p.uid,chosen.get(p.uid)]));
+    for(const p of [...boosted,...profiles]) if(marked.has(p.uid)) p.verified=true;
     return {profiles:[...boosted,...profiles],nextCursor:more ? last : null};
   });
 });

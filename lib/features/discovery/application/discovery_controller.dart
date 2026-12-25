@@ -135,6 +135,10 @@ String watchMemberName(WidgetRef ref, String uid) {
   return profile.valueOrNull?.nameOr(true) ?? anonymousAlias(uid);
 }
 
+/// Whether that member's photo is verified. Not until it is known.
+bool watchMemberVerified(WidgetRef ref, String uid) =>
+    ref.watch(memberProfileProvider(uid)).valueOrNull?.verified ?? false;
+
 /// Names and figures for the member's own block list.
 final blockedMembersProvider =
     FutureProvider.autoDispose<Map<String, PublicProfile>>((ref) async {

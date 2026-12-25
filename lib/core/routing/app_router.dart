@@ -30,6 +30,8 @@ import '../../features/splash/presentation/welcome_page.dart';
 import '../../features/onboarding/application/onboarding_providers.dart';
 import '../../features/premium/presentation/premium_page.dart';
 import '../../features/moderation/presentation/photo_review_page.dart';
+import '../../features/moderation/presentation/selfie_review_page.dart';
+import '../../features/verification/presentation/verification_page.dart';
 import 'main_navigation_shell.dart';
 
 final _routerRefreshProvider = Provider<_RouterRefresh>((ref) {
@@ -159,6 +161,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/settings/photos',
           builder: (_, __) => const PhotoReviewPage()),
+      GoRoute(
+          path: '/settings/selfies',
+          builder: (_, __) => const SelfieReviewPage()),
+      GoRoute(
+          path: '/profile/verify',
+          builder: (_, __) => const VerificationPage()),
       ShellRoute(
         builder: (_, state, child) =>
             MainNavigationShell(location: state.uri.path, child: child),

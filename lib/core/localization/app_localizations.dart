@@ -608,6 +608,141 @@ class AppLocalizations {
             ? 'Bekleyen fotoğraf henüz denetlenemedi. Profilini yeniden açtığında tekrar denenir.'
             : 'A waiting photo could not be checked yet. We try again when you reopen your profile.',
       };
+  String get verifiedLabel =>
+      isTurkish ? 'Doğrulanmış profil' : 'Verified profile';
+  String get verifiedMeaning => isTurkish
+      ? 'Fotoğrafı özçekimle doğrulandı'
+      : 'Photo verified with a selfie';
+  String get verifyTitle =>
+      isTurkish ? 'Profilini doğrula' : 'Verify your profile';
+  String get verifyPrivacy => isTurkish
+      ? 'Özçekimini yalnızca ekibimizden biri görür. Karar verilince silinir.'
+      : 'Only someone on our team sees your selfie. It is deleted once a decision is made.';
+  String get verifyStart => isTurkish ? 'Başla' : 'Start';
+  String get verifyPreparing => isTurkish ? 'Hazırlanıyor…' : 'Getting ready…';
+  String get verifyPoseBody => isTurkish
+      ? 'Yüzün ve elin birlikte görünsün. Fotoğrafı 15 dakika içinde göndermelisin.'
+      : 'Keep your face and hand in the picture. Send it within 15 minutes.';
+  String get verifyShoot => isTurkish ? 'Özçekim yap' : 'Take a selfie';
+  String get verifySelfie => isTurkish ? 'Özçekim' : 'Selfie';
+  String get verifyLook =>
+      isTurkish ? 'Böyle iyi mi?' : 'Does this look right?';
+  String get verifySend => isTurkish ? 'Gönder' : 'Send';
+  String get verifySending => isTurkish ? 'Gönderiliyor…' : 'Sending…';
+  String get verifyRetake => isTurkish ? 'Yeniden çek' : 'Take another';
+  String get selfieReviewTitle =>
+      isTurkish ? 'Profil doğrulama' : 'Profile verification';
+  String get selfieProfile => isTurkish ? 'Profil fotoğrafı' : 'Profile photo';
+  String get selfieNoPhotos => isTurkish
+      ? 'Karşılaştırılacak onaylı fotoğraf yok.'
+      : 'There is no approved photo to compare.';
+  String get selfieQuestion => isTurkish
+      ? 'Hareket doğru mu ve her fotoğrafta özçekimdeki kişi var mı?'
+      : 'Is the pose right, and is the person in the selfie in every photo?';
+  String get selfieApproveTitle =>
+      isTurkish ? 'İşaret verilsin mi?' : 'Give the mark?';
+  String get selfieApproveBody => isTurkish
+      ? 'Bu üyenin adının yanında doğrulama işareti görünür. Özçekim silinir, bu yüzden karar geri alınamaz.'
+      : 'The verified mark appears next to this member’s name. The selfie is deleted, so this cannot be undone.';
+  String get selfieGive => isTurkish ? 'İşareti ver' : 'Give the mark';
+  String get selfieRejectTitle =>
+      isTurkish ? 'Neden reddediyorsun?' : 'Why are you turning it down?';
+  String get selfieApproved =>
+      isTurkish ? 'İşaret verildi.' : 'The mark was given.';
+  String get selfieRejected =>
+      isTurkish ? 'Doğrulama reddedildi.' : 'Verification turned down.';
+  String get selfieEmptyTitle =>
+      isTurkish ? 'Bekleyen doğrulama yok' : 'No verifications are waiting';
+  String get selfieEmptyBody => isTurkish
+      ? 'Profilini doğrulamak isteyen üyelerin özçekimleri burada sıraya girer.'
+      : 'Selfies from members who want to verify their profile line up here.';
+  String verifyPose(int fingers, String place) {
+    final where = switch (place) {
+      'cheek' => isTurkish ? 'yanağının yanında' : 'next to your cheek',
+      'chin' => isTurkish ? 'çenenin altında' : 'under your chin',
+      _ => isTurkish ? 'başının üstünde' : 'above your head',
+    };
+    return isTurkish
+        ? 'Elini $where tut ve parmaklarınla $fingers göster.'
+        : 'Hold your hand $where and show $fingers with your fingers.';
+  }
+
+  String verifyPill(String status) => switch (status) {
+        'waiting' => isTurkish ? 'Doğrulama inceleniyor' : 'In review',
+        'rejected' => isTurkish ? 'Tekrar doğrula' : 'Verify again',
+        'changed' => isTurkish ? 'İşaretini yenile' : 'Renew your mark',
+        _ => verifyTitle,
+      };
+  String verifyHeadline(String status) => switch (status) {
+        'waiting' => isTurkish ? 'Özçekimin bizde' : 'We have your selfie',
+        'verified' => isTurkish ? 'Doğrulandın' : 'You are verified',
+        'rejected' => isTurkish ? 'Bu sefer olmadı' : 'Not this time',
+        'changed' => isTurkish ? 'İşaretini yenile' : 'Renew your mark',
+        _ => isTurkish ? 'Gerçek olduğunu göster' : 'Show that you are real',
+      };
+  String verifyBody(String status) => switch (status) {
+        'waiting' => isTurkish
+            ? 'Fotoğraflarınla karşılaştırıyoruz. Sonucu profilinde görürsün.'
+            : 'We are comparing it with your photos. You will see the result in your profile.',
+        'verified' => isTurkish
+            ? 'İşaret, ilk fotoğrafının gerçekten sen olduğunu gösterir. İlk fotoğrafını değiştirirsen yeniden doğrulaman gerekir.'
+            : 'The mark shows that your first photo is really you. If you change your first photo, you need to verify again.',
+        'changed' => isTurkish
+            ? 'İşaret ilk fotoğrafına bağlı ve o değişti. Yeni bir özçekimle geri alabilirsin.'
+            : 'The mark belongs to your first photo, and that one changed. A new selfie brings it back.',
+        _ => isTurkish
+            ? 'Senden bir hareket isteyeceğiz. O hareketle özçekim yaparsın, biz de fotoğraflarınla karşılaştırırız. Uygun bulursak adının yanında bu işaret görünür.'
+            : 'We ask for a pose, you take a selfie doing it, and we compare it with your photos. If they match, this mark appears next to your name.',
+      };
+  String verifyRejected(String reason) => switch (reason) {
+        'different' => isTurkish
+            ? 'Özçekimindeki kişiyi bütün profil fotoğraflarında göremedik. Sana ait olmayanları değiştirip tekrar deneyebilirsin.'
+            : 'We could not find the person in your selfie in every profile photo. Replace the ones that are not of you and try again.',
+        'pose' => isTurkish
+            ? 'Özçekimin istenen hareketi göstermiyordu. Yeni bir hareketle tekrar deneyebilirsin.'
+            : 'Your selfie did not show the pose we asked for. Try again with a new one.',
+        _ => isTurkish
+            ? 'Yüzün net görünmüyordu. Aydınlık bir yerde tekrar deneyebilirsin.'
+            : 'Your face was not clear. Try again somewhere bright.',
+      };
+  String verifyError(String code) => switch (code) {
+        'photo' => isTurkish
+            ? 'Önce ilk sıraya yüzünün göründüğü, onaylanmış bir fotoğraf koymalısın.'
+            : 'First you need an approved first photo that shows your face.',
+        'face' => isTurkish
+            ? 'Fotoğrafta tek ve net bir yüz bulamadık. Tekrar çek.'
+            : 'We could not find one clear face. Take another picture.',
+        'expired' => isTurkish
+            ? 'Süre doldu. Yeniden başla, sana yeni bir hareket verelim.'
+            : 'Time ran out. Start again for a new pose.',
+        'limit' => isTurkish
+            ? 'Bugün çok fazla denedin. Yarın tekrar deneyebilirsin.'
+            : 'Too many tries today. You can try again tomorrow.',
+        'camera' => isTurkish
+            ? 'Kamera açılamadı. Telefon ayarlarından izin verip tekrar dene.'
+            : 'The camera did not open. Allow it in your phone settings and try again.',
+        'waiting' => isTurkish
+            ? 'Bir özçekimin zaten inceleniyor.'
+            : 'One of your selfies is already in review.',
+        'verified' => isTurkish
+            ? 'Profilin zaten doğrulanmış.'
+            : 'You are already verified.',
+        _ => isTurkish
+            ? 'Olmadı. İnternetini kontrol edip tekrar dene.'
+            : 'That did not work. Check your connection and try again.',
+      };
+  String selfieCount(int total) => isTurkish
+      ? '$total doğrulama bekliyor'
+      : total == 1
+          ? '1 verification is waiting'
+          : '$total verifications are waiting';
+  String selfieExpected(String pose) =>
+      isTurkish ? 'İstenen hareket: $pose' : 'The pose we asked for: $pose';
+  String selfieReason(String reason) => switch (reason) {
+        'different' => isTurkish ? 'Aynı kişi değil' : 'Not the same person',
+        'pose' => isTurkish ? 'Hareket yanlış' : 'The pose is wrong',
+        _ => isTurkish ? 'Yüz net değil' : 'The face is not clear',
+      };
   String get reviewTitle => isTurkish ? 'Fotoğraf onayı' : 'Photo review';
   String get reviewApprove => isTurkish ? 'Onayla' : 'Approve';
   String get reviewReject => isTurkish ? 'Reddet' : 'Reject';

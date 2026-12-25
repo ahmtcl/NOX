@@ -21,7 +21,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Nerede saklanıyor',
     body:
-        'Bilgilerin, bizim adımıza veri işleyen Google Firebase altyapısında saklanır. Sunucular yaşadığın ülkenin dışında olabilir. Fotoğraf yüklerken konum bilgisi fotoğraftan silinir. Her fotoğraf, başkasına gösterilmeden önce Google Cloud Vision ile çıplaklık ve şiddet için, bir de içinde yüz olup olmadığına bakmak için otomatik olarak denetlenir. Bu denetim yüzünden kim olduğunu belirlemez. Aynı fotoğrafın başka bir hesapta kullanıldığını anlamak için fotoğrafın kısa bir özetini saklarız. Şüpheli ya da şikâyet edilen fotoğrafa ekibimizden biri bakabilir.'
+        'Bilgilerin, bizim adımıza veri işleyen Google Firebase altyapısında saklanır. Sunucular yaşadığın ülkenin dışında olabilir. Fotoğraf yüklerken konum bilgisi fotoğraftan silinir. Her fotoğraf, başkasına gösterilmeden önce Google Cloud Vision ile çıplaklık ve şiddet için, bir de içinde yüz olup olmadığına bakmak için otomatik olarak denetlenir. Bu denetim yüzünden kim olduğunu belirlemez. Aynı fotoğrafın başka bir hesapta kullanıldığını anlamak için fotoğrafın kısa bir özetini saklarız. Şüpheli ya da şikâyet edilen fotoğrafa ekibimizden biri bakabilir. Profilini doğrulamak istersen bir özçekim istenir. Bu fotoğraf da aynı otomatik denetimden geçer, sonra ekibimizden biri onu profil fotoğraflarınla karşılaştırır. Özçekimin kimseye gösterilmez ve karar verilince silinir. Yüzünden bir şablon ya da kimlik bilgisi çıkarmayız.'
   ),
   (
     title: 'Silme ve haklar',
@@ -54,7 +54,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Where it is stored',
     body:
-        'Your data is stored on Google Firebase, which processes it on our behalf. Servers may be outside your country. Location data is removed from photos when you upload them. Before anyone else sees a photo, Google Cloud Vision checks it automatically for nudity and violence and for whether it contains a face. This check does not identify you from your face. We keep a short fingerprint of each photo to notice the same picture on another account. Someone on our team may look at a photo that is doubtful or reported.'
+        'Your data is stored on Google Firebase, which processes it on our behalf. Servers may be outside your country. Location data is removed from photos when you upload them. Before anyone else sees a photo, Google Cloud Vision checks it automatically for nudity and violence and for whether it contains a face. This check does not identify you from your face. We keep a short fingerprint of each photo to notice the same picture on another account. Someone on our team may look at a photo that is doubtful or reported. If you choose to verify your profile, we ask for a selfie. It goes through the same automatic check, then someone on our team compares it with your profile photos. Your selfie is shown to no other member and is deleted once a decision is made. We do not derive a face template or identity from it.'
   ),
   (
     title: 'Deletion and rights',
@@ -87,7 +87,7 @@ const termsTr = <LegalSection>[
   (
     title: 'Güvenliğin',
     body:
-        'Kullanıcıların kimliğini veya geçmişini doğrulamıyoruz. İlk buluşmada herkese açık bir yer seç, bir yakınına haber ver ve kimseye para gönderme. Tehlikedeysen önce acil yardım hattını ara.'
+        'Kullanıcıların kimliğini veya geçmişini doğrulamıyoruz. Doğrulama işareti yalnızca ilk profil fotoğrafının özçekimdeki kişiye benzediğini gösterir; adını, yaşını ya da niyetini doğrulamaz. İlk buluşmada herkese açık bir yer seç, bir yakınına haber ver ve kimseye para gönderme. Tehlikedeysen önce acil yardım hattını ara.'
   ),
   (
     title: 'Hizmet ve sorumluluk',
@@ -115,7 +115,7 @@ const termsEn = <LegalSection>[
   (
     title: 'Your safety',
     body:
-        'We do not verify members’ identity or background. Meet in a public place first, tell someone you trust, and never send money. In danger, call emergency services first.'
+        'We do not verify members’ identity or background. The verified mark only shows that the first profile photo looks like the person in a selfie; it does not confirm a name, an age or intentions. Meet in a public place first, tell someone you trust, and never send money. In danger, call emergency services first.'
   ),
   (
     title: 'Service and liability',

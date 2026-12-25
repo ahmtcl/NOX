@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/nox_emblem.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/widgets/nox_talk.dart';
 import '../application/chat_controller.dart';
 import '../domain/chat_repository.dart';
@@ -62,8 +63,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         child: Scaffold(
       appBar: AppBar(
         leading: const BackButton(),
-        title: Text(watchMemberName(ref, session.otherUid),
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: NoxName(watchMemberName(ref, session.otherUid),
+            verified: watchMemberVerified(ref, session.otherUid),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis),
         actions: [
           MemberSafetyActions(otherUid: session.otherUid, canEndMatch: true)
         ],

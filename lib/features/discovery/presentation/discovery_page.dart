@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_ui.dart';
@@ -817,6 +818,7 @@ class _PersonCard extends StatelessWidget {
         container: true,
         button: true,
         label: '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
+              if (profile.verified) l.verifiedLabel,
               if (profile.boosted) l.discoveryBoosted,
               if (common > 0) l.discoveryCommonGround(common)
             ])}',
@@ -847,8 +849,9 @@ class _PersonCard extends StatelessWidget {
                           spacing: 12,
                           runSpacing: 4,
                           children: [
-                            Text(
+                            NoxName(
                                 '$alias${profile.age == null ? '' : ', ${profile.age}'}',
+                                verified: profile.verified,
                                 style: NoxType.style(800,
                                     width: 112,
                                     size: 20,
@@ -1002,8 +1005,9 @@ class _PhotoCardState extends ConsumerState<_PhotoCard> {
                         overflow: TextOverflow.ellipsis,
                         style: NoxType.display(28, color: Colors.white)),
                     const SizedBox(height: 10),
-                    Text(
+                    NoxName(
                         '$alias${profile.age == null ? '' : ', ${profile.age}'}',
+                        verified: profile.verified,
                         style: NoxType.style(800,
                             width: 112,
                             size: 20,
@@ -1034,6 +1038,7 @@ class _PhotoCardState extends ConsumerState<_PhotoCard> {
                               '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
                                 if (photo != null)
                                   l.photoState(photo.clarity.name),
+                                if (profile.verified) l.verifiedLabel,
                                 if (profile.boosted) l.discoveryBoosted,
                                 if (common > 0) l.discoveryCommonGround(common)
                               ])}',

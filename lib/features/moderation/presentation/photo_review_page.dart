@@ -6,6 +6,7 @@ import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_ui.dart';
 import '../application/photo_review_controller.dart';
 import '../data/photo_review_api.dart';
+import 'review_widgets.dart';
 
 /// Held photos, one after another, for administrators.
 class PhotoReviewPage extends ConsumerStatefulWidget {
@@ -76,16 +77,11 @@ class _PhotoReviewPageState extends ConsumerState<PhotoReviewPage> {
       body = const Center(child: CircularProgressIndicator());
     } else if (queue.hasError) {
       final error = queue.error;
-      final denied =
-          error is PhotoReviewFailure && error.code == 'accessDenied';
-      body = _Status(NoxStatus(
-          icon: denied ? Icons.lock_outline : Icons.cloud_off_outlined,
-          title: denied ? l.reviewDeniedTitle : l.reviewLoadFailed,
-          body: denied ? l.reviewDeniedBody : null,
-          actionLabel: denied ? null : l.reviewRetry,
-          onAction: denied ? null : reload));
+      body = ReviewStatus.failed(
+          denied: error is PhotoReviewFailure && error.code == 'accessDenied',
+          onRetry: reload);
     } else if (item == null) {
-      body = _Status(NoxStatus(
+      body = ReviewStatus(NoxStatus(
           icon: Icons.check_rounded,
           title: l.reviewEmptyTitle,
           body: l.reviewEmptyBody,
@@ -100,10 +96,13 @@ class _PhotoReviewPageState extends ConsumerState<PhotoReviewPage> {
           onRetry: () => ref.invalidate(reviewedPhotoProvider(item.id)));
       // Nothing can be decided about a picture that is not on screen.
       final shown = photo.isLoading ? null : photo.valueOrNull;
-      actions = _Actions(
-          onDecide: _busy || shown == null
+      actions = ReviewActions(
+          onReject: _busy || shown == null
               ? null
-              : (approve) => _decide(item, shown.sha, approve),
+              : () => _decide(item, shown.sha, false),
+          onApprove: _busy || shown == null
+              ? null
+              : () => _decide(item, shown.sha, true),
           onLater: _busy || queue.requireValue.items.length < 2
               ? null
               : ref.read(photoQueueProvider.notifier).later);
@@ -118,15 +117,6 @@ class _PhotoReviewPageState extends ConsumerState<PhotoReviewPage> {
                     constraints: const BoxConstraints(maxWidth: 440),
                     child: body))));
   }
-}
-
-class _Status extends StatelessWidget {
-  const _Status(this.child);
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      Center(child: SingleChildScrollView(child: child));
 }
 
 class _Waiting extends StatelessWidget {
@@ -176,54 +166,6 @@ class _Waiting extends StatelessWidget {
   }
 }
 
-class _Actions extends StatelessWidget {
-  const _Actions({required this.onDecide, required this.onLater});
-  final void Function(bool approve)? onDecide;
-  final VoidCallback? onLater;
-
-  // Large text shrinks to one line instead of breaking the word.
-  static Widget _label(String text) =>
-      FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1));
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final decide = onDecide;
-    return ColoredBox(
-        color: NoxPalette.ground,
-        child: SafeArea(
-            top: false,
-            child: Center(
-                heightFactor: 1,
-                child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                        child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(spacing: 10, children: [
-                                Expanded(
-                                    child: OutlinedButton(
-                                        onPressed: decide == null
-                                            ? null
-                                            : () => decide(false),
-                                        child: _label(l.reviewReject))),
-                                Expanded(
-                                    child: FilledButton(
-                                        onPressed: decide == null
-                                            ? null
-                                            : () => decide(true),
-                                        child: _label(l.reviewApprove))),
-                              ]),
-                              TextButton(
-                                  onPressed: onLater,
-                                  child: Text(l.reviewLater)),
-                            ]))))));
-  }
-}
-
 class _Picture extends StatelessWidget {
   const _Picture(
       {required this.photo, required this.label, required this.onRetry});
@@ -249,31 +191,9 @@ class _Picture extends StatelessWidget {
             : photo.isLoading || bytes == null
                 ? const Center(child: CircularProgressIndicator())
                 : InkWell(
-                    onTap: () => showDialog<void>(
-                        context: context,
-                        builder: (_) =>
-                            _Zoom(photo: photo.value!, label: label)),
+                    onTap: () => PhotoZoom.open(context, bytes, label),
                     // Whole, never cropped: the edges are part of the decision.
                     child: Image.memory(bytes,
                         fit: BoxFit.contain, semanticLabel: label)));
   }
-}
-
-class _Zoom extends StatelessWidget {
-  const _Zoom({required this.photo, required this.label});
-  final ReviewedPhoto photo;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Dialog.fullscreen(
-      backgroundColor: NoxPalette.ground,
-      child: SafeArea(
-          child: Stack(children: [
-        Positioned.fill(
-            child: InteractiveViewer(
-                maxScale: 6,
-                child: Image.memory(photo.bytes,
-                    fit: BoxFit.contain, semanticLabel: label))),
-        const Align(alignment: Alignment.topRight, child: CloseButton()),
-      ])));
 }

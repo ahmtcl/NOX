@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_ui.dart';
@@ -86,7 +87,8 @@ class PublicProfileDetailPage extends ConsumerWidget {
                                         avatar: profile.avatar,
                                         text: memberPosterText(l, profile))),
                                 const SizedBox(height: 18),
-                                Text(profile.nameOr(l.isTurkish),
+                                NoxName(profile.nameOr(l.isTurkish),
+                                    verified: profile.verified,
                                     style:
                                         Theme.of(context).textTheme.titleLarge),
                                 if (profile.age != null ||
@@ -96,6 +98,7 @@ class PublicProfileDetailPage extends ConsumerWidget {
                                     if (profile.city?.isNotEmpty == true)
                                       profile.city!
                                   ].join(' · ')),
+                                if (profile.verified) Text(l.verifiedMeaning),
                               ]))),
               const SizedBox(height: 12),
               NoxCard(

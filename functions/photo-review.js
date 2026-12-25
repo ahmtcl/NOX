@@ -44,7 +44,7 @@ async function decide(db, id, decision, {sha, by} = {}) {
 }
 
 module.exports = {
-  waiting, decide,
+  administrator, waiting, decide,
   callables: ({options, uid, input}) => {
     const validId = id => { if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id)) throw new HttpsError('invalid-argument', 'Invalid photo'); };
     return {

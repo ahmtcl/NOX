@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/nox_verified.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_poster.dart';
@@ -229,7 +230,9 @@ class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
                                                     fit: BoxFit.scaleDown,
                                                     alignment:
                                                         Alignment.centerLeft,
-                                                    child: Text(name,
+                                                    child: NoxName(name,
+                                                        verified:
+                                                            profile.verified,
                                                         style: NoxType.display(
                                                             68,
                                                             width: 80,

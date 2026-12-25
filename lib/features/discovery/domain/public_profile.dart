@@ -28,6 +28,7 @@ class PublicProfile {
       this.discoveryEnabled = true,
       this.boosted = false,
       this.photo = false,
+      this.verified = false,
       this.updatedAt});
   final String uid;
 
@@ -63,6 +64,10 @@ class PublicProfile {
 
   /// Whether this member lets strangers guess their way to one photo.
   final bool photo;
+
+  /// Set by the server while the first photo is one that was compared with a
+  /// selfie of this member.
+  final bool verified;
   final DateTime? updatedAt;
   factory PublicProfile.fromPrivateProfile(UserProfile profile,
           {bool discoveryEnabled = true}) =>
@@ -131,6 +136,7 @@ class PublicProfile {
           discoveryEnabled: data['discoveryEnabled'] as bool? ?? false,
           boosted: data['boosted'] == true,
           photo: data['photo'] == true,
+          verified: data['verified'] == true,
           updatedAt: data['updatedAt'] is Timestamp
               ? (data['updatedAt'] as Timestamp).toDate()
               : null);

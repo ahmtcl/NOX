@@ -42,12 +42,18 @@ class AccountSettingsPage extends ConsumerWidget {
             value: auth.user!.emailVerified ? 'Doğrulandı' : 'Doğrulanmadı'),
         const SizedBox(height: 4),
         NoxMenu(items: [
-          if (reviewer)
+          if (reviewer) ...[
             (
               Icons.photo_library_outlined,
               AppLocalizations.of(context).reviewTitle,
               () => context.push('/settings/photos')
             ),
+            (
+              Icons.how_to_reg_outlined,
+              AppLocalizations.of(context).selfieReviewTitle,
+              () => context.push('/settings/selfies')
+            ),
+          ],
           for (final (icon, title, path) in const [
             (Icons.edit_outlined, 'Profilini Düzenle', '/profile/edit'),
             (

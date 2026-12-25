@@ -115,7 +115,7 @@ async function checkPhoto(url, owner) {
 }
 
 module.exports = {
-  checkPhoto, checkRef, judge,
+  annotate, checkPhoto, checkRef, judge, withinDay,
   callables: ({options, uid, input}) => ({
     // How the caller's own photos were judged, in profile order.
     getPhotoChecks: onCall({...options, memory: '512MiB', timeoutSeconds: 60}, async request => {

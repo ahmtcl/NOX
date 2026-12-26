@@ -1,6 +1,7 @@
 'use strict';
 const {test, before, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
@@ -31,7 +32,7 @@ before(async () => {
       body: JSON.stringify({email: 'a@test.invalid', password: 'EmulatorPass123!', returnSecureToken: true})})).json()).idToken;
 });
 beforeEach(async () => {
-  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
+  await wipe();
   await person('a', 30, 'Kadıköy / İSTANBUL', {}, {lifeGoals: ['growth', 'love'], musicPreferences: ['jazz']});
   await person('ankara', 45, 'Ankara', {lifeGoals: ['growth', 'love'], musicPreferences: ['jazz']});
   await person('bursa', 24, 'bursa', {freeTimePreferences: ['book']}, {photoUrls: ['x']});

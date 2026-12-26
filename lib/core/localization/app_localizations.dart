@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../../features/interest/domain/interaction.dart';
+import '../../features/discovery/domain/discovery_session.dart';
+import '../../features/inbox/data/inbox_repository.dart';
 import '../../features/moderation/data/report_api.dart';
 import '../../features/premium/domain/membership.dart';
 import '../../features/safety/domain/safety_models.dart';
@@ -956,6 +958,50 @@ class AppLocalizations {
     String two(int n) => '$n'.padLeft(2, '0');
     final t = at.toLocal();
     return '${two(t.day)}.${two(t.month)}.${t.year} ${two(t.hour)}:${two(t.minute)}';
+  }
+
+  /// The hour for today, the day before that.
+  String shortTime(DateTime at, {DateTime? now}) {
+    final full = dateTime(at), today = dateTime(now ?? DateTime.now());
+    return full.substring(0, 10) == today.substring(0, 10)
+        ? full.substring(11)
+        : full.substring(0, 5);
+  }
+
+  String unreadChats(int n) => isTurkish
+      ? '$n sohbette yenilik var'
+      : '$n ${n == 1 ? 'chat has' : 'chats have'} news';
+  String unreadNews(int n) => isTurkish ? '$n yeni' : '$n new';
+  String get chatTurn => isTurkish ? 'Sıra sende' : 'Your turn';
+  String get chatWaiting => isTurkish ? 'Sıra onda' : 'Their turn';
+  String chatLine(InboxEntry entry) {
+    final text = entry.text;
+    if (text != null) {
+      return entry.mine ? '${isTurkish ? 'Sen' : 'You'}: $text' : text;
+    }
+    if (entry.status == DiscoverySessionStatus.revealed) {
+      return isTurkish
+          ? 'Fotoğraflarınız artık birbirinize açık.'
+          : 'You can see each other’s photos now.';
+    }
+    if (entry.status == DiscoverySessionStatus.hiddenChat) {
+      return isTurkish
+          ? 'Gizli sohbetiniz açıldı. İlk sözü sen söyle.'
+          : 'Your hidden chat is open. Say the first word.';
+    }
+    if (entry.opened) {
+      return isTurkish
+          ? 'Cevaplarınız açıldı. Gel, birlikte bak.'
+          : 'Both answers are open. Come and see.';
+    }
+    if (!entry.turn) {
+      return isTurkish
+          ? 'Cevabını verdin, onunkini bekliyorsun.'
+          : 'You answered and wait for theirs.';
+    }
+    return isTurkish
+        ? 'Bu soruya senin cevabın bekleniyor.'
+        : 'This question waits for your answer.';
   }
 
   String get membersTitle => isTurkish ? 'Üyeler' : 'Members';

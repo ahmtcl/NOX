@@ -18,6 +18,8 @@ import '../../discovery/domain/public_profile.dart';
 import '../../discovery/presentation/public_profile_detail_page.dart';
 import '../../discovery/application/three_questions_controller.dart';
 import '../../discovery/application/discovery_room_controller.dart';
+import '../../inbox/application/inbox_controller.dart';
+import '../../inbox/presentation/unread_mark.dart';
 import '../application/match_controller.dart';
 import '../domain/match.dart';
 
@@ -256,7 +258,8 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
     final key = matchIdentityKey(
         widget.match.userAUid, widget.match.userBUid, widget.currentUid);
     final session = ref.watch(revealSessionProvider(key));
-    return FilledButton(
+    final unread = ref.watch(inboxEntryProvider(key.sessionId))?.unread ?? 0;
+    final button = FilledButton(
         style: FilledButton.styleFrom(
             minimumSize: const Size(64, 48),
             padding: const EdgeInsets.symmetric(horizontal: 18)),
@@ -294,6 +297,16 @@ class _DiscoveryActionState extends ConsumerState<_DiscoveryAction> {
                 ? '…'
                 : _label(session.hasError ? null : session.valueOrNull?.status),
             textAlign: TextAlign.center));
+    if (unread == 0) return button;
+    return Semantics(
+        hint: AppLocalizations.of(context).unreadNews(unread),
+        child: Stack(clipBehavior: Clip.none, children: [
+          button,
+          Positioned(
+              top: -4,
+              right: -4,
+              child: ExcludeSemantics(child: UnreadMark(unread))),
+        ]));
   }
 }
 

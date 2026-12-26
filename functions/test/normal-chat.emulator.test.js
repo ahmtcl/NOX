@@ -1,6 +1,7 @@
 'use strict';
 const {test, before, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const adminApp = require('firebase-admin/app');
 const {getFirestore: adminFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth: adminAuth} = require('firebase-admin/auth');
@@ -96,8 +97,7 @@ beforeEach(async () => {
     client.db = getFirestore(client.app);
     connectFirestoreEmulator(client.db, host, Number(port));
   }
-  const r = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
-  assert.equal(r.status, 200);
+  await wipe();
   await db.doc('serverSecurity/normalChat').set({canonicalBlocksReady: true});
   for (const uid of ['a', 'b', 'x']) await db.doc(`publicProfiles/${uid}`).set({uid, discoveryEnabled: true, age: 30});
   // The open chat exists only after the mutual reveal.

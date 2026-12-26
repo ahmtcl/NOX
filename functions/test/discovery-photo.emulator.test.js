@@ -1,6 +1,7 @@
 'use strict';
 const {test, before, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
@@ -43,7 +44,7 @@ before(async () => {
   await getStorage(admin).bucket().file('users/b/photo.jpg').save(original, {metadata: {contentType: 'image/jpeg'}});
 });
 beforeEach(async () => {
-  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
+  await wipe();
   await db.doc('serverSecurity/normalChat').set({canonicalBlocksReady: true});
   const birthDate = Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1)));
   await db.doc('profiles/a').set({uid: 'a', gender: 'man', birthDate});

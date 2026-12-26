@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/domain/auth_user.dart';
+import '../../features/inbox/application/inbox_controller.dart';
+import '../../features/inbox/presentation/unread_mark.dart';
+import '../localization/app_localizations.dart';
 import '../theme/nox_theme.dart';
 
 const mainTabPaths = [
@@ -28,6 +31,8 @@ class MainNavigationShell extends ConsumerWidget {
           body: Center(child: CircularProgressIndicator()));
     }
     final selected = mainTabPaths.indexOf(location);
+    final unread = ref.watch(unreadChatsProvider);
+    int news(int tab) => mainTabPaths[tab] == '/discovery/room' ? unread : 0;
     const labels = [
       'Keşfet',
       'Sohbet Odası',
@@ -75,7 +80,9 @@ class MainNavigationShell extends ConsumerWidget {
                                         // Long names get room for full size.
                                         flex: labels[i].length < 10 ? 5 : 6,
                                         child: Semantics(
-                                            label: labels[i],
+                                            label: news(i) == 0
+                                                ? labels[i]
+                                                : '${labels[i]}, ${AppLocalizations.of(context).unreadChats(news(i))}',
                                             selected: i == selected,
                                             button: true,
                                             child: InkWell(
@@ -96,13 +103,25 @@ class MainNavigationShell extends ConsumerWidget {
                                                                 MainAxisSize
                                                                     .min,
                                                             children: [
-                                                          _TabIcon(
-                                                              i == selected
-                                                                  ? activeIcons[
-                                                                      i]
-                                                                  : icons[i],
-                                                              active: i ==
-                                                                  selected),
+                                                          Stack(
+                                                              clipBehavior:
+                                                                  Clip.none,
+                                                              children: [
+                                                                _TabIcon(
+                                                                    i == selected
+                                                                        ? activeIcons[
+                                                                            i]
+                                                                        : icons[
+                                                                            i],
+                                                                    active: i ==
+                                                                        selected),
+                                                                Positioned(
+                                                                    top: -4,
+                                                                    right: 0,
+                                                                    child: UnreadMark(
+                                                                        news(
+                                                                            i))),
+                                                              ]),
                                                           const SizedBox(
                                                               height: 4),
                                                           FittedBox(

@@ -32,6 +32,7 @@ import '../../features/premium/presentation/premium_page.dart';
 import '../../features/moderation/presentation/photo_review_page.dart';
 import '../../features/moderation/presentation/selfie_review_page.dart';
 import '../../features/moderation/presentation/report_case_page.dart';
+import '../../features/inbox/presentation/mark_seen.dart';
 import '../../features/moderation/presentation/members_page.dart';
 import '../../features/moderation/presentation/reports_page.dart';
 import '../../features/standing/application/standing_controller.dart';
@@ -127,22 +128,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', builder: (context, state) => const SplashPage()),
       GoRoute(
           path: '/discovery/sessions/:sessionId/reveal',
-          builder: (_, state) => PhotoRevealPage(
+          builder: (_, state) => MarkSeen(
               sessionId: state.pathParameters['sessionId']!,
-              userAUid: state.uri.queryParameters['userA'] ?? '',
-              userBUid: state.uri.queryParameters['userB'] ?? '')),
+              child: PhotoRevealPage(
+                  sessionId: state.pathParameters['sessionId']!,
+                  userAUid: state.uri.queryParameters['userA'] ?? '',
+                  userBUid: state.uri.queryParameters['userB'] ?? ''))),
       GoRoute(
           path: '/discovery/sessions/:sessionId/hidden-chat',
-          builder: (_, state) => HiddenChatPage(
+          builder: (_, state) => MarkSeen(
               sessionId: state.pathParameters['sessionId']!,
-              userAUid: state.uri.queryParameters['userA'] ?? '',
-              userBUid: state.uri.queryParameters['userB'] ?? '')),
+              child: HiddenChatPage(
+                  sessionId: state.pathParameters['sessionId']!,
+                  userAUid: state.uri.queryParameters['userA'] ?? '',
+                  userBUid: state.uri.queryParameters['userB'] ?? ''))),
       GoRoute(
           path: '/discovery/sessions/:sessionId/questions',
-          builder: (_, state) => ThreeQuestionsPage(
+          builder: (_, state) => MarkSeen(
               sessionId: state.pathParameters['sessionId']!,
-              userAUid: state.uri.queryParameters['userA'] ?? '',
-              userBUid: state.uri.queryParameters['userB'] ?? '')),
+              child: ThreeQuestionsPage(
+                  sessionId: state.pathParameters['sessionId']!,
+                  userAUid: state.uri.queryParameters['userA'] ?? '',
+                  userBUid: state.uri.queryParameters['userB'] ?? ''))),
       GoRoute(path: '/welcome', builder: (_, __) => const WelcomePage()),
       GoRoute(
           path: '/onboarding',

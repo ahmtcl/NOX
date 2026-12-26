@@ -1,6 +1,7 @@
 'use strict';
 const {test, before, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
@@ -30,7 +31,7 @@ before(async () => {
   token = r.idToken;
 });
 beforeEach(async () => {
-  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
+  await wipe();
   await like('old', 1);
   await like('star', 2, 'specialInterest', {specialInterestReason: 'humor'});
   await like('new', 3);

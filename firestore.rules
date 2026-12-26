@@ -159,6 +159,13 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, write: if false;
     }
+    // Written by functions/inbox.js. The member may only say "I have seen it".
+    match /inbox/{uid}/chats/{sessionId} {
+      allow read: if self(uid);
+      allow update: if self(uid) && request.resource.data.unread == 0
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread']);
+      allow create, delete: if false;
+    }
     match /moderation/{id} { allow read, write: if false; }
     match /barred/{id} { allow read, write: if false; }
     match /reports/{reportId} {

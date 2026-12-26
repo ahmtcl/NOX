@@ -176,6 +176,13 @@ closed. A replaced file has different bytes and is judged again.
   someone in a photo is under age. Vision reports neither.
 - In the Functions emulator no picture leaves the machine.
 
+## Inbox
+
+`inbox/{uid}/chats/{sessionId}` is written by the triggers in `inbox.js` and holds the
+stage, whose turn it is, the beginning of the last message and an unread count. Only
+its owner reads it and may only set `unread` to 0. It goes away for both when the
+conversation is closed, blocked or erased. A one-sided wish to reveal never shows up.
+
 ## Reports and restricted accounts
 
 Reports are write-only for members. Administrators read them through `getReports`

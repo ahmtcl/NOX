@@ -1,6 +1,7 @@
 'use strict';
 const {test, before, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
@@ -45,7 +46,7 @@ before(async () => {
   }
 });
 beforeEach(async () => {
-  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
+  await wipe();
   const birthDate = Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1)));
   await save('b', '1', await draw(7)); await save('b', '2', await draw(11));
   await db.doc('profiles/a').set({uid: 'a', gender: 'man', birthDate});

@@ -1,6 +1,7 @@
 'use strict';
 const {test, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
@@ -23,8 +24,7 @@ function ok(r) { assert.equal(r.status, 200, JSON.stringify(r)); return r.result
 const exists = async path => (await db.doc(path).get()).exists;
 
 beforeEach(async () => {
-  const r = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
-  assert.equal(r.status, 200);
+  await wipe();
   for (const uid of ['a', 'ab', 'b']) {
     try { await auth.createUser({uid, email: `${uid}@test.invalid`, password: 'EmulatorPass123!'}); }
     catch (e) { if (!['auth/uid-already-exists', 'auth/email-already-exists'].includes(e.code)) throw e; }

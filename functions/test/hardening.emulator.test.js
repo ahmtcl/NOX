@@ -3,6 +3,7 @@
 // interactions and image-only bounded Storage uploads.
 const {test, before, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const adminApp = require('firebase-admin/app');
 const {getFirestore: adminFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth: adminAuth} = require('firebase-admin/auth');
@@ -48,8 +49,7 @@ before(async () => {
   }
 });
 beforeEach(async () => {
-  const r = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`, {method: 'DELETE'});
-  assert.equal(r.status, 200);
+  await wipe();
 });
 after(async () => {
   for (const c of Object.values(clients)) { await terminate(c.db); await deleteApp(c.app); }

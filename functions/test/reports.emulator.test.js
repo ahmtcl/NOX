@@ -1,6 +1,7 @@
 'use strict';
 const {test, before, beforeEach, after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
@@ -42,7 +43,7 @@ const person = async (uid, name) => {
 };
 before(async () => { for (const uid of people) await signUp(uid); });
 beforeEach(async () => {
-  await fetch(`${store}/emulator/v1/${base}`, {method: 'DELETE'});
+  await wipe();
   await setAdmin(auth, 'boss', true);
   await person('a', 'Ada'); await person('b', 'Burak'); await person('c', 'Can');
   const at = Timestamp.now(), pair = {userAUid: 'a', userBUid: 'b', createdAt: at, updatedAt: at};

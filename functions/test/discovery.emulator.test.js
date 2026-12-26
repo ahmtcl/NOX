@@ -1,6 +1,7 @@
 'use strict';
 const {test,before,beforeEach,after} = require('node:test');
 const assert = require('node:assert/strict');
+const wipe = require('./wipe');
 const {initializeApp,deleteApp} = require('firebase-admin/app');
 const {getFirestore,Timestamp} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
@@ -29,7 +30,7 @@ before(async()=>{
     const data=await r.json(); assert.equal(data.localId,uid,JSON.stringify(data)); tokens[uid]=data.idToken;
   }
 });
-beforeEach(async()=>{ const r=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`,{method:'DELETE'}); assert.equal(r.status,200); });
+beforeEach(async()=>{ await wipe(); });
 after(()=>deleteApp(app));
 test('unauthenticated and forged auth tokens cannot create or list',async()=>{
   for(const user of [null,'forged.token.invalid']) for(const name of ['startDiscoverySession','listDiscoverySessions']) {

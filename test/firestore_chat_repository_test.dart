@@ -55,6 +55,7 @@ void main() {
       serverApi: server,
       currentUserUid: () => 'a',
       safety: safety,
+      writer: (_, message, data) => message.set(data),
     );
 
     when(() => firestore.collection('conversations')).thenReturn(conversations);

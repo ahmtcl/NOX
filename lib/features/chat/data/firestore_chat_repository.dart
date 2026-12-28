@@ -7,6 +7,7 @@ import '../domain/conversation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../match/data/normal_match_chat_api.dart';
 import '../../safety/data/firestore_safety_repository.dart';
+import '../../safety/data/message_rate.dart';
 import '../../safety/domain/safety_repository.dart';
 
 class FirestoreChatRepository implements ChatRepository {
@@ -14,8 +15,10 @@ class FirestoreChatRepository implements ChatRepository {
       {FirebaseFirestore? firestore,
       NormalMatchChatApi? serverApi,
       String? Function()? currentUserUid,
-      SafetyRepository? safety})
-      : _firestore = firestore ?? FirebaseFirestore.instance,
+      SafetyRepository? safety,
+      MessageWriter? writer})
+      : _writer = writer,
+        _firestore = firestore ?? FirebaseFirestore.instance,
         _server = serverApi ?? CallableNormalMatchChatApi(),
         _currentUid =
             currentUserUid ?? (() => FirebaseAuth.instance.currentUser?.uid),
@@ -24,6 +27,7 @@ class FirestoreChatRepository implements ChatRepository {
   final NormalMatchChatApi _server;
   final String? Function() _currentUid;
   final SafetyRepository _safety;
+  final MessageWriter? _writer;
 
   @override
   Future<Conversation?> getConversationForMatch(
@@ -90,12 +94,14 @@ class FirestoreChatRepository implements ChatRepository {
           senderUid != conversation.userBUid) {
         throw const ChatFailure('notParticipant');
       }
-      await messageRef.set({
+      await (_writer ?? MessageRate(_firestore).write)(senderUid, messageRef, {
         ...message.toFirestore(),
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
       return message;
+    } on MessageTooFast {
+      throw const ChatFailure('tooFast');
     } on FirebaseException catch (e) {
       throw ChatFailure(
           e.code == 'unavailable' ? 'networkError' : 'saveFailed');

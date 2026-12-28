@@ -15,7 +15,7 @@ async function request(path,uid,method='GET',data) {
 }
 async function check(path,uid,allowed) { const r = await request(path,uid); assert.equal(r.status,allowed ? 200 : 403,`${uid} ${path}: ${await r.text()}`); }
 async function write(path,uid,data,timestamps=['createdAt','updatedAt']) {
-  const r = await fetch(`${root}:commit`,{method:'POST',headers:{Authorization:`Bearer ${uid === 'owner' ? 'owner' : token(uid)}`,'Content-Type':'application/json'},body:JSON.stringify({writes:[{update:{name:`projects/${project}/databases/(default)/documents/${path}`,fields:fields(data)},updateTransforms:timestamps.map(fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'}))}]})});
+  const r = await fetch(`${root}:commit`,{method:'POST',headers:{Authorization:`Bearer ${uid === 'owner' ? 'owner' : token(uid)}`,'Content-Type':'application/json'},body:JSON.stringify({writes:[...(path.includes('/messages/')&&uid!=='owner'?[{update:{name:`projects/${project}/databases/(default)/documents/messageRates/${uid}`,fields:fields({count:1,message:`${path.split('/')[1]}/${path.split('/')[3]}`})},updateTransforms:[{fieldPath:'since',setToServerValue:'REQUEST_TIME'}]}]:[]),{update:{name:`projects/${project}/databases/(default)/documents/${path}`,fields:fields(data)},updateTransforms:timestamps.map(fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'}))}]})});
   return r;
 }
 (async()=>{

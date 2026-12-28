@@ -82,8 +82,10 @@ void main() {
     sessionStatus = 'hiddenChat';
     conversationExists = false;
     writes = 0;
-    repository =
-        FirestoreDiscoveryConversationRepository(firestore: db, safety: safety);
+    repository = FirestoreDiscoveryConversationRepository(
+        firestore: db,
+        safety: safety,
+        writer: (_, message, data) => message.set(data));
     when(() => db.collection('discoverySessions')).thenReturn(sessions);
     when(() => db.collection('discoveryConversations'))
         .thenReturn(conversations);

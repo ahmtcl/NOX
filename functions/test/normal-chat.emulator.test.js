@@ -43,10 +43,18 @@ async function ready() {
   ok(await call('createNormalMatch'));
   ok(await call('createNormalConversation'));
 }
-function message(user, id = 'm', text = 'Hello', overrides = {}) {
-  return setDoc(doc(clients[user].db, `conversations/a_b/messages/${id}`), {
+// A message goes together with its count; each one here starts a new minute.
+async function count(batch, user, id) {
+  await db.doc(`messageRates/${user}`).delete();
+  batch.set(doc(clients[user].db, `messageRates/${user}`), {since: serverTimestamp(), count: 1, message: `a_b/${id}`});
+}
+async function message(user, id = 'm', text = 'Hello', overrides = {}) {
+  const batch = writeBatch(clients[user].db);
+  await count(batch, user, id);
+  batch.set(doc(clients[user].db, `conversations/a_b/messages/${id}`), {
     messageId: id, conversationId: 'a_b', senderUid: user, text,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...overrides});
+  return batch.commit();
 }
 function messages(user, count = 30) {
   return query(collection(clients[user].db, 'conversations/a_b/messages'), orderBy('createdAt', 'desc'), limit(count));
@@ -306,6 +314,38 @@ for (const [blockerUid, blockedUid] of [['a', 'b'], ['b', 'a']]) {
     await forbidden(getDocs(query(collection(clients[blockedUid].db, 'blocks'))));
   });
 }
+test('a message needs its own count, twenty a minute, and a new minute from the server', async () => {
+  await ready();
+  const rate = data => ({since: serverTimestamp(), count: 1, ...data});
+  const send = (id, count, extra = []) => {
+    const batch = writeBatch(clients.a.db);
+    if (count) batch.set(doc(clients.a.db, 'messageRates/a'), count);
+    for (const one of [id, ...extra]) batch.set(doc(clients.a.db, `conversations/a_b/messages/${one}`), {messageId: one,
+      conversationId: 'a_b', senderUid: 'a', text: 'Hello', createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
+    return batch.commit();
+  };
+  await forbidden(send('m1'));
+  await forbidden(send('m1', rate({message: 'a_b/other'})));
+  await forbidden(send('m1', rate({message: 'a_b/m1'}), ['m2']));
+  await forbidden(send('m1', rate({count: 0, message: 'a_b/m1'})));
+  await forbidden(send('m1', rate({since: new Date(0), message: 'a_b/m1'})));
+  await send('m1', rate({message: 'a_b/m1'}));
+  await forbidden(send('m2'));
+  const since = (await db.doc('messageRates/a').get()).data().since;
+  const {Timestamp: ClientTime} = require('firebase/firestore');
+  const same = new ClientTime(since.seconds, since.nanoseconds);
+  await forbidden(send('m2', rate({message: 'a_b/m2'})));
+  await forbidden(send('m2', {since: same, count: 1, message: 'a_b/m2'}));
+  for (let i = 2; i <= 20; i++) await send(`m${i}`, {since: same, count: i, message: `a_b/m${i}`});
+  await forbidden(send('m21', {since: same, count: 21, message: 'a_b/m21'}));
+  await forbidden(send('m21', rate({message: 'a_b/m21'})));
+  await forbidden(deleteDoc(doc(clients.a.db, 'messageRates/a')));
+  await forbidden(getDocFromServer(doc(clients.b.db, 'messageRates/a')));
+  await forbidden(setDoc(doc(clients.b.db, 'messageRates/a'), rate({message: 'x'})));
+  await db.doc('messageRates/a').update({since: Timestamp.fromMillis(Date.now() - 61000)});
+  await send('m21', rate({message: 'a_b/m21'}));
+  assert.equal((await db.collection('conversations/a_b/messages').get()).size, 21);
+});
 test('participants read/write; third party cannot read/write or spoof sender', async () => {
   await ready(); await message('a', 'a-msg'); await message('b', 'b-msg');
   for (const user of ['a', 'b']) assert.equal((await getDocs(messages(user))).size, 2);
@@ -328,6 +368,7 @@ for (const revoke of ['block', 'interest']) test(`atomic ${revoke} plus message 
   if (revoke === 'block') batch.set(doc(clients.a.db, 'blocks/a_b'), {
     blockerUid: 'a', blockedUid: 'b', createdAt: serverTimestamp()});
   else batch.update(doc(clients.a.db, 'interactions/a_b'), {type: 'pass'});
+  await count(batch, 'a', 'atomic');
   batch.set(doc(clients.a.db, 'conversations/a_b/messages/atomic'), {
     messageId: 'atomic', conversationId: 'a_b', senderUid: 'a', text: 'Must not commit',
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()});

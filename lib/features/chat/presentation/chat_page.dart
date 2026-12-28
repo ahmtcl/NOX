@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/widgets/nox_emblem.dart';
 import '../../../core/widgets/nox_verified.dart';
 import '../../../core/widgets/nox_talk.dart';
@@ -8,12 +9,18 @@ import '../application/chat_controller.dart';
 import '../domain/chat_repository.dart';
 import '../../onboarding/presentation/widgets/opening_theme.dart';
 import '../../safety/presentation/member_safety_actions.dart';
+import '../../safety/presentation/message_care.dart';
 import '../../discovery/application/discovery_controller.dart';
 
 bool _accessFailed(ChatState state) =>
     state.error != null &&
     !(state.error is ChatFailure &&
-        (state.error as ChatFailure).code == 'networkError');
+        const ['networkError', 'tooFast']
+            .contains((state.error as ChatFailure).code));
+
+bool _tooFast(ChatState state) =>
+    state.error is ChatFailure &&
+    (state.error as ChatFailure).code == 'tooFast';
 
 class ChatRouteArgs {
   const ChatRouteArgs({
@@ -46,6 +53,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   Future<void> _send(ChatState state) async {
     final text = _textController.text.trim();
     if (text.isEmpty || state.isSending || _accessFailed(state)) return;
+    if (!await confirmMessage(context, text) || !mounted) return;
     await ref
         .read(chatControllerProvider(widget.args.session).notifier)
         .sendMessage(text);
@@ -76,9 +84,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         children: [
           Expanded(child: _Body(session: widget.args.session, state: state)),
           if (state.error != null && !state.isLoading)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Sohbet şu anda yüklenemiyor.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(_tooFast(state)
+                  ? AppLocalizations.of(context).careTooFast
+                  : 'Sohbet şu anda yüklenemiyor.'),
             ),
           Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -125,7 +135,13 @@ class _Body extends ConsumerWidget {
       reverse: true,
       padding: const EdgeInsets.symmetric(vertical: 12),
       children: [
-        for (final message in state.messages)
+        // The list runs upwards: the note comes first.
+        for (final message in state.messages) ...[
+          if (message.senderUid != session.currentUserUid)
+            MessageCare(
+                key: ValueKey('care-${message.messageId}'),
+                text: message.text,
+                otherUid: session.otherUid),
           Semantics(
             label: message.senderUid == session.currentUserUid
                 ? 'Benim mesajım'
@@ -136,6 +152,7 @@ class _Body extends ConsumerWidget {
                 tone: noxToneOf(session.otherUid),
                 own: message.senderUid == session.currentUserUid),
           ),
+        ],
         if (state.hasMore)
           Center(
             child: TextButton(

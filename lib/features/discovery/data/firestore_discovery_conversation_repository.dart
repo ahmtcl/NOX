@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../safety/data/firestore_safety_repository.dart';
+import '../../safety/data/message_rate.dart';
 import '../../safety/domain/safety_repository.dart';
 import '../domain/discovery_chat_message.dart';
 import '../domain/discovery_conversation.dart';
@@ -12,7 +13,9 @@ class FirestoreDiscoveryConversationRepository
   FirestoreDiscoveryConversationRepository({
     FirebaseFirestore? firestore,
     SafetyRepository? safety,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
+    MessageWriter? writer,
+  })  : _writer = writer,
+        _firestore = firestore ?? FirebaseFirestore.instance,
         _safety = safety ?? FirestoreSafetyRepository();
 
   static const _conversations = 'discoveryConversations';
@@ -20,6 +23,7 @@ class FirestoreDiscoveryConversationRepository
 
   final FirebaseFirestore _firestore;
   final SafetyRepository _safety;
+  final MessageWriter? _writer;
 
   @override
   Future<DiscoveryConversation> createConversationIfNeeded({
@@ -113,7 +117,8 @@ class FirestoreDiscoveryConversationRepository
       final session = await _sessionFor(actualConversation.sessionId);
       _validateConversationSession(actualConversation, session, senderUid);
       await _ensureNotBlocked(session.userAUid, session.userBUid, senderUid);
-      await messageReference.set({
+      await (_writer ?? MessageRate(_firestore).write)(
+          senderUid, messageReference, {
         'id': message.id,
         'conversationId': message.conversationId,
         'senderUid': message.senderUid,
@@ -123,6 +128,8 @@ class FirestoreDiscoveryConversationRepository
       return message;
     } on DiscoveryConversationFailure {
       rethrow;
+    } on MessageTooFast {
+      throw const DiscoveryConversationFailure('tooFast');
     } on FirebaseException catch (error) {
       throw DiscoveryConversationFailure(
         error.code == 'unavailable' ? 'networkError' : 'messageSendFailed',

@@ -16,12 +16,16 @@ class MemberSafetyActions extends ConsumerStatefulWidget {
       {super.key,
       required this.otherUid,
       this.canEndMatch = false,
-      this.closesPage = true});
+      this.closesPage = true,
+      this.label});
   final String otherUid;
   final bool canEndMatch;
 
   /// Leaves the current page once the other member is gone.
   final bool closesPage;
+
+  /// Words instead of the three dots.
+  final String? label;
   @override
   ConsumerState<MemberSafetyActions> createState() => _MemberSafetyState();
 }
@@ -29,10 +33,16 @@ class MemberSafetyActions extends ConsumerStatefulWidget {
 class _MemberSafetyState extends ConsumerState<MemberSafetyActions> {
   String get otherUid => widget.otherUid;
   @override
-  Widget build(BuildContext context) => IconButton(
-      tooltip: AppLocalizations.of(context).safetyOptions,
-      onPressed: _options,
-      icon: const Icon(Icons.more_horiz));
+  Widget build(BuildContext context) => widget.label != null
+      ? TextButton(
+          style: TextButton.styleFrom(
+              padding: EdgeInsets.zero, minimumSize: const Size(48, 48)),
+          onPressed: _options,
+          child: Text(widget.label!))
+      : IconButton(
+          tooltip: AppLocalizations.of(context).safetyOptions,
+          onPressed: _options,
+          icon: const Icon(Icons.more_horiz));
   void _options() {
     final uid = ref.read(authControllerProvider).user?.id;
     if (uid == null || uid == otherUid) return;

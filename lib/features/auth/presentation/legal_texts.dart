@@ -16,7 +16,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Neden kullanıyoruz',
     body:
-        'Hesabını açmak, 18 yaş sınırını uygulamak, sana uygun kişileri göstermek, sohbetleri iletmek ve bildirimleri incelemek için kullanırız. Sen ya da konuştuğun kişi diğerini bildirirse, ekibimizden biri aranızdaki son mesajları, bildirilen kişinin profilini ve fotoğraflarını inceleyebilir. Başka sohbetlere bakmayız. Bilgilerini satmayız ve reklam için kullanmayız.'
+        'Hesabını açmak, 18 yaş sınırını uygulamak, sana uygun kişileri göstermek, sohbetleri iletmek ve bildirimleri incelemek için kullanırız. Sen ya da konuştuğun kişi diğerini bildirirse, ekibimizden biri aranızdaki son mesajları, bildirilen kişinin profilini ve fotoğraflarını inceleyebilir. Başka sohbetlere bakmayız. Uygulama, kırıcı sözler, para istekleri ve bağlantılar için mesajı yalnızca telefonunda hazır bir listeyle karşılaştırır ve seni uyarır; bunun sonucu bize gönderilmez. Bilgilerini satmayız ve reklam için kullanmayız.'
   ),
   (
     title: 'Nerede saklanıyor',
@@ -49,7 +49,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Why we use it',
     body:
-        'To run your account, enforce the 18+ rule, show suitable people, deliver chats and review reports. If you or the person you talk to reports the other, someone on our team may read the latest messages between you and look at the reported person’s profile and photos. We do not look at other chats. We do not sell your data or use it for advertising.'
+        'To run your account, enforce the 18+ rule, show suitable people, deliver chats and review reports. If you or the person you talk to reports the other, someone on our team may read the latest messages between you and look at the reported person’s profile and photos. We do not look at other chats. To warn you about hurtful words, requests for money and links, the app compares messages with a fixed list on your phone only; the result is not sent to us. We do not sell your data or use it for advertising.'
   ),
   (
     title: 'Where it is stored',

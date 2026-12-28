@@ -32,7 +32,7 @@ beforeEach(async () => {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({email: `${uid}@test.invalid`, password: 'EmulatorPass123!', returnSecureToken: true})});
     tokens[uid] = (await s.json()).idToken;
-    for (const name of ['users', 'profiles', 'publicProfiles', 'preferences']) await db.doc(`${name}/${uid}`).set({uid});
+    for (const name of ['users', 'profiles', 'publicProfiles', 'preferences', 'messageRates']) await db.doc(`${name}/${uid}`).set({uid});
     await bucket.file(`users/${uid}/photos/1.jpg`).save(Buffer.from('x'), {metadata: {contentType: 'image/jpeg'}});
   }
   for (const id of ['a_b', 'ab_b']) {
@@ -55,7 +55,7 @@ after(() => deleteApp(app));
 
 test('deleteAccount erases every trace of one member and nobody else', async () => {
   assert.deepEqual(ok(await call('deleteAccount', 'a')), {deleted: true});
-  for (const path of ['users/a', 'profiles/a', 'publicProfiles/a', 'preferences/a', 'matches/a_b',
+  for (const path of ['users/a', 'profiles/a', 'publicProfiles/a', 'preferences/a', 'messageRates/a', 'matches/a_b',
     'conversations/a_b', 'conversations/a_b/messages/m', 'discoverySessions/a_b', 'discoverySessions/a_b/answers/q',
     'discoverySessions/a_b/serverPrivate/reveal', 'discoveryConversations/discovery_a_b',
     'discoveryConversations/discovery_a_b/messages/m', 'interactions/a_b', 'interactions/b_a', 'blocks/a_x'])

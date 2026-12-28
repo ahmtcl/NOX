@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/nox_theme.dart';
 import '../../../core/widgets/nox_verified.dart';
 import '../../../core/widgets/nox_emblem.dart';
@@ -15,6 +16,7 @@ import '../application/hidden_chat_controller.dart';
 import '../application/three_questions_controller.dart';
 import '../../match/presentation/match_identity.dart';
 import '../../safety/presentation/member_safety_actions.dart';
+import '../../safety/presentation/message_care.dart';
 import '../domain/discovery_conversation_repository.dart';
 import '../domain/discovery_question_pool.dart';
 import '../domain/public_profile.dart';
@@ -201,12 +203,19 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                               title: 'Henüz mesaj yok.',
                               body:
                                   'İlk adımı sen at. Aklına gelmezse “Soru öner” yardım eder.'),
-                        for (final message in value.messages)
+                        // The list runs upwards: the note comes first.
+                        for (final message in value.messages) ...[
+                          if (message.senderUid != key.userUid)
+                            MessageCare(
+                                key: ValueKey('care-${message.id}'),
+                                text: message.text,
+                                otherUid: otherUid),
                           NoxMessage(
                               tone: noxToneOf(otherUid),
                               text: message.text,
                               time: message.createdAt,
                               own: message.senderUid == key.userUid),
+                        ],
                         if (value.cursor != null)
                           TextButton(
                               onPressed: value.loadingOlder
@@ -219,11 +228,13 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                   : 'Önceki mesajlar')),
                       ])),
                   if (value.error != null)
-                    const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 20),
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Text(
-                            'İşlem tamamlanamadı. Tekrar deneyebilirsin.',
-                            style: TextStyle(color: NoxPalette.danger))),
+                            value.error == 'tooFast'
+                                ? AppLocalizations.of(context).careTooFast
+                                : 'İşlem tamamlanamadı. Tekrar deneyebilirsin.',
+                            style: const TextStyle(color: NoxPalette.danger))),
                   ConstrainedBox(
                       constraints:
                           BoxConstraints(maxHeight: box.maxHeight * .75),
@@ -253,6 +264,10 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                             _text.text.trim().length > 1000
                                         ? null
                                         : () async {
+                                            if (!await confirmMessage(
+                                                    context, _text.text) ||
+                                                !mounted ||
+                                                _draftKey != key) return;
                                             final sent = await ref
                                                 .read(hiddenChatProvider(key)
                                                     .notifier)

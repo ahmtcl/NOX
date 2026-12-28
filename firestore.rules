@@ -25,6 +25,10 @@ service cloud.firestore {
       return (!('birthDate' in data) || isAdultBirthDate(data.birthDate))
         && (!('age' in data) || (data.age is int && data.age >= 18 && data.age <= 120));
     }
+    function counted(conversationId, messageId) {
+      return getAfter(/databases/$(database)/documents/messageRates/$(request.auth.uid)).data.message
+        == conversationId + '/' + messageId;
+    }
     function validPhotos(data) {
       return !('photoUrls' in data) || (data.photoUrls is list && data.photoUrls.size() <= 6);
     }
@@ -166,6 +170,23 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread']);
       allow create, delete: if false;
     }
+    // At most 20 messages a minute, in all chats together: a message is only
+    // accepted in the same commit as its count. See message_rate.dart.
+    match /messageRates/{uid} {
+      function rate() { return request.resource.data; }
+      function anew() { return rate().count == 1 && rate().since == request.time; }
+      function shape() {
+        return onlyKeys(['since', 'count', 'message']) && rate().count is int
+          && rate().message is string && rate().message.size() <= 400;
+      }
+      allow get: if self(uid);
+      allow create: if self(uid) && shape() && anew();
+      allow update: if self(uid) && shape()
+        && ((anew() && request.time > resource.data.since + duration.value(60, 's'))
+          || (rate().since == resource.data.since
+            && rate().count == resource.data.count + 1 && rate().count <= 20));
+      allow delete: if false;
+    }
     // Which phone notifications a member wants; see functions/push.js. The
     // devices themselves are known to the server alone.
     match /notificationSettings/{uid} {
@@ -235,7 +256,7 @@ service cloud.firestore {
             && normalChatReady(c.userAUid, c.userBUid, conversationId, writing);
         }
         allow read: if authorized(false);
-        allow create: if authorized(true)
+        allow create: if authorized(true) && counted(conversationId, messageId)
           && request.resource.data.keys().hasOnly(['messageId', 'conversationId', 'senderUid', 'text', 'createdAt', 'updatedAt'])
           && request.resource.data.messageId == messageId
           && request.resource.data.conversationId == conversationId
@@ -391,7 +412,7 @@ service cloud.firestore {
               || conversation().userBUid == request.auth.uid);
         }
         allow read: if conversationParticipant();
-        allow create: if conversationParticipant()
+        allow create: if conversationParticipant() && counted(conversationId, messageId)
           && request.resource.data.keys().hasOnly(['id', 'conversationId', 'senderUid', 'text', 'createdAt'])
           && request.resource.data.id == messageId
           && request.resource.data.conversationId == conversationId

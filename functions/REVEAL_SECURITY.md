@@ -183,6 +183,14 @@ stage, whose turn it is, the beginning of the last message and an unread count. 
 its owner reads it and may only set `unread` to 0. It goes away for both when the
 conversation is closed, blocked or erased. A one-sided wish to reveal never shows up.
 
+## Message rate and hurtful words
+
+A member can send 20 messages a minute, in all chats together. The rules accept a
+message only in the same commit as its count in `messageRates/{uid}`, which names that
+one message, so a changed app cannot send without counting. Hurtful words, requests for
+money and links are recognised by a fixed list on the phone; nothing is sent anywhere,
+stored or refused because of it.
+
 ## Phone notifications
 
 `push.js` sends only a fixed sentence per kind and the name of the list to open: no

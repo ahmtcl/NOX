@@ -1006,6 +1006,27 @@ class AppLocalizations {
             : 'When you both choose to open the photos.',
       };
 
+  String get careTitle =>
+      isTurkish ? 'Bu söz kırıcı olabilir' : 'These words may hurt';
+  String get careBody => isTurkish
+      ? 'Karşındaki kişi bunu okuyunca ne hisseder? İstersen değiştir.'
+      : 'How will the other person feel reading this? You can change it.';
+  String get careSend => isTurkish ? 'Yine de gönder' : 'Send anyway';
+  String get careEdit => isTurkish ? 'Düzelt' : 'Change it';
+  String get careBothered =>
+      isTurkish ? 'Rahatsız etti mi?' : 'Did this bother you?';
+  String get careReport =>
+      isTurkish ? 'Bildir ya da engelle' : 'Report or block';
+  String get careMoney => isTurkish
+      ? 'Tanımadığın birine para, hesap ya da kart bilgisi gönderme.'
+      : 'Never send money, account or card details to someone you do not know.';
+  String get careLink => isTurkish
+      ? 'Tanımadığın birinin bağlantısını açarken dikkatli ol. Şifreni hiçbir sayfaya yazma.'
+      : 'Be careful with links from someone you do not know. Never enter your password.';
+  String get careTooFast => isTurkish
+      ? 'Çok hızlı yazdın. Biraz bekleyip tekrar gönderebilirsin.'
+      : 'That was fast. Wait a moment and send it again.';
+
   /// The hour for today, the day before that.
   String shortTime(DateTime at, {DateTime? now}) {
     final full = dateTime(at), today = dateTime(now ?? DateTime.now());

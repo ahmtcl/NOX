@@ -173,18 +173,22 @@ class HiddenChatController
       state = AsyncData(_value());
       return true;
     } catch (error, stack) {
+      final tooFast =
+          error is DiscoveryConversationFailure && error.code == 'tooFast';
       if (!_disposed && !_terminal) {
         try {
           await _access();
           if (!_disposed && !_terminal) {
             _sending = false;
-            state = AsyncData(_value(error: 'sendFailed'));
+            state =
+                AsyncData(_value(error: tooFast ? 'tooFast' : 'sendFailed'));
           }
         } catch (accessError, accessStack) {
           _fail(accessError, accessStack);
         }
         // Permission errors are terminal even if a cached session is readable.
         if (error is DiscoveryConversationFailure &&
+            !tooFast &&
             error.code != 'networkError') _fail(error, stack);
       }
       return false;

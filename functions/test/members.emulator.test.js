@@ -23,7 +23,14 @@ const ok = r => { assert.equal(r.status, 200, JSON.stringify(r)); return r.resul
 const refused = (r, reason) => assert.equal(r.error?.details?.reason, reason, JSON.stringify(r));
 // What the app itself may read and write, through the rules.
 const read = async (path, user) => (await fetch(`${store}/v1/${base}/${path}`, {headers: {Authorization: `Bearer ${tokens[user]}`}})).status;
-const write = async (path, fields, user) => (await post(`${store}/v1/${base}:commit`, {writes: [{
+// A message goes together with its count; each one here starts a new minute.
+const counted = async (path, user) => {
+  const [, conversation, , id] = path.split('/');
+  await db.doc(`messageRates/${user}`).delete();
+  return [{update: {name: `${base}/messageRates/${user}`, fields: {count: {integerValue: '1'}, message: {stringValue: `${conversation}/${id}`}}},
+    updateTransforms: [{fieldPath: 'since', setToServerValue: 'REQUEST_TIME'}]}];
+};
+const write = async (path, fields, user) => (await post(`${store}/v1/${base}:commit`, {writes: [...(path.includes('/messages/') ? await counted(path, user) : []), {
   update: {name: `${base}/${path}`, fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, {stringValue: v}]))},
   updateTransforms: ['createdAt', ...(path.startsWith('conversations') ? ['updatedAt'] : [])].map(fieldPath => ({fieldPath, setToServerValue: 'REQUEST_TIME'})),
   currentDocument: {exists: false}}]}, user)).status;

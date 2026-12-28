@@ -129,7 +129,8 @@ void main() {
         profiles: {'b': const PublicProfile(uid: 'b')}));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Başla'));
+    await tester.scrollUntilVisible(find.text('Başla'), 200,
+        scrollable: find.byType(Scrollable).first);
     expect(tester.takeException(), isNull);
   });
   testWidgets('MatchPage shows loading', (tester) async {

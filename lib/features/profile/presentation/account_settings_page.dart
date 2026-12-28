@@ -64,7 +64,7 @@ class AccountSettingsPage extends ConsumerWidget {
               () => context.push('/settings/selfies')
             ),
           ],
-          for (final (icon, title, path) in const [
+          for (final (icon, title, path) in [
             (Icons.edit_outlined, 'Profilini Düzenle', '/profile/edit'),
             (
               Icons.shield_outlined,
@@ -72,6 +72,11 @@ class AccountSettingsPage extends ConsumerWidget {
               '/settings/privacy'
             ),
             (Icons.tune_rounded, 'Keşif Tercihleri', '/settings/discovery'),
+            (
+              Icons.notifications_none_rounded,
+              AppLocalizations.of(context).pushTitle,
+              '/settings/notifications'
+            ),
             (Icons.description_outlined, 'Kullanım Koşulları', '/legal/terms'),
             (Icons.lock_outline, 'Gizlilik Politikası', '/legal/privacy'),
           ])

@@ -6,7 +6,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Hangi bilgileri saklıyoruz',
     body:
-        'E-posta adresin, adın, doğum tarihin, cinsiyetin, kimlerle tanışmak istediğin, istersen şehrin, sözün ve hakkında yazdıkların, profil yanıtların, fotoğrafların, gösterdiğin ilgiler, eşleşmelerin, soru yanıtların, mesajların, engellediğin kişiler ve gönderdiğin bildirimler, uygulamayı en son ne zaman açtığın, planın ve kalan hakların.'
+        'E-posta adresin, adın, doğum tarihin, cinsiyetin, kimlerle tanışmak istediğin, istersen şehrin, sözün ve hakkında yazdıkların, profil yanıtların, fotoğrafların, gösterdiğin ilgiler, eşleşmelerin, soru yanıtların, mesajların, engellediğin kişiler ve gönderdiğin bildirimler, uygulamayı en son ne zaman açtığın, planın ve kalan hakların. Telefon bildirimlerine izin verirsen telefonunun bildirim adresi ve hangi bildirimleri istediğin.'
   ),
   (
     title: 'Kim neyi görür',
@@ -21,7 +21,7 @@ const privacyTr = <LegalSection>[
   (
     title: 'Nerede saklanıyor',
     body:
-        'Bilgilerin, bizim adımıza veri işleyen Google Firebase altyapısında saklanır. Sunucular yaşadığın ülkenin dışında olabilir. Fotoğraf yüklerken konum bilgisi fotoğraftan silinir. Her fotoğraf, başkasına gösterilmeden önce Google Cloud Vision ile çıplaklık ve şiddet için, bir de içinde yüz olup olmadığına bakmak için otomatik olarak denetlenir. Bu denetim yüzünden kim olduğunu belirlemez. Aynı fotoğrafın başka bir hesapta kullanıldığını anlamak için fotoğrafın kısa bir özetini saklarız. Şüpheli ya da şikâyet edilen fotoğrafa ekibimizden biri bakabilir. Profilini doğrulamak istersen bir özçekim istenir. Bu fotoğraf da aynı otomatik denetimden geçer, sonra ekibimizden biri onu profil fotoğraflarınla karşılaştırır. Özçekimin kimseye gösterilmez ve karar verilince silinir. Yüzünden bir şablon ya da kimlik bilgisi çıkarmayız.'
+        'Bilgilerin, bizim adımıza veri işleyen Google Firebase altyapısında saklanır. Sunucular yaşadığın ülkenin dışında olabilir. Telefon bildirimleri Google ve Apple üzerinden iletilir; içlerinde isim ya da mesaj bulunmaz. Fotoğraf yüklerken konum bilgisi fotoğraftan silinir. Her fotoğraf, başkasına gösterilmeden önce Google Cloud Vision ile çıplaklık ve şiddet için, bir de içinde yüz olup olmadığına bakmak için otomatik olarak denetlenir. Bu denetim yüzünden kim olduğunu belirlemez. Aynı fotoğrafın başka bir hesapta kullanıldığını anlamak için fotoğrafın kısa bir özetini saklarız. Şüpheli ya da şikâyet edilen fotoğrafa ekibimizden biri bakabilir. Profilini doğrulamak istersen bir özçekim istenir. Bu fotoğraf da aynı otomatik denetimden geçer, sonra ekibimizden biri onu profil fotoğraflarınla karşılaştırır. Özçekimin kimseye gösterilmez ve karar verilince silinir. Yüzünden bir şablon ya da kimlik bilgisi çıkarmayız.'
   ),
   (
     title: 'Silme ve haklar',
@@ -39,7 +39,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'What we store',
     body:
-        'Your email address, name, birth date, gender, who you would like to meet, city and bio if you add them, profile answers, photos, the interest you show, matches, question answers, messages, people you block, reports you send, when you last opened the app, your plan and your remaining allowances.'
+        'Your email address, name, birth date, gender, who you would like to meet, city and bio if you add them, profile answers, photos, the interest you show, matches, question answers, messages, people you block, reports you send, when you last opened the app, your plan and your remaining allowances. If you allow phone notifications, the notification address of your phone and which ones you want.'
   ),
   (
     title: 'Who sees what',
@@ -54,7 +54,7 @@ const privacyEn = <LegalSection>[
   (
     title: 'Where it is stored',
     body:
-        'Your data is stored on Google Firebase, which processes it on our behalf. Servers may be outside your country. Location data is removed from photos when you upload them. Before anyone else sees a photo, Google Cloud Vision checks it automatically for nudity and violence and for whether it contains a face. This check does not identify you from your face. We keep a short fingerprint of each photo to notice the same picture on another account. Someone on our team may look at a photo that is doubtful or reported. If you choose to verify your profile, we ask for a selfie. It goes through the same automatic check, then someone on our team compares it with your profile photos. Your selfie is shown to no other member and is deleted once a decision is made. We do not derive a face template or identity from it.'
+        'Your data is stored on Google Firebase, which processes it on our behalf. Servers may be outside your country. Phone notifications travel through Google and Apple and contain no names or messages. Location data is removed from photos when you upload them. Before anyone else sees a photo, Google Cloud Vision checks it automatically for nudity and violence and for whether it contains a face. This check does not identify you from your face. We keep a short fingerprint of each photo to notice the same picture on another account. Someone on our team may look at a photo that is doubtful or reported. If you choose to verify your profile, we ask for a selfie. It goes through the same automatic check, then someone on our team compares it with your profile photos. Your selfie is shown to no other member and is deleted once a decision is made. We do not derive a face template or identity from it.'
   ),
   (
     title: 'Deletion and rights',

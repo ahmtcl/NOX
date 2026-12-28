@@ -35,11 +35,12 @@ module.exports = ({options, uid, validUid, input}) => {
     await deleteEach(db.collection('photoGuesses').where('viewerUid', '==', user));
     await deleteEach(db.collection('photoGuesses').where('targetUid', '==', user));
     await deleteEach(db.collection('photoChecks').where('uid', '==', user));
+    await deleteEach(db.collection('devices').where('uid', '==', user));
     await deleteEach(db.collection('blocks').where('blockerUid', '==', user));
     await deleteEach(db.collection('blocks').where('blockedUid', '==', user));
     await getStorage().bucket().deleteFiles({prefix: `users/${user}/`});
     await getStorage().bucket().file(`verifications/${user}.jpg`).delete({ignoreNotFound: true});
-    for (const name of ['preferences', 'private_profiles', 'profiles', 'swipeQuotas', 'memberships', 'wallets', 'boosts', 'activity', 'photoLimits', 'verifications', 'inbox', 'users'])
+    for (const name of ['preferences', 'private_profiles', 'profiles', 'swipeQuotas', 'memberships', 'wallets', 'boosts', 'activity', 'photoLimits', 'verifications', 'inbox', 'notificationSettings', 'users'])
       await db.recursiveDelete(db.doc(`${name}/${user}`));
     // A restriction outlives the account; a warning does not.
     if (!barred) await db.doc(`standing/${user}`).delete();

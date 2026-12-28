@@ -166,6 +166,18 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread']);
       allow create, delete: if false;
     }
+    // Which phone notifications a member wants; see functions/push.js. The
+    // devices themselves are known to the server alone.
+    match /notificationSettings/{uid} {
+      function kinds() { return ['messages', 'turns', 'matches', 'reveals']; }
+      allow read: if self(uid);
+      allow create, update: if self(uid) && onlyKeys(kinds())
+        && request.resource.data.get('messages', true) is bool
+        && request.resource.data.get('turns', true) is bool
+        && request.resource.data.get('matches', true) is bool
+        && request.resource.data.get('reveals', true) is bool;
+      allow delete: if false;
+    }
     match /moderation/{id} { allow read, write: if false; }
     match /barred/{id} { allow read, write: if false; }
     match /reports/{reportId} {

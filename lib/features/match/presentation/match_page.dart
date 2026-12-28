@@ -20,6 +20,7 @@ import '../../discovery/application/three_questions_controller.dart';
 import '../../discovery/application/discovery_room_controller.dart';
 import '../../inbox/application/inbox_controller.dart';
 import '../../inbox/presentation/unread_mark.dart';
+import '../../notifications/presentation/notify_card.dart';
 import '../application/match_controller.dart';
 import '../domain/match.dart';
 
@@ -147,6 +148,7 @@ class _MatchList extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       ListView(padding: const EdgeInsets.only(top: 8), children: [
+        const NotifyCard(),
         NoxStack(slabs: [
           for (final profile in profiles)
             (

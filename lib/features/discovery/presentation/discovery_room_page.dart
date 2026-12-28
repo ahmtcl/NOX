@@ -16,6 +16,7 @@ import '../../inbox/data/inbox_repository.dart';
 import '../../inbox/presentation/unread_mark.dart';
 import '../../interest/application/incoming_interests_controller.dart';
 import '../../interest/application/interest_controller.dart';
+import '../../notifications/presentation/notify_card.dart';
 import 'interest_windows.dart';
 
 class DiscoveryRoomPage extends ConsumerWidget {
@@ -69,6 +70,7 @@ class DiscoveryRoomPage extends ConsumerWidget {
                                 'Bir eşleşmenle keşfe başladığında sohbetin burada görünür.')
                       ]
                     : [
+                        const NotifyCard(),
                         NoxStack(slabs: [
                           for (final session in [
                             ...items

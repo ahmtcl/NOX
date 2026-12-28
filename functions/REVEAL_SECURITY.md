@@ -183,6 +183,15 @@ stage, whose turn it is, the beginning of the last message and an unread count. 
 its owner reads it and may only set `unread` to 0. It goes away for both when the
 conversation is closed, blocked or erased. A one-sided wish to reveal never shows up.
 
+## Phone notifications
+
+`push.js` sends only a fixed sentence per kind and the name of the list to open: no
+name, no message, no id, since it passes through Google and Apple and lies on a lock
+screen. `devices/{hash}` belongs to whoever signed in last on that phone and is
+readable by nobody. Unknown tokens are deleted when sending fails. The emulator has no
+messaging service, so there the messages land in `pushOutbox`, which production never
+writes.
+
 ## Reports and restricted accounts
 
 Reports are write-only for members. Administrators read them through `getReports`

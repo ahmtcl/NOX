@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- No address for this phone before the member agreed. -->
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>NOX, profilini doğrulamak istediğinde özçekim yapabilmen için kamerana erişir.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

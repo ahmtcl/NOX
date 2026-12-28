@@ -4,6 +4,7 @@ import '../../features/interest/domain/interaction.dart';
 import '../../features/discovery/domain/discovery_session.dart';
 import '../../features/inbox/data/inbox_repository.dart';
 import '../../features/moderation/data/report_api.dart';
+import '../../features/notifications/data/push_messaging.dart';
 import '../../features/premium/domain/membership.dart';
 import '../../features/safety/domain/safety_models.dart';
 import '../../features/standing/data/standing_repository.dart';
@@ -959,6 +960,51 @@ class AppLocalizations {
     final t = at.toLocal();
     return '${two(t.day)}.${two(t.month)}.${t.year} ${two(t.hour)}:${two(t.minute)}';
   }
+
+  String get pushTitle =>
+      isTurkish ? 'Telefon Bildirimleri' : 'Phone Notifications';
+  String get pushAskTitle =>
+      isTurkish ? 'Söz gelince haberin olsun mu?' : 'Shall we tell you?';
+  String get pushAskBody => isTurkish
+      ? 'Bir cevap ya da eşleşme olunca telefonuna haber veririz. Bildirimde isim ve mesaj görünmez.'
+      : 'We tell your phone about answers and matches. It never shows names or messages.';
+  String get pushAskYes => isTurkish ? 'Haber ver' : 'Tell me';
+  String get pushAskNo => isTurkish ? 'Şimdi değil' : 'Not now';
+  String get pushClosed => isTurkish
+      ? 'Bu telefonda NOX bildirimleri kapalı.'
+      : 'NOX notifications are off on this phone.';
+  String get pushAllow => isTurkish ? 'İzin ver' : 'Allow';
+  String get pushBlocked => isTurkish
+      ? 'İzin verilmedi. Telefonunun ayarlarından NOX bildirimlerini açabilirsin.'
+      : 'Not allowed. You can turn NOX notifications on in your phone’s settings.';
+  String get pushSaveFailed => isTurkish
+      ? 'Kaydedilemedi. Tekrar deneyebilirsin.'
+      : 'It was not saved. Please try again.';
+  String get pushLoadFailed =>
+      isTurkish ? 'Ayarlar yüklenemedi.' : 'The settings could not be loaded.';
+  String get pushPrivacy => isTurkish
+      ? 'Bildirimler yalnızca bir şey olduğunu söyler. İsimler ve mesajlar kilit ekranında görünmez.'
+      : 'Notifications only say that something happened. Names and messages never appear on your lock screen.';
+  String pushKind(PushKind kind) => switch (kind) {
+        PushKind.messages => isTurkish ? 'Yeni mesaj' : 'New message',
+        PushKind.turns => isTurkish ? 'Sıra sende' : 'Your turn',
+        PushKind.matches => isTurkish ? 'Yeni eşleşme' : 'New match',
+        PushKind.reveals => isTurkish ? 'Profil açıldı' : 'Profile opened',
+      };
+  String pushKindBody(PushKind kind) => switch (kind) {
+        PushKind.messages => isTurkish
+            ? 'Art arda gelen mesajlar tek bildirim olur.'
+            : 'Messages in a row become one notification.',
+        PushKind.turns => isTurkish
+            ? 'Biri sohbet başlatınca ya da soruyu yanıtlayınca.'
+            : 'When someone starts a chat or answers a question.',
+        PushKind.matches => isTurkish
+            ? 'İlginiz karşılıklı olunca.'
+            : 'When the interest is mutual.',
+        PushKind.reveals => isTurkish
+            ? 'İkiniz de fotoğrafları açmayı seçince.'
+            : 'When you both choose to open the photos.',
+      };
 
   /// The hour for today, the day before that.
   String shortTime(DateTime at, {DateTime? now}) {

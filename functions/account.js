@@ -4,6 +4,7 @@ const {getAuth} = require('firebase-admin/auth');
 const {getStorage} = require('firebase-admin/storage');
 const {onCall: openCall, HttpsError} = require('firebase-functions/v2/https');
 const {keepOut, memberCall: onCall} = require('./standing');
+const {eraseVoices} = require('./voice');
 
 // A stolen or forgotten session must not be able to erase an account.
 const RECENT_LOGIN_SECONDS = 10 * 60;
@@ -11,11 +12,14 @@ const RECENT_LOGIN_SECONDS = 10 * 60;
 module.exports = ({options, uid, validUid, input}) => {
   const db = getFirestore();
 
-  async function deleteEach(query) {
+  async function deleteEach(query, first = () => {}) {
     for (;;) {
       const page = await query.limit(100).get();
       if (page.empty) return;
-      for (const doc of page.docs) await db.recursiveDelete(doc.ref);
+      for (const doc of page.docs) {
+        await first(doc);
+        await db.recursiveDelete(doc.ref);
+      }
     }
   }
 
@@ -28,7 +32,9 @@ module.exports = ({options, uid, validUid, input}) => {
     await db.doc(`publicProfiles/${user}`).delete();
     for (const field of ['userAUid', 'userBUid']) {
       for (const name of ['matches', 'conversations', 'discoveryConversations', 'discoverySessions'])
-        await deleteEach(db.collection(name).where(field, '==', user));
+        await deleteEach(db.collection(name).where(field, '==', user),
+          // Recordings go first: afterwards nobody would know of them.
+          name === 'discoveryConversations' ? doc => eraseVoices(doc.id.replace(/^discovery_/, '')) : undefined);
     }
     await deleteEach(db.collection('interactions').where('fromUid', '==', user));
     await deleteEach(db.collection('interactions').where('toUid', '==', user));

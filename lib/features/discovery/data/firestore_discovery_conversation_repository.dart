@@ -310,7 +310,8 @@ class FirestoreDiscoveryConversationRepository
           id: data['id'] as String,
           conversationId: data['conversationId'] as String,
           senderUid: data['senderUid'] as String,
-          text: data['text'] as String,
+          text: data['text'] as String? ?? '',
+          voice: data['voice'] as int?,
           createdAt: (createdAt as Timestamp?)?.toDate());
     } on ArgumentError {
       throw const DiscoveryConversationFailure('invalidConversation');

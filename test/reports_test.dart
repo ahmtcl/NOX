@@ -151,8 +151,8 @@ ReportCase reportCase(
           (
             name: 'Ada',
             messages: [
-              (byReported: true, text: 'Neredesin?'),
-              (byReported: false, text: 'Yazma artık.')
+              (byReported: true, text: 'Neredesin?', voice: null),
+              (byReported: false, text: 'Yazma artık.', voice: null)
             ]
           )
         ],

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../safety/application/safety_controller.dart';
 import '../data/firestore_discovery_conversation_repository.dart';
@@ -6,6 +7,7 @@ import '../domain/discovery_conversation_repository.dart';
 import '../domain/discovery_conversation.dart';
 import '../domain/discovery_chat_message.dart';
 import '../domain/discovery_session.dart';
+import '../../voice/application/voice_controller.dart';
 import 'three_questions_controller.dart';
 
 final discoveryConversationRepositoryProvider =
@@ -16,6 +18,7 @@ class HiddenChatState {
   const HiddenChatState(
       {required this.conversation,
       required this.messages,
+      this.revealed = false,
       this.cursor,
       this.sending = false,
       this.loadingOlder = false,
@@ -23,6 +26,9 @@ class HiddenChatState {
   final DiscoveryConversation conversation;
   final List<DiscoveryChatMessage> messages;
   final Object? cursor;
+
+  /// Both agreed to see each other, which opens voices too.
+  final bool revealed;
   final bool sending, loadingOlder;
   final String? error;
 }
@@ -37,6 +43,7 @@ class HiddenChatController
   StreamSubscription<List<DiscoveryChatMessage>>? _subscription;
   StreamSubscription<DiscoverySession?>? _sessionSubscription;
   bool _disposed = false, _sending = false, _paging = false, _terminal = false;
+  bool _revealed = false;
   Object? _terminalError;
   final _messages = <String, DiscoveryChatMessage>{};
   Object? _cursor;
@@ -51,6 +58,7 @@ class HiddenChatController
       _sessionSubscription?.cancel();
     });
     final session = await _access();
+    _revealed = session.status == DiscoverySessionStatus.revealed;
     final repository = ref.read(discoveryConversationRepositoryProvider);
     _conversation = await repository.createConversationIfNeeded(
         session: session, userUid: key.userUid);
@@ -86,6 +94,10 @@ class HiddenChatController
             StackTrace.current);
       } else if (session.status == DiscoverySessionStatus.closed) {
         _fail(const DiscoveryConversationFailure('closed'), StackTrace.current);
+      } else if (!_revealed &&
+          session.status == DiscoverySessionStatus.revealed) {
+        _revealed = true;
+        if (state.hasValue && !_terminal) state = AsyncData(_value());
       }
     }, onError: (Object error, StackTrace stack) => _fail(error, stack));
     if (_terminal) throw _terminalError!;
@@ -139,6 +151,7 @@ class HiddenChatController
           return order == 0 ? b.id.compareTo(a.id) : order;
         })),
       cursor: _cursor,
+      revealed: _revealed,
       sending: _sending,
       loadingOlder: _paging,
       error: error);
@@ -152,21 +165,26 @@ class HiddenChatController
     state = AsyncError(error, stack);
   }
 
-  Future<bool> send(String text) async {
-    if (_disposed ||
-        _terminal ||
-        _sending ||
-        !state.hasValue ||
-        text.trim().isEmpty ||
-        text.trim().length > DiscoveryChatMessage.maxLength) return false;
+  Future<bool> send(String text) async =>
+      text.trim().isNotEmpty &&
+      text.trim().length <= DiscoveryChatMessage.maxLength &&
+      await _deliver(() => ref
+          .read(discoveryConversationRepositoryProvider)
+          .sendMessage(
+              conversation: _conversation,
+              senderUid: _key.userUid,
+              text: text));
+
+  Future<bool> sendVoice(Uint8List audio) => _deliver(() =>
+      ref.read(voiceApiProvider).send(_conversation, _key.userUid, audio));
+
+  Future<bool> _deliver(Future<DiscoveryChatMessage> Function() write) async {
+    if (_disposed || _terminal || _sending || !state.hasValue) return false;
     _sending = true;
     state = AsyncData(_value());
     try {
       await _access();
-      final message = await ref
-          .read(discoveryConversationRepositoryProvider)
-          .sendMessage(
-              conversation: _conversation, senderUid: _key.userUid, text: text);
+      final message = await write();
       if (_disposed || _terminal) return false;
       _merge([message]);
       _sending = false;

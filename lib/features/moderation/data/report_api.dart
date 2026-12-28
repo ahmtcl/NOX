@@ -7,6 +7,7 @@ import '../../../core/firebase/functions_error.dart';
 import '../../premium/domain/membership.dart';
 import '../../safety/domain/safety_models.dart';
 import '../../standing/data/standing_repository.dart';
+import '../../voice/data/voice_api.dart';
 
 /// [code] is `accessDenied`, `changed`, `restricted`, `administrator` or
 /// `unavailable`.
@@ -48,7 +49,11 @@ typedef MemberReport = ({
   String? details,
   DateTime at
 });
-typedef ReportedMessage = ({bool byReported, String text});
+typedef ReportedMessage = ({
+  bool byReported,
+  String text,
+  ({VoiceRef ref, int seconds})? voice
+});
 typedef Reporter = ({String? name, List<ReportedMessage> messages});
 typedef PastDecision = ({
   String action,
@@ -244,7 +249,17 @@ class CallableReportApi implements ReportApi {
                 for (final m in _maps(r['messages']))
                   (
                     byReported: m['byReported'] == true,
-                    text: m['text'] as String
+                    text: m['text'] as String,
+                    voice: switch (m['voice']) {
+                      final Map voice => (
+                          ref: (
+                            session: voice['session'] as String,
+                            id: voice['id'] as String
+                          ),
+                          seconds: voice['seconds'] as int
+                        ),
+                      _ => null
+                    }
                   )
               ]
             )

@@ -7,6 +7,7 @@ const sharp = require('sharp');
 const {checkPhoto} = require('./photo-check');
 const {administrator} = require('./photo-review');
 const {planOf} = require('./membership');
+const {readVoice, validMessage, validSession} = require('./voice');
 const {FOREVER, NEVER, letIn, memberCall, restricted, standingRef} = require('./standing');
 
 // Reports for administrators, one entry per reported member: a decision is
@@ -42,8 +43,9 @@ module.exports = ({options, uid, validUid, input}) => {
     const pages = await Promise.all([db.collection(`discoverySessions/${pair}/answers`).limit(MESSAGES).get(),
       newest(`discoveryConversations/discovery_${pair}/messages`), newest(`conversations/${pair}/messages`)]);
     return pages.flatMap(page => page.docs.map(doc => doc.data()))
-      .filter(m => typeof m.text === 'string')
-      .map(m => ({byReported: (m.senderUid ?? m.userUid) === reported, text: m.text, at: time(m.createdAt)}))
+      .filter(m => typeof m.text === 'string' || Number.isInteger(m.voice))
+      .map(m => ({byReported: (m.senderUid ?? m.userUid) === reported, text: m.text ?? '', at: time(m.createdAt),
+        ...(Number.isInteger(m.voice) ? {voice: {session: pair, id: m.id, seconds: m.voice}} : {})}))
       .sort((a, b) => a.at - b.at).slice(-MESSAGES);
   }
 
@@ -94,6 +96,18 @@ module.exports = ({options, uid, validUid, input}) => {
         reports: docs.map(doc => ({id: doc.id, by: reporters.indexOf(doc.data().reporterUid), reason: doc.data().reason,
           details: text(doc.data().details), at: time(doc.data().createdAt)})),
         reporters: reporters.map((_, i) => ({name: text(names[i].data()?.displayName), messages: talks[i]}))};
+    }),
+
+    // Only from a conversation with someone who reported this member.
+    getReportedVoice: memberCall(options, async request => {
+      await reviewer(request, ['uid', 'session', 'id']);
+      const {uid: user, session, id} = request.data;
+      if (!validSession(session) || !validMessage(id)) throw new HttpsError('invalid-argument', 'Invalid message');
+      const {userAUid: a, userBUid: b} = (await db.doc(`discoverySessions/${session}`).get()).data() ?? {};
+      if (a !== user && b !== user) throw new HttpsError('permission-denied', 'Access denied');
+      const reported = await db.collection('reports').where('reportedUid', '==', user).where('reporterUid', '==', a === user ? b : a).limit(1).get();
+      if (reported.empty) throw new HttpsError('permission-denied', 'Access denied');
+      return readVoice(session, id);
     }),
 
     // `reports` names the ones that were on the screen; one that came in since

@@ -20,11 +20,15 @@ TextStyle noxVoice(String text, Color color) {
 class NoxMessage extends StatelessWidget {
   const NoxMessage(
       {super.key,
-      required this.text,
+      this.text = '',
+      this.content,
       required this.own,
       required this.tone,
       this.time});
   final String text;
+
+  /// Stands in for the text and takes its colour, as a recording does.
+  final Widget? content;
   final bool own;
 
   /// The other person's tone.
@@ -34,6 +38,7 @@ class NoxMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = own ? tone.mine : tone;
+    final style = NoxType.style(500, size: 16, height: 1.35, color: color.ink);
     const round = Radius.circular(22);
     return Align(
         alignment: own ? Alignment.centerRight : Alignment.centerLeft,
@@ -52,9 +57,9 @@ class NoxMessage extends StatelessWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(text,
-                              style: NoxType.style(500,
-                                  size: 16, height: 1.35, color: color.ink)),
+                          content == null
+                              ? Text(text, style: style)
+                              : DefaultTextStyle(style: style, child: content!),
                           if (time != null) ...[
                             const SizedBox(height: 3),
                             Text(
@@ -77,7 +82,12 @@ class NoxComposer extends StatelessWidget {
       required this.onSend,
       this.onChanged,
       this.maxLength,
-      this.sendKey});
+      this.sendKey,
+      this.field,
+      this.action});
+
+  /// Stand in for the text field and for the send button.
+  final Widget? field, action;
   final TextEditingController controller;
   final String hint;
   final bool sending, enabled;
@@ -97,51 +107,55 @@ class NoxComposer extends StatelessWidget {
             borderRadius: BorderRadius.all(Radius.circular(32))),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
-              child: TextField(
-                  controller: controller,
-                  enabled: enabled && !sending,
-                  minLines: 1,
-                  maxLines: 4,
-                  maxLength: maxLength,
-                  maxLengthEnforcement: MaxLengthEnforcement.none,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: NoxType.style(600,
-                      size: 16, height: 1.3, color: NoxPalette.text),
-                  // The limit only matters near the end.
-                  buildCounter: (_,
-                          {required currentLength,
-                          required isFocused,
-                          maxLength}) =>
-                      maxLength == null || currentLength < maxLength - 100
-                          ? null
-                          : Text('$currentLength/$maxLength'),
-                  onChanged: onChanged,
-                  decoration: InputDecoration(
-                      hintText: hint,
-                      filled: false,
-                      contentPadding: const EdgeInsets.fromLTRB(20, 15, 8, 15),
-                      border: border,
-                      enabledBorder: border,
-                      disabledBorder: border,
-                      focusedBorder: border))),
+              child: field ??
+                  TextField(
+                      controller: controller,
+                      enabled: enabled && !sending,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: maxLength,
+                      maxLengthEnforcement: MaxLengthEnforcement.none,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: NoxType.style(600,
+                          size: 16, height: 1.3, color: NoxPalette.text),
+                      // The limit only matters near the end.
+                      buildCounter: (_,
+                              {required currentLength,
+                              required isFocused,
+                              maxLength}) =>
+                          maxLength == null || currentLength < maxLength - 100
+                              ? null
+                              : Text('$currentLength/$maxLength'),
+                      onChanged: onChanged,
+                      decoration: InputDecoration(
+                          hintText: hint,
+                          filled: false,
+                          contentPadding:
+                              const EdgeInsets.fromLTRB(20, 15, 8, 15),
+                          border: border,
+                          enabledBorder: border,
+                          disabledBorder: border,
+                          focusedBorder: border))),
           Padding(
               padding: const EdgeInsets.all(4),
-              child: IconButton.filled(
-                  key: sendKey,
-                  tooltip: 'Gönder',
-                  style: IconButton.styleFrom(
-                      fixedSize: const Size(48, 48),
-                      backgroundColor: NoxPalette.lilac,
-                      foregroundColor: NoxPalette.ground,
-                      disabledBackgroundColor: NoxPalette.line,
-                      disabledForegroundColor: NoxPalette.muted),
-                  onPressed: enabled && !sending ? onSend : null,
-                  icon: sending
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, semanticsLabel: 'Gönderiliyor…'))
-                      : const Icon(Icons.arrow_forward_rounded, size: 26))),
+              child: action ??
+                  IconButton.filled(
+                      key: sendKey,
+                      tooltip: 'Gönder',
+                      style: IconButton.styleFrom(
+                          fixedSize: const Size(48, 48),
+                          backgroundColor: NoxPalette.lilac,
+                          foregroundColor: NoxPalette.ground,
+                          disabledBackgroundColor: NoxPalette.line,
+                          disabledForegroundColor: NoxPalette.muted),
+                      onPressed: enabled && !sending ? onSend : null,
+                      icon: sending
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  semanticsLabel: 'Gönderiliyor…'))
+                          : const Icon(Icons.arrow_forward_rounded, size: 26))),
         ]));
   }
 }

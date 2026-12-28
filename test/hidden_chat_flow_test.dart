@@ -306,11 +306,9 @@ void main() {
       'room empty state and hidden chat send validation do not create sessions',
       (t) async {
     final f = Fixture();
-    VoidCallback? send() => t
-        .widget<IconButton>(find.ancestor(
-            of: find.byIcon(Icons.arrow_forward_rounded),
-            matching: find.byType(IconButton)))
-        .onPressed;
+    final arrow = find.ancestor(
+        of: find.byIcon(Icons.arrow_forward_rounded),
+        matching: find.byType(IconButton));
     f.sessions.values.clear();
     await f.open(t, path: '/discovery/room');
     expect(find.text('Henüz keşif oturumu yok.'), findsOneWidget);
@@ -318,10 +316,11 @@ void main() {
     await t.pumpWidget(const SizedBox());
     f.sessions.values['a_b'] = session();
     await f.open(t);
-    expect(send(), isNull);
+    // Without words there is a microphone instead.
+    expect(arrow, findsNothing);
     await t.enterText(find.byType(TextField), 'x' * 1001);
     await t.pumpAndSettle();
-    expect(send(), isNull);
+    expect(t.widget<IconButton>(arrow).onPressed, isNull);
     expect(f.conversations.writes, 0);
   });
   test('realtime permission failure terminates and removes stored messages',

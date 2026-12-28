@@ -9,6 +9,8 @@ import '../../safety/domain/safety_models.dart';
 import '../application/report_controller.dart';
 import '../../premium/application/membership_controller.dart';
 import '../data/report_api.dart';
+import '../../voice/application/voice_controller.dart';
+import '../../voice/presentation/voice_player_row.dart';
 import 'grant_sheet.dart';
 import 'review_widgets.dart';
 
@@ -383,7 +385,17 @@ class _Case extends StatelessWidget {
                                       : reporterName(i),
                                   style: theme.bodySmall),
                               const SizedBox(height: 2),
-                              Text(message.text),
+                              if (message.voice case final voice?)
+                                VoicePlayerRow(
+                                    id: voice.ref.id,
+                                    seconds: voice.seconds,
+                                    load: () => ProviderScope.containerOf(
+                                            context,
+                                            listen: false)
+                                        .read(voiceApiProvider)
+                                        .loadReported(shown.uid, voice.ref))
+                              else
+                                Text(message.text),
                             ]))),
           ],
           if (shown.history.isNotEmpty) ...[

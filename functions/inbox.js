@@ -8,6 +8,7 @@ const {notify} = require('./push');
 //   turn            whether the next step is theirs
 //   opened          both answers to the current question can be read
 //   text, mine      the beginning of the last message, and who wrote it
+//   voice           its length in seconds, when it was spoken and has no text
 //   unread          what happened since they last looked; they may set it to 0
 //   at              when something last happened
 //   pushedAt        when their phone was last told about it
@@ -52,6 +53,7 @@ async function refresh(id, {event = null, by = null, at = null, kind = null} = {
         .sort((x, y) => y.toMillis() - x.toMillis())[0] ?? Timestamp.now();
       tx.set(refs[i], {status: session.status, index, turn: turns[i], opened,
         text: typeof last?.text === 'string' ? [...last.text].slice(0, PREVIEW).join('') : null, mine: last?.senderUid === user,
+        ...(Number.isInteger(last?.voice) ? {voice: last.voice} : {}),
         unread, at: when, events: event === null || again ? known : [...known, event].slice(-10),
         pushedAt: push ? Timestamp.now() : old?.pushedAt ?? null, updatedAt: FieldValue.serverTimestamp()});
     });

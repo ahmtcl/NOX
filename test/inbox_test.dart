@@ -46,6 +46,7 @@ InboxEntry entry(
         bool opened = false,
         int unread = 0,
         String? text,
+        int? voice,
         bool mine = false,
         DateTime? at}) =>
     InboxEntry(id,
@@ -55,6 +56,7 @@ InboxEntry entry(
         opened: opened,
         unread: unread,
         text: text,
+        voice: voice,
         mine: mine,
         at: at ?? DateTime(2026, 1, 2, 3, 4));
 
@@ -108,6 +110,9 @@ void main() {
       l.chatLine(entry(status: questions, opened: true)),
     }, hasLength(7));
     expect(l.chatLine(entry(text: 'Selam', mine: true)), 'Sen: Selam');
+    expect(l.chatLine(entry(voice: 4, mine: true)), 'Sen: Sesli mesaj');
+    expect(l.chatLine(entry(status: DiscoverySessionStatus.revealed, voice: 4)),
+        'Sesli mesaj');
     final at = DateTime(2026, 5, 6, 7, 8);
     expect(l.shortTime(at, now: DateTime(2026, 5, 6, 22)), '07:08');
     expect(l.shortTime(at, now: DateTime(2026, 5, 7, 1)), '06.05');

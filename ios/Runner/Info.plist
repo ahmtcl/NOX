@@ -7,6 +7,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>NOX, profilini doğrulamak istediğinde özçekim yapabilmen için kamerana erişir.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>NOX, sohbette sesli mesaj kaydedebilmen için mikrofonuna erişir.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>NOX, profiline eklemek istediğin fotoğrafı seçebilmen için fotoğraflarına erişir.</string>
 	<key>CFBundleDevelopmentRegion</key>

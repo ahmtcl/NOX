@@ -1086,6 +1086,36 @@ class AppLocalizations {
   String get careLink => isTurkish
       ? 'Tanımadığın birinin bağlantısını açarken dikkatli ol. Şifreni hiçbir sayfaya yazma.'
       : 'Be careful with links from someone you do not know. Never enter your password.';
+  String get voiceLine => isTurkish ? 'Sesli mesaj' : 'Voice message';
+  String get voiceRecord =>
+      isTurkish ? 'Sesli mesaj kaydet' : 'Record a voice message';
+  String get voiceStop => isTurkish ? 'Durdur' : 'Stop';
+  String voicePlay(int seconds) => isTurkish
+      ? 'Sesli mesajı dinle, $seconds saniye'
+      : 'Play the voice message, $seconds seconds';
+  String get voiceDelete => isTurkish ? 'Kaydı sil' : 'Delete recording';
+  String get voiceHeld =>
+      isTurkish ? 'Bırakınca dinleyebilirsin' : 'Let go to listen first';
+  String get voiceFree =>
+      isTurkish ? 'Bitince düğmeye dokun' : 'Tap the button when done';
+  String get voiceLocked => isTurkish
+      ? 'Sesler, fotoğraflarınız karşılıklı açılınca açılır.'
+      : 'Voices open once you can both see each other’s photos.';
+  String get voiceReady => isTurkish
+      ? 'Mikrofon hazır. Şimdi basılı tutup konuş.'
+      : 'The microphone is ready. Hold the button and speak.';
+  String get voiceNoMicrophone => isTurkish
+      ? 'Sesli mesaj için telefonunun ayarlarından NOX’a mikrofon izni ver.'
+      : 'To send a voice message, allow NOX to use the microphone in your phone’s settings.';
+  String get voiceTooShort => isTurkish
+      ? 'Çok kısa oldu. Basılı tutup konuş.'
+      : 'That was too short. Hold the button and speak.';
+  String get voiceNotRecorded => isTurkish
+      ? 'Ses kaydedilemedi. Tekrar deneyebilirsin.'
+      : 'Nothing was recorded. Please try again.';
+  String get voiceFailed => isTurkish
+      ? 'Ses açılamadı. Tekrar dokun.'
+      : 'It could not be played. Tap again.';
   String get careTooFast => isTurkish
       ? 'Çok hızlı yazdın. Biraz bekleyip tekrar gönderebilirsin.'
       : 'That was fast. Wait a moment and send it again.';
@@ -1105,7 +1135,7 @@ class AppLocalizations {
   String get chatTurn => isTurkish ? 'Sıra sende' : 'Your turn';
   String get chatWaiting => isTurkish ? 'Sıra onda' : 'Their turn';
   String chatLine(InboxEntry entry) {
-    final text = entry.text;
+    final text = entry.voice == null ? entry.text : voiceLine;
     if (text != null) {
       return entry.mine ? '${isTurkish ? 'Sen' : 'You'}: $text' : text;
     }

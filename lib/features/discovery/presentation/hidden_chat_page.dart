@@ -17,6 +17,9 @@ import '../application/three_questions_controller.dart';
 import '../../match/presentation/match_identity.dart';
 import '../../safety/presentation/member_safety_actions.dart';
 import '../../safety/presentation/message_care.dart';
+import '../../voice/application/voice_controller.dart';
+import '../../voice/presentation/voice_composer.dart';
+import '../../voice/presentation/voice_player_row.dart';
 import '../domain/discovery_conversation_repository.dart';
 import '../domain/discovery_question_pool.dart';
 import '../domain/public_profile.dart';
@@ -213,6 +216,17 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                           NoxMessage(
                               tone: noxToneOf(otherUid),
                               text: message.text,
+                              content: message.voice == null
+                                  ? null
+                                  : VoicePlayerRow(
+                                      id: message.id,
+                                      seconds: message.voice!,
+                                      load: () => ref
+                                              .read(voiceApiProvider)
+                                              .load((
+                                            session: widget.sessionId,
+                                            id: message.id
+                                          ))),
                               time: message.createdAt,
                               own: message.senderUid == key.userUid),
                         ],
@@ -260,12 +274,16 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                         icon:
                                             const Icon(Icons.lightbulb_outline),
                                         label: const Text('Soru öner'))),
-                                NoxComposer(
+                                VoiceComposer(
+                                    key: ValueKey(key),
+                                    open: value.revealed,
+                                    onSendVoice: (audio) => ref
+                                        .read(hiddenChatProvider(key).notifier)
+                                        .sendVoice(audio),
                                     controller: _text,
                                     hint: 'Sözünü söyle…',
                                     maxLength: 1000,
                                     sending: value.sending,
-                                    enabled: true,
                                     onChanged: (_) => setState(() {}),
                                     onSend: _text.text.trim().isEmpty ||
                                             _text.text.trim().length > 1000

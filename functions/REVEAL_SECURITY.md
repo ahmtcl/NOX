@@ -191,6 +191,15 @@ and gets no notifications; only their matches learn that they are away, never un
 when. Incognito needs Deluxe on every read: without the plan the member is hidden from
 everyone and finds nobody until they choose again, so nobody is opened up unasked.
 
+## Voice messages
+
+A voice opens with the photos: `sendVoice` needs a `revealed` session. The server checks
+that the file is one sound track of at most a minute, blanks notes about the phone, and
+keeps it at `voices/{session}/{message}.m4a`, which no Storage rule opens. `getVoice`
+checks membership and blocks on every play. A voice counts towards the same message
+rate, disappears with either account, and an administrator can hear it only in a
+conversation whose other side reported the member (`getReportedVoice`).
+
 ## Message rate and hurtful words
 
 A member can send 20 messages a minute, in all chats together. The rules accept a

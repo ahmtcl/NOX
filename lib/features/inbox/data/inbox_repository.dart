@@ -11,6 +11,7 @@ class InboxEntry {
       this.opened = false,
       this.unread = 0,
       this.text,
+      this.voice,
       this.mine = false,
       required this.at});
   final String sessionId;
@@ -28,6 +29,9 @@ class InboxEntry {
 
   /// Beginning of the last message, and whether the member wrote it.
   final String? text;
+
+  /// Its length in seconds, when it was spoken.
+  final int? voice;
   final bool mine;
   final DateTime at;
 
@@ -44,6 +48,7 @@ class InboxEntry {
         opened: data['opened'] == true,
         unread: unread is int && unread > 0 ? unread : 0,
         text: text is String ? text : null,
+        voice: data['voice'] is int ? data['voice'] as int : null,
         mine: data['mine'] == true,
         at: at.toDate());
   }

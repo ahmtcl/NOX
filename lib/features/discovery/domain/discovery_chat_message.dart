@@ -3,13 +3,15 @@ class DiscoveryChatMessage {
     required this.id,
     required this.conversationId,
     required this.senderUid,
-    required String text,
+    String text = '',
+    this.voice,
     this.createdAt,
   }) : text = text.trim() {
     if (id.trim().isEmpty ||
         conversationId.trim().isEmpty ||
         senderUid.trim().isEmpty ||
-        this.text.isEmpty ||
+        this.text.isEmpty == (voice == null) ||
+        (voice != null && voice! < 1) ||
         this.text.length > maxLength) {
       throw ArgumentError('invalid discovery chat message');
     }
@@ -21,5 +23,8 @@ class DiscoveryChatMessage {
   final String conversationId;
   final String senderUid;
   final String text;
+
+  /// Length in seconds of a spoken message, which has no text.
+  final int? voice;
   final DateTime? createdAt;
 }

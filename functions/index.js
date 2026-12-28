@@ -98,5 +98,6 @@ Object.assign(exports, require('./members')({options, uid, validUid, input, eras
 Object.assign(exports, require('./reports')({options, uid, validUid, input}));
 Object.assign(exports, require('./inbox')({options}));
 Object.assign(exports, require('./visibility').callables({options, uid, input}));
+Object.assign(exports, require('./voice').callables({options, uid, input}));
 Object.assign(exports, require('./push').callables({options, uid, input}));
 Object.assign(exports, require('./standing').callables({options, uid, input}));

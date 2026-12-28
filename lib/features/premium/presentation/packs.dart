@@ -175,7 +175,7 @@ class _BoostSheetState extends ConsumerState<_BoostSheet> {
     } on BoostFailure catch (failure) {
       error = switch (failure.code) {
         'hidden' =>
-          'Şu an Keşfet’te görünmüyorsun. Keşif Tercihleri’nden görünürlüğünü aç.',
+          'Şu an Keşfet’te görünmüyorsun. Ayarlar’daki Görünürlük’ten “Herkese görün”ü seç.',
         'noBoost' => 'Kullanılabilir Boost hakkın yok.',
         _ => 'Boost başlatılamadı. Tekrar dene.'
       };

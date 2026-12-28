@@ -28,6 +28,7 @@ class PlanOffer {
     'Sana ilgi gösterenleri görme',
     'Bütün filtreler: aktif kişiler, ortak noktalar ve dahası',
     'Günde 1 yerine 5 Özel İlgi',
+    'Görünmezlik: seni yalnızca ilgi gösterdiklerin görür',
     'Her ay 1 Boost hediye',
   ]);
   static const all = [basic, deluxe];

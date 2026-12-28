@@ -394,8 +394,6 @@ void main() {
       safetyRepositoryProvider.overrideWithValue(hidden.Safety()),
     ]);
     expect(find.text('Yakınlık, yaş ve diğer filtreler'), findsOneWidget);
-    await t.tap(find.byType(Switch));
-    await t.pumpAndSettle();
     await t.ensureVisible(find.text('Kaydet'));
     await t.pumpAndSettle();
     await t.tap(find.text('Kaydet'));
@@ -403,7 +401,9 @@ void main() {
     final saved = repo.saved.single;
     expect(saved.preferredGender, 'man');
     expect(saved.preferredAgeRange, isNull);
-    expect(saved.discoveryEnabled, isFalse);
+    // Visibility has its own page and is the server's to write.
+    expect(saved.discoveryEnabled, isNull);
+    expect(find.text('Görünürlük'), findsOneWidget);
   });
 
   for (final isPrivacy in [true, false]) {

@@ -97,6 +97,7 @@ class _Comparison extends StatelessWidget {
     ('“Geç”i geri alma', 'Yok', 'Var', 'Var'),
     ('Özel İlgi', 'Satın al', 'Günde 1', 'Günde 5'),
     ('Seninle ilgilenenleri görme', 'Yok', 'Yok', 'Var'),
+    ('Görünmezlik', 'Yok', 'Yok', 'Var'),
   ];
 
   @override

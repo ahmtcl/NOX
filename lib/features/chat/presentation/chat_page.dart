@@ -90,6 +90,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   ? AppLocalizations.of(context).careTooFast
                   : 'Sohbet şu anda yüklenemiyor.'),
             ),
+          if (ref.watch(memberProfileProvider(session.otherUid)).valueOrNull
+              case final member? when member.away)
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(AppLocalizations.of(context)
+                    .awayMatch(member.nameOr(true)))),
           Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: NoxComposer(

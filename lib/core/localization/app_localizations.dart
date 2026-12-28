@@ -6,6 +6,7 @@ import '../../features/inbox/data/inbox_repository.dart';
 import '../../features/moderation/data/report_api.dart';
 import '../../features/notifications/data/push_messaging.dart';
 import '../../features/premium/domain/membership.dart';
+import '../../features/visibility/data/presence_repository.dart';
 import '../../features/safety/domain/safety_models.dart';
 import '../../features/standing/data/standing_repository.dart';
 
@@ -1006,6 +1007,68 @@ class AppLocalizations {
             : 'When you both choose to open the photos.',
       };
 
+  String get presenceTitle => isTurkish ? 'Görünürlük' : 'Visibility';
+  String get presenceOpen =>
+      isTurkish ? 'Herkese görün' : 'Visible to everyone';
+  String get presenceAway => isTurkish ? 'Ara ver' : 'Take a break';
+  String presenceName(PresenceMode mode) => switch (mode) {
+        PresenceMode.open => presenceOpen,
+        PresenceMode.incognito =>
+          isTurkish ? 'Görünmez · Deluxe' : 'Incognito · Deluxe',
+        PresenceMode.away => presenceAway,
+      };
+  String presenceBody(PresenceMode mode) => switch (mode) {
+        PresenceMode.open => isTurkish
+            ? 'Sana uyan herkes seni Keşfet’te görebilir.'
+            : 'Everyone who suits you can find you in discovery.',
+        PresenceMode.incognito => isTurkish
+            ? 'Gezmeye devam edersin. Seni Keşfet’te yalnızca ilgi gösterdiğin kişiler görür.'
+            : 'You keep browsing. Only the people you show interest in can find you.',
+        PresenceMode.away => isTurkish
+            ? 'Keşfet durur, telefonuna bildirim gelmez. Eşleşmelerin ve sohbetlerin sürer.'
+            : 'Discovery and notifications stop. Your matches and chats stay.',
+      };
+  String get awayHowLong => isTurkish ? 'Ne kadar?' : 'For how long?';
+  String awayDays(int? days) => switch (days) {
+        1 => isTurkish ? '1 gün' : '1 day',
+        7 => isTurkish ? '1 hafta' : '1 week',
+        _ => isTurkish ? 'Ben dönene kadar' : 'Until I come back',
+      };
+  String get awayTitle => isTurkish ? 'Ara verdin' : 'You are on a break';
+  String get awayBody => isTurkish
+      ? 'Keşfet’te görünmüyorsun ve bildirim almıyorsun. Eşleştiğin kişiler ara verdiğini görür.'
+      : 'You are not in discovery and get no notifications. Your matches can see that you are away.';
+  String awayUntil(String time) => isTurkish ? 'Dönüş: $time.' : 'Back: $time.';
+  String get awayOpenEnd => isTurkish
+      ? 'Sen dönene kadar ara sürer.'
+      : 'Your break lasts until you come back.';
+  String get awayBack => isTurkish ? 'Geri dön' : 'Come back';
+  String get awayInstead =>
+      isTurkish ? 'Silmek yerine ara ver' : 'Take a break instead';
+  String awayMatch(String name) => isTurkish
+      ? '${name.isEmpty ? 'Karşındaki kişi' : name} şu an ara verdi. Sözünü dönünce görecek.'
+      : '${name.isEmpty ? 'This person' : name} is taking a break and will see your words later.';
+  String get incognitoOverTitle =>
+      isTurkish ? 'Seni gizli tuttuk' : 'We kept you hidden';
+  String get incognitoOverBody => isTurkish
+      ? 'Deluxe planın bitti, görünmezlik de. Sen seçene kadar kimse seni görmez, sen de yeni kişi görmezsin.'
+      : 'Your Deluxe plan ended, and incognito with it. Until you choose, nobody finds you and you meet nobody new.';
+  String get incognitoPlan => isTurkish ? 'Deluxe’a bak' : 'See Deluxe';
+  String get incognitoLocked => isTurkish
+      ? 'Görünmezlik Deluxe planına dahildir.'
+      : 'Incognito is part of the Deluxe plan.';
+  String get presenceSave => isTurkish ? 'Kaydet' : 'Save';
+  String get presenceSaved =>
+      isTurkish ? 'Görünürlüğün kaydedildi.' : 'Your visibility was saved.';
+  String presenceError(String code) => switch (code) {
+        'premiumRequired' => incognitoLocked,
+        'incomplete' => isTurkish
+            ? 'Önce profiline doğum tarihini ekle.'
+            : 'Add your birth date to your profile first.',
+        _ => isTurkish
+            ? 'Kaydedilemedi. Tekrar deneyebilirsin.'
+            : 'It was not saved. Please try again.',
+      };
   String get careTitle =>
       isTurkish ? 'Bu söz kırıcı olabilir' : 'These words may hurt';
   String get careBody => isTurkish

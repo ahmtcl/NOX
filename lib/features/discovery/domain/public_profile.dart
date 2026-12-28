@@ -25,6 +25,7 @@ class PublicProfile {
       this.connectionValues,
       this.attractionPreferences,
       this.weekendStyles,
+      this.away = false,
       this.discoveryEnabled = true,
       this.boosted = false,
       this.photo = false,
@@ -68,6 +69,9 @@ class PublicProfile {
   /// Set by the server while the first photo is one that was compared with a
   /// selfie of this member.
   final bool verified;
+
+  /// Only told about a match: they are taking a break.
+  final bool away;
   final DateTime? updatedAt;
   factory PublicProfile.fromPrivateProfile(UserProfile profile,
           {bool discoveryEnabled = true}) =>
@@ -137,6 +141,7 @@ class PublicProfile {
           boosted: data['boosted'] == true,
           photo: data['photo'] == true,
           verified: data['verified'] == true,
+          away: data['away'] == true,
           updatedAt: data['updatedAt'] is Timestamp
               ? (data['updatedAt'] as Timestamp).toDate()
               : null);

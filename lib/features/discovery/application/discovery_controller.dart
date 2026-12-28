@@ -10,6 +10,7 @@ import '../domain/discovery_filter.dart';
 import '../domain/discovery_repository.dart';
 import '../domain/public_profile.dart';
 import '../../safety/application/safety_controller.dart';
+import '../../visibility/application/presence_controller.dart';
 import 'discovery_filter_controller.dart';
 
 final discoveryRepositoryProvider =
@@ -40,7 +41,14 @@ class DiscoveryController extends AsyncNotifier<List<PublicProfile>> {
     // A different account must never inherit the previous member's list.
     ref.watch(authControllerProvider.select((auth) => auth.user?.id));
     // A new filter starts a new list.
-    _filter = await ref.watch(discoveryFilterProvider.future);
+    final filter = ref.watch(discoveryFilterProvider.future);
+    // Who is not to be found does not look around either.
+    final closed = ref.watch(deckClosedProvider) != null;
+    _filter = await filter;
+    if (closed) {
+      _cursor = null;
+      return [];
+    }
     return _load();
   }
 

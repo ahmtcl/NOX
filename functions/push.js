@@ -6,6 +6,7 @@ const {onDocumentWritten} = require('firebase-functions/v2/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {logger} = require('firebase-functions/v2');
 const {memberCall, restricted} = require('./standing');
+const {modeOf} = require('./visibility');
 
 // Phone notifications. They pass through Google and Apple and lie on a lock
 // screen, so they never carry a name, a text or an id: only that something
@@ -33,8 +34,8 @@ const build = (kind, language) => ({
 async function notify(user, kind) {
   try {
     const db = getFirestore();
-    const [settings, standing] = await db.getAll(db.doc(`notificationSettings/${user}`), db.doc(`standing/${user}`));
-    if (settings.data()?.[kind] === false || restricted(standing)) return;
+    const [settings, standing, card] = await db.getAll(...['notificationSettings', 'standing', 'publicProfiles'].map(name => db.doc(`${name}/${user}`)));
+    if (settings.data()?.[kind] === false || restricted(standing) || modeOf(card.data()) === 'away') return;
     const devices = (await db.collection('devices').where('uid', '==', user).limit(DEVICES).get()).docs;
     if (!devices.length) return;
     const messages = devices.map(doc => ({token: doc.data().token, ...build(kind, doc.data().language === 'en' ? 'en' : 'tr')}));

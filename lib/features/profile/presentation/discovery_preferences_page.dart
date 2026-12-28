@@ -49,7 +49,6 @@ class _Form extends ConsumerStatefulWidget {
 
 class _FormState extends ConsumerState<_Form> {
   late String _gender = widget.preferences?.preferredGender ?? 'everyone';
-  late bool _visible = widget.preferences?.discoveryEnabled ?? true;
   bool _saving = false;
 
   Future<void> _save() async {
@@ -59,8 +58,7 @@ class _FormState extends ConsumerState<_Form> {
     setState(() => _saving = true);
     try {
       await ref.read(profileRepositoryProvider).updatePreferences(
-          UserPreferences(
-              uid: uid, preferredGender: _gender, discoveryEnabled: _visible));
+          UserPreferences(uid: uid, preferredGender: _gender));
       ref.invalidate(discoveryPreferencesProvider);
       ref.invalidate(discoveryControllerProvider);
       messenger.showSnackBar(
@@ -100,18 +98,13 @@ class _FormState extends ConsumerState<_Form> {
               Icons.tune_rounded,
               'Yakınlık, yaş ve diğer filtreler',
               () => context.push('/discovery/filters')
+            ),
+            (
+              Icons.visibility_outlined,
+              l.presenceTitle,
+              () => context.push('/settings/visibility')
             )
           ])),
-      NoxCard(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: SwitchListTile(
-              title: const Text('Keşfet’te görün'),
-              subtitle: const Text(
-                  'Kapatınca yeni kişiler seni görmez. Eşleşmelerin ve sohbetlerin sürer.'),
-              value: _visible,
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _visible = value))),
       const SizedBox(height: 24),
       FilledButton(
           onPressed: _saving ? null : _save,

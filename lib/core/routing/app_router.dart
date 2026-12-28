@@ -39,6 +39,7 @@ import '../../features/moderation/presentation/reports_page.dart';
 import '../../features/standing/application/standing_controller.dart';
 import '../../features/standing/presentation/standing_page.dart';
 import '../../features/verification/presentation/verification_page.dart';
+import '../../features/visibility/presentation/visibility_page.dart';
 import 'main_navigation_shell.dart';
 
 final _routerRefreshProvider = Provider<_RouterRefresh>((ref) {
@@ -188,6 +189,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const SelfieReviewPage()),
       GoRoute(
           path: '/settings/reports', builder: (_, __) => const ReportsPage()),
+      GoRoute(
+          path: '/settings/visibility',
+          builder: (_, __) => const VisibilityPage()),
       GoRoute(
           path: '/settings/notifications',
           builder: (_, __) => const NotificationSettingsPage()),

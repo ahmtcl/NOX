@@ -7,6 +7,7 @@ const {planOf} = require('./membership');
 const {hasContact,showsPhoto,wants} = require('./people');
 const {checkPhoto,checkRef} = require('./photo-check');
 const {verifiedAmong} = require('./verification');
+const {findable,mayLook,modeOf} = require('./visibility');
 const BOOSTED = 5;
 const options = {region:'europe-west1',maxInstances:10,enforceAppCheck:process.env.FUNCTIONS_EMULATOR !== 'true'};
 const db = () => getFirestore();
@@ -158,9 +159,11 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
         return m?.status==='active' && m.userAUid===a && m.userBUid===b && yes(mine) && yes(theirs);
       };
       const marked=await verifiedAmong((...refs)=>tx.getAll(...refs),found.filter(f=>!f.blocked).map(f=>[f.doc.id,f.profile]));
-      return {profiles:found.map((f,i)=>f.blocked ? null : {...present(f.doc,f.profile,matched(i)),...(marked.has(f.doc.id) ? {verified:true} : {})}).filter(Boolean),nextCursor:null};
+      return {profiles:found.map((f,i)=>f.blocked ? null : {...present(f.doc,f.profile,matched(i)),...(matched(i) && modeOf(f.doc.data())==='away' ? {away:true} : {}),...(marked.has(f.doc.id) ? {verified:true} : {})}).filter(Boolean),nextCursor:null};
     }
-    const [mine,myPreferences,membership]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`),db().doc(`memberships/${user}`));
+    const [mine,myPreferences,membership,myCard]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`),db().doc(`memberships/${user}`),db().doc(`publicProfiles/${user}`));
+    if(!mayLook(myCard.data(),membership)) return {profiles:[],nextCursor:null};
+    const meets=docs=>findable((...refs)=>tx.getAll(...refs),user,docs);
     const me={gender:mine.data()?.gender},filter=parse(r.data.filter,planOf(membership));
     const photos=new Map(),chosen=new Map();
     const suits=f=>{
@@ -175,7 +178,8 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       // Boosted people come first, on top of the page, and only if they suit.
       const ids=(await tx.get(db().collection('boosts').where('until','>',Timestamp.now()).orderBy('until').limit(30))).docs.map(d=>d.id);
       const cards=ids.length ? await tx.getAll(...ids.map(id=>db().doc(`publicProfiles/${id}`))) : [];
-      for(const f of await people(cards.filter(d=>d.data()?.discoveryEnabled===true))) {
+      const open=await meets(cards);
+      for(const f of await people(cards.filter(d=>open.has(d.id)))) {
         const person=suits(f);
         if(person && boosted.length<BOOSTED) boosted.push({...person,boosted:true});
       }
@@ -187,9 +191,10 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       if(last!==null) q=q.startAfter(last);
       const docs=(await tx.get(q)).docs,batch=docs.slice(0,30);
       more=docs.length>30;
+      const open=await meets(batch);
       for(const [index,f] of (await people(batch)).entries()) {
         last=f.doc.id;
-        const person=first.has(f.doc.id) ? null : suits(f);
+        const person=first.has(f.doc.id) || !open.has(f.doc.id) ? null : suits(f);
         if(!person) continue;
         profiles.push(person);
         if(profiles.length===limit) {more=more || index<batch.length-1;break;}

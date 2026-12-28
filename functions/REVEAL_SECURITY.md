@@ -183,6 +183,14 @@ stage, whose turn it is, the beginning of the last message and an unread count. 
 its owner reads it and may only set `unread` to 0. It goes away for both when the
 conversation is closed, blocked or erased. A one-sided wish to reveal never shows up.
 
+## Breaks and incognito
+
+`visibility` on `publicProfiles/{uid}` is written by `setVisibility` alone; the owner can
+read it, and discovery never returns it. On a break a member is not found, finds nobody
+and gets no notifications; only their matches learn that they are away, never until
+when. Incognito needs Deluxe on every read: without the plan the member is hidden from
+everyone and finds nobody until they choose again, so nobody is opened up unasked.
+
 ## Message rate and hurtful words
 
 A member can send 20 messages a minute, in all chats together. The rules accept a

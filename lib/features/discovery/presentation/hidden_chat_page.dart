@@ -235,6 +235,13 @@ class _HiddenChatPageState extends ConsumerState<HiddenChatPage> {
                                 ? AppLocalizations.of(context).careTooFast
                                 : 'İşlem tamamlanamadı. Tekrar deneyebilirsin.',
                             style: const TextStyle(color: NoxPalette.danger))),
+                  if (member?.away ?? false)
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                        child: Text(
+                            AppLocalizations.of(context)
+                                .awayMatch(member!.nameOr(true)),
+                            style: const TextStyle(color: NoxPalette.muted))),
                   ConstrainedBox(
                       constraints:
                           BoxConstraints(maxHeight: box.maxHeight * .75),

@@ -6,6 +6,7 @@ const sharp = require('sharp');
 const questions = require('./answer-ids.json');
 const {hasContact, showsPhoto, wants} = require('./people');
 const {checkPhoto, checkRef} = require('./photo-check');
+const {findable} = require('./visibility');
 
 // Two guesses at most: a miss clears half of the frost, the second all of it.
 const GUESSES = 2;
@@ -45,7 +46,7 @@ module.exports = ({options, uid, validUid, input}) => {
     const [card, profile, preferences, mine, myPreferences, ab, ba, standing, guess] = await tx.getAll(
       ...[`publicProfiles/${target}`, `profiles/${target}`, `preferences/${target}`, `profiles/${viewer}`, `preferences/${viewer}`,
         `blocks/${viewer}_${target}`, `blocks/${target}_${viewer}`, `standing/${target}`].map(path => db.doc(path)), guessRef);
-    if (ab.exists || ba.exists || restricted(standing) || card.data()?.discoveryEnabled !== true || !showsPhoto(preferences.data(), profile.data()) ||
+    if (ab.exists || ba.exists || restricted(standing) || !(await findable((...refs) => tx.getAll(...refs), viewer, [card])).has(target) || !showsPhoto(preferences.data(), profile.data()) ||
         !wants(preferences.data(), {gender: mine.data()?.gender}) || !wants(myPreferences.data(), {gender: profile.data().gender})) deny();
     const url = profile.data().photoUrls[0];
     if (judged && (await tx.get(checkRef(url, target))).data()?.status !== 'ok') deny();

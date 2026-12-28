@@ -133,8 +133,10 @@ service cloud.firestore {
       // anonymous allowlist through the authenticated backend.
       allow read: if self(uid);
       allow create, update: if self(uid)
-        && onlyKeys(['uid', 'displayName', 'age', 'city', 'bio', 'sentence', 'avatar', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'musicPreferences', 'travelStyles', 'connectionValues', 'discoveryEnabled', 'updatedAt'])
+        && onlyKeys(['uid', 'displayName', 'age', 'city', 'bio', 'sentence', 'avatar', 'photoUrls', 'personalityTraits', 'freeTimePreferences', 'datePreferences', 'conversationStyles', 'lifeGoals', 'musicPreferences', 'travelStyles', 'connectionValues', 'discoveryEnabled', 'visibility', 'updatedAt'])
         && request.resource.data.uid == uid
+        // A break or incognito is set by the server, which checks the plan.
+        && request.resource.data.get('visibility', null) == (resource == null ? null : resource.data.get('visibility', null))
         && validText(request.resource.data, 'sentence', 100)
         && validAvatar(request.resource.data)
         && validAgeFields(request.resource.data)

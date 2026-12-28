@@ -92,7 +92,8 @@ module.exports = ({options, uid, input}) => {
           const [boost, card, ...docs] = await tx.getAll(ref, db.doc(`publicProfiles/${user}`), ...refs(user));
           // A second tap must not cost a second boost.
           if (boost.data()?.until?.toMillis?.() > now) return;
-          if (card.data()?.discoveryEnabled !== true)
+          // Asked late: visibility.js needs planOf from here.
+          if (card.data()?.discoveryEnabled !== true || require('./visibility').modeOf(card.data()) !== 'open')
             throw new HttpsError('failed-precondition', 'hidden', {reason: 'hidden'});
           const s = read(docs, now), wallet = docs[2].ref;
           if (!s.freeBoost && !s.boosts) throw new HttpsError('failed-precondition', 'no-boost', {reason: 'noBoost'});

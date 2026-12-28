@@ -18,6 +18,8 @@ import '../../premium/application/membership_controller.dart';
 import '../../premium/presentation/boost_mark.dart';
 import '../../premium/presentation/swipe_limit_page.dart';
 import '../../match/domain/match.dart';
+import '../../visibility/application/presence_controller.dart';
+import '../../visibility/presentation/deck_closed_view.dart';
 import '../application/discovery_controller.dart';
 import '../application/discovery_filter_controller.dart';
 import '../application/discovery_photo_controller.dart';
@@ -72,6 +74,9 @@ class _DiscoveryContent extends ConsumerWidget {
         onRetry: () => _retryIncoming(ref, uid),
         onCta: () => _openIncoming(context));
 
+    if (ref.watch(deckClosedProvider) case final reason?) {
+      return Scaffold(body: quiet([DeckClosedView(reason), incomingCard]));
+    }
     return Scaffold(
         body: state.when(
       loading: () => quiet(const [SizedBox(height: 8), _Skeleton()]),

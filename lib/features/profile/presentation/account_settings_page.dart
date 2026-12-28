@@ -16,6 +16,7 @@ import '../../safety/domain/safety_models.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../auth/domain/auth_failure.dart';
 import '../application/profile_setup_controller.dart';
+import '../../standing/application/standing_controller.dart';
 import '../application/personal_profile_provider.dart';
 import 'personal_profile_page.dart';
 
@@ -72,6 +73,11 @@ class AccountSettingsPage extends ConsumerWidget {
               '/settings/privacy'
             ),
             (Icons.tune_rounded, 'Keşif Tercihleri', '/settings/discovery'),
+            (
+              Icons.visibility_outlined,
+              AppLocalizations.of(context).presenceTitle,
+              '/settings/visibility'
+            ),
             (
               Icons.notifications_none_rounded,
               AppLocalizations.of(context).pushTitle,
@@ -251,6 +257,18 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text(
                 'Profilin, fotoğrafların, eşleşmelerin ve bütün sohbetlerin kalıcı olarak silinir. Bu işlem geri alınamaz.'),
+            if (!ref.watch(accountRestrictedProvider)) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          final router = GoRouter.of(context);
+                          Navigator.of(context).pop();
+                          router.push('/settings/visibility');
+                        },
+                  child: Text(AppLocalizations.of(context).awayInstead)),
+            ],
             if (_usesPassword) ...[
               const SizedBox(height: 16),
               TextField(

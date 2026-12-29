@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/application/auth_controller.dart';
+import '../widgets/broken_view.dart';
 import '../../features/auth/domain/auth_user.dart';
 import '../../features/auth/presentation/forgot_password_page.dart';
 import '../../features/auth/presentation/login_page.dart';
@@ -59,6 +60,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
+    errorBuilder: (_, __) => const BrokenView(),
     redirect: (context, state) async {
       final auth = ref.read(authControllerProvider);
       final location = state.matchedLocation;

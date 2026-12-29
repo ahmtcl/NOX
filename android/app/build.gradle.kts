@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
     // END: FlutterFire Configuration
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -24,10 +25,10 @@ if (noxEmulatorMode) {
         }) {
         throw GradleException("NOX_USE_EMULATORS requires a debug Android build")
     }
-    tasks.withType<com.google.gms.googleservices.GoogleServicesTask>().configureEach {
-        if (name == "processDebugGoogleServices") {
-            (googleServicesJsonFiles as org.gradle.api.file.ConfigurableFileCollection)
-                .setFrom(file("src/emulator/google-services.json"))
+    // After the plugin has set its own choice, which would otherwise win.
+    afterEvaluate {
+        tasks.named<com.google.gms.googleservices.GoogleServicesTask>("processDebugGoogleServices") {
+            googleServicesJsonFiles.set(listOf(file("src/emulator/google-services.json")))
         }
     }
 }
@@ -83,6 +84,10 @@ android {
             // Play Store rejects.
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
+            // Only a store build sends its mapping file to Firebase.
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = releaseKey.getProperty("storeFile") != null
+            }
         }
     }
 

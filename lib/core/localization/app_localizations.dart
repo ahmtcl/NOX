@@ -28,6 +28,14 @@ class AppLocalizations {
 
   bool get isTurkish => locale.languageCode == 'tr';
   String get appName => 'NOX';
+  String get brokenTitle =>
+      isTurkish ? 'Bu ekran açılamadı' : 'This screen could not be opened';
+  String get brokenBody => isTurkish
+      ? 'Sorun bizden kaynaklanıyor, bilgilerin yerinde duruyor. Yeniden dene; olmazsa uygulamayı kapatıp aç.'
+      : 'The problem is on our side and your data is safe. Try again, or close the app and open it once more.';
+  String get brokenHome => isTurkish ? 'Keşfet’e dön' : 'Back to Discover';
+  String get brokenPart =>
+      isTurkish ? 'Bu bölüm gösterilemedi.' : 'This part could not be shown.';
   String get tagline => isTurkish
       ? 'Önce konuş. Bağ kur. Sonra gör.'
       : 'Talk first. Connect. Then reveal.';

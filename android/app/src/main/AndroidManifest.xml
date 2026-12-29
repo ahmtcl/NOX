@@ -32,6 +32,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Only the release app turns this on; see crash_reports.dart. -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
         <!-- No address for this phone before the member agreed. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"

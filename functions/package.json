@@ -10,12 +10,18 @@
     "test:emulator": "node --test --test-concurrency=1 test/discovery.emulator.test.js test/reveal.emulator.test.js test/normal-chat.emulator.test.js test/hardening.emulator.test.js test/account.emulator.test.js test/membership.emulator.test.js test/filters.emulator.test.js test/incoming.emulator.test.js test/discovery-photo.emulator.test.js test/photo-check.emulator.test.js test/photo-review.emulator.test.js test/verification.emulator.test.js test/reports.emulator.test.js test/members.emulator.test.js test/inbox.emulator.test.js test/push.emulator.test.js test/visibility.emulator.test.js test/voice.emulator.test.js test/trip.emulator.test.js test/age.emulator.test.js"
   },
   "dependencies": {
-    "firebase-admin": "^13.0.0",
-    "firebase-functions": "^6.0.0",
-    "sharp": "^0.34.5"
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "@firebase/app": "0.14.0",
-    "firebase": "12.0.0"
+    "@firebase/app": "0.16.2",
+    "firebase": "12.19.0"
+  },
+  "overrides": {
+    "@firebase/app-compat": "0.5.18",
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "^1.13.6"
+    }
   }
 }

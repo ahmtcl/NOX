@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>NOX hesabını sil</title>
+<meta name="description" content="NOX hesabını ve verilerini internetten sil. Delete your NOX account and data.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/hesap-sil.css">
+<script type="module" src="/hesap-sil.js"></script>
+</head>
+<body>
+<header>
+  <b class="logo">NOX</b>
+  <button type="button" class="link" id="language" lang="en">English</button>
+</header>
+<main>
+  <section class="act">
+    <h1 id="title" tabindex="-1" data-en="Delete your NOX account">NOX hesabını sil</h1>
+    <p id="message" role="status"></p>
+
+    <div id="signIn">
+      <p data-en="Sign in to show that the account is yours. We ask you once more before anything is deleted.">Hesabın sana ait olduğunu göstermek için giriş yap. Silmeden önce bir kez daha soracağız.</p>
+      <form id="form" novalidate>
+        <label for="email" data-en="Email">E-posta</label>
+        <input id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false">
+        <label for="password" data-en="Password">Şifre</label>
+        <input id="password" type="password" autocomplete="current-password">
+        <button type="button" class="link end" id="forgot" data-en="Forgot password">Şifremi unuttum</button>
+        <button class="main" data-en="Sign in">Giriş yap</button>
+      </form>
+      <button type="button" class="soft" data-provider="google.com" data-en="Continue with Google">Google ile devam et</button>
+      <button type="button" class="soft" data-provider="apple.com" data-en="Continue with Apple">Apple ile devam et</button>
+      <p class="small" data-en="If the app is on your phone, you can also use “Hesabımı sil” (Delete my account) at the bottom of Settings.">Uygulama telefonundaysa Ayarlar’ın en altındaki “Hesabımı sil” de aynı işi yapar.</p>
+      <noscript><p>Bu sayfa için JavaScript açık olmalı. / This page needs JavaScript.</p></noscript>
+    </div>
+
+    <div id="confirm" hidden>
+      <p data-en="You are about to delete this account:">Silmek üzere olduğun hesap:</p>
+      <p class="account" id="account"></p>
+      <p data-en="It is deleted right away and cannot be brought back.">Hemen silinir ve geri getirilemez.</p>
+      <button type="button" class="danger" id="delete" data-en="Delete permanently">Kalıcı olarak sil</button>
+      <button type="button" class="soft" id="cancel" data-en="Keep my account">Vazgeç, hesabım kalsın</button>
+    </div>
+
+    <div id="done" hidden>
+      <p data-en="Your profile, photos, matches and chats are gone. You can remove the app from your phone.">Profilin, fotoğrafların, eşleşmelerin ve sohbetlerin silindi. Uygulamayı telefonundan kaldırabilirsin.</p>
+    </div>
+  </section>
+
+  <section class="facts">
+    <h2 data-en="What is deleted">Neler silinir</h2>
+    <ul>
+      <li data-en="Your profile, answers and email address">Profilin, yanıtların ve e-posta adresin</li>
+      <li data-en="Your photos and your verification selfie">Fotoğrafların ve doğrulama selfien</li>
+      <li data-en="Your matches, and all chats and voice messages, for the other person too">Eşleşmelerin, bütün sohbetlerin ve sesli mesajların (karşı taraftan da)</li>
+      <li data-en="Likes, blocks and settings">Beğeniler, engeller ve ayarlar</li>
+      <li data-en="Unused Boosts and other extras">Kullanmadığın Boost ve diğer haklar</li>
+    </ul>
+    <h2 data-en="What is kept">Neler saklanır</h2>
+    <p data-en="Reports and the decisions made about them are kept to protect other members.">Diğer üyelerin güvenliği için bildirimler ve bunlar hakkında verilen kararlar.</p>
+    <p data-en="If the account is suspended or closed, an unreadable digest of its email address is kept until the restriction ends, so that it cannot be opened again.">Hesap askıya alınmış ya da kapatılmışsa, yeniden açılmaması için e‑posta adresinin okunamayan bir özeti kısıtlama bitene kadar.</p>
+    <h2 data-en="If you have a subscription">Aboneliğin varsa</h2>
+    <p data-en="Deleting the account does not cancel a subscription bought in Google Play or the App Store. Cancel it in the store as well.">Hesabı silmek, Google Play veya App Store aboneliğini iptal etmez. Onu mağazadan ayrıca iptal et.</p>
+  </section>
+</main>
+</body>
+</html>

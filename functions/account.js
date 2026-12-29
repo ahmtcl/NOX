@@ -59,7 +59,9 @@ module.exports = ({options, uid, validUid, input}) => {
   }
 
   return {erase, callables: {
-    deleteAccount: openCall({...options, timeoutSeconds: 300}, async request => {
+    // Also called from the web page (site/hesap-sil), which has no App Check.
+    // The fresh sign-in below is what protects it.
+    deleteAccount: openCall({...options, enforceAppCheck: false, timeoutSeconds: 300}, async request => {
       const user = uid(request);
       input(request.data, []);
       const signedInAt = request.auth.token.auth_time;

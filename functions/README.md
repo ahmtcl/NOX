@@ -54,7 +54,8 @@ endpoints with actual Admin transactions. Rules tests exercise REST requests
 against the real Firestore rules emulator; their unsigned emulator tokens are
 not production credentials. Test code refuses to run against a live project.
 App Check is enforced in production and disabled only in the local Functions
-emulator. These tests do **not** verify live App Check configuration.
+emulator. The one exception is `deleteAccount`: the web page in `site/` calls it
+too, and a sign-in from the last ten minutes protects it instead. These tests do **not** verify live App Check configuration.
 
 ## Before a separately authorized deployment
 

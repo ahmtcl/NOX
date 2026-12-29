@@ -46,13 +46,14 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _RegisterMethod(
-            icon: const GoogleMark(),
-            label: l10n.continueWithGoogle,
-            loading: state.isLoading,
-            onPressed: () =>
-                ref.read(authControllerProvider.notifier).signInWithGoogle(),
-          ),
+          if (ref.watch(googleSignInAvailableProvider))
+            _RegisterMethod(
+              icon: const GoogleMark(),
+              label: l10n.continueWithGoogle,
+              loading: state.isLoading,
+              onPressed: () =>
+                  ref.read(authControllerProvider.notifier).signInWithGoogle(),
+            ),
           if (ref.watch(appleSignInAvailableProvider)) ...[
             const SizedBox(height: 12),
             _RegisterMethod(

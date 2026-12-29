@@ -129,14 +129,16 @@ class _SocialButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     return Column(children: [
-      OutlinedButton.icon(
-          style: _wide,
-          onPressed: disabled
-              ? null
-              : () =>
-                  ref.read(authControllerProvider.notifier).signInWithGoogle(),
-          icon: const GoogleMark(),
-          label: Text(l.continueWithGoogle)),
+      if (ref.watch(googleSignInAvailableProvider))
+        OutlinedButton.icon(
+            style: _wide,
+            onPressed: disabled
+                ? null
+                : () => ref
+                    .read(authControllerProvider.notifier)
+                    .signInWithGoogle(),
+            icon: const GoogleMark(),
+            label: Text(l.continueWithGoogle)),
       if (ref.watch(appleSignInAvailableProvider)) ...[
         const SizedBox(height: 8),
         OutlinedButton.icon(

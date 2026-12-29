@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../firebase_options.dart';
 import '../data/firebase_account_repository.dart';
 import '../data/firebase_auth_repository.dart';
 import '../domain/account_repository.dart';
@@ -21,6 +22,12 @@ final accountRepositoryProvider =
 /// up, so the button is offered only where it works.
 final appleSignInAvailableProvider =
     Provider<bool>((ref) => defaultTargetPlatform != TargetPlatform.android);
+
+/// Google sign-in on iPhone needs a client of its own; `ios/google-sign-in.js`
+/// adds it. Until then the button would only lead to an error.
+final googleSignInAvailableProvider = Provider<bool>((ref) =>
+    defaultTargetPlatform != TargetPlatform.iOS ||
+    DefaultFirebaseOptions.ios.iosClientId != null);
 
 final authControllerProvider = NotifierProvider<AuthController, AuthState>(
   AuthController.new,

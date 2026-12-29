@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:nox/core/localization/app_localizations.dart';
 import 'package:nox/core/theme/nox_theme.dart';
 import 'package:nox/features/auth/application/auth_controller.dart';
 import 'package:nox/features/auth/domain/auth_user.dart';
+import 'package:nox/firebase_options.dart';
 import 'package:nox/features/auth/presentation/login_page.dart';
 import 'package:nox/features/auth/presentation/register_page.dart';
 import 'package:nox/features/auth/presentation/widgets/auth_scaffold.dart';
@@ -38,7 +40,10 @@ class _Auth extends AuthController {
 }
 
 Future<(_Auth, GoRouter)> _open(WidgetTester tester,
-    {bool register = false, bool keyboard = false, bool apple = true}) async {
+    {bool register = false,
+    bool keyboard = false,
+    bool apple = true,
+    bool google = true}) async {
   final auth = _Auth();
   final router = GoRouter(
       initialLocation: register ? '/auth/register' : '/auth/login',
@@ -58,6 +63,7 @@ Future<(_Auth, GoRouter)> _open(WidgetTester tester,
       overrides: [
         authControllerProvider.overrideWith(() => auth),
         appleSignInAvailableProvider.overrideWithValue(apple),
+        googleSignInAvailableProvider.overrideWithValue(google),
       ],
       child: MaterialApp.router(
         theme: NoxTheme.dark,
@@ -130,6 +136,29 @@ void main() {
           lessThanOrEqualTo(280));
     });
   }
+  for (final register in [false, true]) {
+    testWidgets(
+        '${register ? 'register' : 'login'} hides Google where it cannot work',
+        (tester) async {
+      await _open(tester, register: register, google: false);
+      final l = AppLocalizations(const Locale('tr'));
+      expect(find.text(l.continueWithGoogle), findsNothing);
+      expect(find.text(l.continueWithApple), findsOneWidget);
+    });
+  }
+  test('Google is offered on iPhone only with a client of its own', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    bool offered(TargetPlatform platform) {
+      debugDefaultTargetPlatformOverride = platform;
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      return container.read(googleSignInAvailableProvider);
+    }
+
+    expect(offered(TargetPlatform.android), isTrue);
+    expect(offered(TargetPlatform.iOS),
+        DefaultFirebaseOptions.ios.iosClientId != null);
+  });
   testWidgets('login validates email and required password before calling auth',
       (tester) async {
     final (auth, _) = await _open(tester);

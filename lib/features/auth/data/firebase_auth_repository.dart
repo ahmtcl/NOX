@@ -98,10 +98,8 @@ class FirebaseAuthRepository implements AuthRepository {
         final rawNonce = _nonce();
         final nonce = sha256.convert(utf8.encode(rawNonce)).toString();
         final appleCredential = await SignInWithApple.getAppleIDCredential(
-          scopes: const [
-            AppleIDAuthorizationScopes.email,
-            AppleIDAuthorizationScopes.fullName,
-          ],
+          // NOX asks for the name itself, so Apple need not hand it over.
+          scopes: const [AppleIDAuthorizationScopes.email],
           nonce: nonce,
         );
         final idToken = appleCredential.identityToken;
@@ -129,6 +127,10 @@ class FirebaseAuthRepository implements AuthRepository {
       rethrow;
     } on FirebaseAuthException catch (error) {
       throw AuthFailure(mapFirebaseAuthErrorCode(error.code));
+    } on SignInWithAppleAuthorizationException catch (error) {
+      throw AuthFailure(error.code == AuthorizationErrorCode.canceled
+          ? 'signInCancelled'
+          : 'genericError');
     } on Exception {
       throw const AuthFailure('genericError');
     }

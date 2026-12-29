@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../profile/domain/profile_setup_draft.dart';
 import '../../profile/domain/user_profile.dart';
 import 'anonymous_alias.dart';
+import 'cities.dart';
 import 'member_sentence.dart';
 
 class PublicProfile {
@@ -11,6 +12,7 @@ class PublicProfile {
       this.displayName,
       this.age,
       this.city,
+      this.trip,
       this.bio,
       this.sentence,
       this.avatar,
@@ -40,6 +42,23 @@ class PublicProfile {
   }
 
   final String? displayName, city, bio;
+
+  /// Name of the city this member is headed to, sent only while it lasts.
+  final String? trip;
+
+  /// The own city and, next to it, where they are headed.
+  String? placeOr(bool turkish) {
+    final going = trip == null
+        ? null
+        : turkish
+            ? 'Yakında ${inCity(trip!)}'
+            : 'Soon in $trip';
+    final parts = [
+      if (city?.isNotEmpty == true) city!,
+      if (going != null) going
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
   /// The member's own words, shown to everyone in discovery.
   final String? sentence;
@@ -123,6 +142,7 @@ class PublicProfile {
           displayName: data['displayName'] as String?,
           age: data['age'] as int?,
           city: data['city'] as String?,
+          trip: turkishCities[data['trip']],
           bio: data['bio'] as String?,
           sentence: data['sentence'] as String?,
           avatar: data['avatar'] as String?,

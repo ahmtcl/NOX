@@ -167,7 +167,7 @@ class _InterestCard extends ConsumerWidget {
     final special = item.interaction.type.name == 'specialInterest';
     return Semantics(
         label:
-            '$alias${p.age == null ? '' : ', ${p.age}'}${p.city == null ? '' : ', ${p.city}'}. ${p.verified ? '${l.verifiedLabel}. ' : ''}${special ? l.discoverySpecialInterest : l.incomingLikeLabel}${item.interaction.guessedFirst ? '. ${l.guessedYouFirst}' : ''}',
+            '$alias${p.age == null ? '' : ', ${p.age}'}${p.placeOr(l.isTurkish) == null ? '' : ', ${p.placeOr(l.isTurkish)}'}. ${p.verified ? '${l.verifiedLabel}. ' : ''}${special ? l.discoverySpecialInterest : l.incomingLikeLabel}${item.interaction.guessedFirst ? '. ${l.guessedYouFirst}' : ''}',
         child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: NoxSlab(

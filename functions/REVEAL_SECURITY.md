@@ -191,6 +191,13 @@ and gets no notifications; only their matches learn that they are away, never un
 when. Incognito needs Deluxe on every read: without the plan the member is hidden from
 everyone and finds nobody until they choose again, so nobody is opened up unasked.
 
+## Discovery in another city
+
+`trip` on `publicProfiles/{uid}` is a province and an end seven days later, written by
+`setTrip` alone and only with Deluxe. While it lasts discovery measures from that
+province; the plan is checked again on every read. Others see the member's own city and,
+next to it, where they are headed, never until when. No phone position is involved.
+
 ## Voice messages
 
 A voice opens with the photos: `sendVoice` needs a `revealed` session. The server checks

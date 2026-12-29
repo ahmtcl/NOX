@@ -92,11 +92,12 @@ class PublicProfileDetailPage extends ConsumerWidget {
                                     style:
                                         Theme.of(context).textTheme.titleLarge),
                                 if (profile.age != null ||
-                                    profile.city?.isNotEmpty == true)
+                                    profile.placeOr(l.isTurkish) != null)
                                   Text([
                                     if (profile.age != null) '${profile.age}',
-                                    if (profile.city?.isNotEmpty == true)
-                                      profile.city!
+                                    if (profile.placeOr(l.isTurkish)
+                                        case final place?)
+                                      place
                                   ].join(' · ')),
                                 if (profile.verified) Text(l.verifiedMeaning),
                               ]))),

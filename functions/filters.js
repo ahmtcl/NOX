@@ -32,14 +32,13 @@ function parse(raw, plan) {
 // `mine` is the caller's private profile, `person` the public card.
 function passes(filter, mine, {person, profile, activeAt}) {
   const f = filter, has = (key, wanted) => person[key]?.some?.(v => wanted.includes(v)) ?? false;
+  // Someone on their way to a city counts there as well as at home.
+  const places = [cityId(person.city), person.trip].filter(Boolean);
   const here = f.distanceKm === undefined ? null : cityId(mine?.city);
   // Without a known city of one's own there is nothing to measure from.
-  if (here) {
-    const there = cityId(person.city);
-    if (!there || distanceKm(here, there) > f.distanceKm) return false;
-  }
+  if (here && !places.some(there => distanceKm(here, there) <= f.distanceKm)) return false;
   if (person.age < (f.minAge ?? 18) || ((f.maxAge ?? 80) < 80 && person.age > f.maxAge)) return false;
-  if (f.cities && !f.cities.includes(cityId(person.city))) return false;
+  if (f.cities && !places.some(city => f.cities.includes(city))) return false;
   if (f.interests && !answers.some(k => has(k, f.interests))) return false;
   if (f.conversationStyles && !has('conversationStyles', f.conversationStyles)) return false;
   if (f.lifeGoals && !has('lifeGoals', f.lifeGoals)) return false;

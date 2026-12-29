@@ -69,6 +69,15 @@ beforeEach(async () => {
 after(() => deleteApp(admin));
 
 test('a voice reaches the other one, without notes about the phone', async () => {
+  // Opening the photos is news too; let its count settle before the voice.
+  const entry = async () => (await db.doc('inbox/b/chats/a_b').get()).data();
+  let before = 0, still = 0;
+  for (let i = 0; i < 120 && still < 6; i++) {
+    const now = (await entry())?.unread ?? 0;
+    still = now && now === before ? still + 1 : 0; before = now;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  assert.ok(before > 0);
   const sent = ok(await send());
   assert.equal(sent.seconds, 2);
   const [message] = await messages();
@@ -80,9 +89,9 @@ test('a voice reaches the other one, without notes about the phone', async () =>
     assert.equal(audio.indexOf('udta'), -1); assert.equal(audio.indexOf('phone'), -1);
     assert.ok(audio.indexOf('mdat') > 0);
   }
-  for (let i = 0; i < 40 && !(await db.doc('inbox/b/chats/a_b').get()).data()?.voice; i++) await new Promise(r => setTimeout(r, 500));
-  const entry = (await db.doc('inbox/b/chats/a_b').get()).data();
-  assert.deepEqual([entry.voice, entry.text, entry.mine, entry.unread], [2, null, false, 1]);
+  for (let i = 0; i < 40 && !(await entry()).voice; i++) await new Promise(r => setTimeout(r, 500));
+  const {voice, text, mine, unread} = await entry();
+  assert.deepEqual([voice, text, mine, unread], [2, null, false, before + 1]);
 });
 test('no voice before the photos are open, nor for or from anyone else', async () => {
   const {id} = ok(await send());

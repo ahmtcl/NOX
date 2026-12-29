@@ -11,7 +11,10 @@ import '../../premium/domain/membership.dart';
 import '../../profile/application/personal_profile_provider.dart';
 import '../../profile/domain/profile_setup_catalog.dart';
 import '../../profile/domain/profile_setup_draft.dart';
+import '../application/discovery_controller.dart';
 import '../application/discovery_filter_controller.dart';
+import '../application/trip_controller.dart';
+import '../data/trip_repository.dart';
 import '../domain/cities.dart';
 import '../domain/common_ground.dart';
 import '../domain/discovery_filter.dart';
@@ -42,6 +45,8 @@ class _DiscoveryFilterPageState extends ConsumerState<DiscoveryFilterPage> {
     final filter = (_draft ?? saved).within(plan);
     final mine = ref.watch(personalProfileProvider);
     final home = cityId(mine.valueOrNull?.city);
+    final trip = ref.watch(tripProvider);
+    final homeless = home == null && !mine.isLoading && trip == null;
     void set(DiscoveryFilter next) => setState(() => _draft = next);
     Set<String> toggled(Set<String> all, String id) =>
         all.contains(id) ? ({...all}..remove(id)) : {...all, id};
@@ -99,7 +104,7 @@ class _DiscoveryFilterPageState extends ConsumerState<DiscoveryFilterPage> {
                           _close();
                         },
                         child: Text(filter.count == 0
-                            ? 'Herkesi Göster'
+                            ? (trip == null ? 'Herkesi Göster' : 'Tamam')
                             : '${filter.count} Filtreyi Uygula')))),
             body: SafeArea(
                 child: Center(
@@ -113,7 +118,7 @@ class _DiscoveryFilterPageState extends ConsumerState<DiscoveryFilterPage> {
                                   section(
                                       'Yakınlık',
                                       MembershipPlan.free,
-                                      home == null && !mine.isLoading
+                                      homeless
                                           ? Align(
                                               alignment: Alignment.centerLeft,
                                               child: OutlinedButton(
@@ -122,13 +127,29 @@ class _DiscoveryFilterPageState extends ConsumerState<DiscoveryFilterPage> {
                                                   child: const Text(
                                                       'Şehrini Ekle')))
                                           : _Distance(
-                                              km: filter.distanceKm,
+                                              // Elsewhere the server looks
+                                              // nearby unless told otherwise.
+                                              km: filter.distanceKm ??
+                                                  (trip == null
+                                                      ? null
+                                                      : tripDistanceKm),
                                               onChanged: (km) => set(
                                                   filter.copyWith(
-                                                      distanceKm: () => km))),
-                                      note: home == null && !mine.isLoading
+                                                      distanceKm: () =>
+                                                          km ??
+                                                          (trip == null
+                                                              ? null
+                                                              : _Distance
+                                                                  ._end)))),
+                                      note: homeless
                                           ? 'Yakınlık için profiline Türkiye’den bir şehir yazmalısın.'
-                                          : '${turkishCities[home] ?? 'Şehrin'} ile kişinin şehri arasındaki mesafe. Konumunu istemeyiz.'),
+                                          : '${turkishCities[trip?.city ?? home] ?? 'Şehrin'} ile kişinin şehri arasındaki mesafe. Konumunu istemeyiz.'),
+                                  section(
+                                      'Başka şehirde keşfet',
+                                      MembershipPlan.deluxe,
+                                      _TripChoice(trip: trip, home: home),
+                                      note:
+                                          'Gitmeden oradaki insanlarla tanış. Kartında kendi şehrin yazar, yanında da nereye gideceğin.'),
                                   section(
                                       'Yaş aralığı: ${filter.minAge} – ${filter.maxAge}${open ? '+' : ''}',
                                       MembershipPlan.basic,
@@ -189,7 +210,10 @@ class _DiscoveryFilterPageState extends ConsumerState<DiscoveryFilterPage> {
                                                         cities: cities));
                                                   }
                                                 }),
-                                          ])),
+                                          ]),
+                                      note: trip == null
+                                          ? null
+                                          : 'Başka şehirde keşfederken kullanılmaz.'),
                                   section(
                                       'İlgi alanları',
                                       MembershipPlan.basic,
@@ -268,8 +292,11 @@ class _Distance extends StatelessWidget {
 
   static const _end = 1000, _step = 10;
 
-  static String _name(int? km) =>
-      switch (km) { null => 'Tüm Türkiye', 0 => 'Aynı şehir', _ => '$km km' };
+  static String _name(int? km) => switch (km) {
+        null || >= _end => 'Tüm Türkiye',
+        0 => 'Aynı şehir',
+        _ => '$km km'
+      };
 
   @override
   Widget build(BuildContext context) =>
@@ -296,6 +323,92 @@ class _Distance extends StatelessWidget {
           Text('Tüm Türkiye', style: TextStyle(color: NoxPalette.muted)),
         ])),
       ]);
+}
+
+/// Moves discovery to another city at once, without the page's own button.
+class _TripChoice extends ConsumerStatefulWidget {
+  const _TripChoice({required this.trip, required this.home});
+  final Trip? trip;
+  final String? home;
+
+  @override
+  ConsumerState<_TripChoice> createState() => _TripChoiceState();
+}
+
+class _TripChoiceState extends ConsumerState<_TripChoice> {
+  var _busy = false;
+  String? _problem;
+
+  Future<void> _set(String? city) async {
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      await ref.read(tripRepositoryProvider).set(city);
+      ref.invalidate(discoveryControllerProvider);
+    } catch (error) {
+      _problem = switch (error is TripFailure ? error.code : '') {
+        'premiumRequired' => 'Bunun için Deluxe planı gerekiyor.',
+        'sameCity' => 'Burası zaten senin şehrin.',
+        'incomplete' => 'Önce profilini tamamlamalısın.',
+        _ => 'Şehir değiştirilemedi. Biraz sonra yeniden dene.'
+      };
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _pick() async {
+    final chosen = await showModalBottomSheet<Set<String>>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => _CityPicker.one(
+            chosen: {if (widget.trip != null) widget.trip!.city},
+            except: widget.home));
+    if (chosen != null && mounted) await _set(chosen.single);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final trip = widget.trip;
+    final days = trip == null
+        ? 0
+        : (trip.until.difference(DateTime.now()).inHours / 24).ceil();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (trip != null) ...[
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(turkishCities[trip.city]!,
+                maxLines: 1,
+                style: NoxType.display(40, color: NoxPalette.lime))),
+        Text(
+            days <= 1
+                ? 'Bugün kendiliğinden kapanır.'
+                : '$days gün sonra kendiliğinden kapanır.',
+            style: const TextStyle(color: NoxPalette.muted, height: 1.4)),
+        const SizedBox(height: 12),
+      ],
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton(
+            onPressed: _busy ? null : _pick,
+            child: Text(trip == null ? 'Şehir Seç' : 'Şehri Değiştir')),
+        if (trip != null)
+          TextButton(
+              onPressed: _busy ? null : () => _set(null),
+              child: const Text('Kendi Şehrime Dön')),
+      ]),
+      if (_problem != null)
+        Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+                liveRegion: true,
+                child: Text(_problem!,
+                    style: const TextStyle(
+                        color: NoxPalette.danger, height: 1.4)))),
+    ]);
+  }
 }
 
 class _Chip extends StatelessWidget {
@@ -384,8 +497,15 @@ class _Section extends StatelessWidget {
 }
 
 class _CityPicker extends StatefulWidget {
-  const _CityPicker({required this.chosen});
+  const _CityPicker({required this.chosen})
+      : except = null,
+        single = false;
+
+  /// Answers with one city as soon as it is tapped.
+  const _CityPicker.one({required this.chosen, this.except}) : single = true;
   final Set<String> chosen;
+  final String? except;
+  final bool single;
 
   @override
   State<_CityPicker> createState() => _CityPickerState();
@@ -397,9 +517,10 @@ class _CityPickerState extends State<_CityPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final ids = _search.trim().isEmpty
+    final ids = (_search.trim().isEmpty
         ? turkishCities.keys.toList()
-        : [for (final name in citiesMatching(_search)) cityId(name)!];
+        : [for (final name in citiesMatching(_search)) cityId(name)!])
+      ..remove(widget.except);
     return Padding(
         padding: EdgeInsets.fromLTRB(
             20, 20, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
@@ -412,20 +533,27 @@ class _CityPickerState extends State<_CityPicker> {
           Expanded(
               child: ListView.builder(
                   itemCount: ids.length,
-                  itemBuilder: (_, i) => CheckboxListTile(
-                      title: Text(turkishCities[ids[i]]!),
-                      value: _chosen.contains(ids[i]),
-                      onChanged: (on) => setState(() => on == true
-                          ? _chosen.add(ids[i])
-                          : _chosen.remove(ids[i]))))),
-          const SizedBox(height: 8),
-          SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                  onPressed: () => Navigator.pop(context, _chosen),
-                  child: Text(_chosen.isEmpty
-                      ? 'Tamam'
-                      : '${_chosen.length} Şehri Seç'))),
+                  itemBuilder: (_, i) => widget.single
+                      ? ListTile(
+                          title: Text(turkishCities[ids[i]]!),
+                          selected: _chosen.contains(ids[i]),
+                          onTap: () => Navigator.pop(context, {ids[i]}))
+                      : CheckboxListTile(
+                          title: Text(turkishCities[ids[i]]!),
+                          value: _chosen.contains(ids[i]),
+                          onChanged: (on) => setState(() => on == true
+                              ? _chosen.add(ids[i])
+                              : _chosen.remove(ids[i]))))),
+          if (!widget.single) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                    onPressed: () => Navigator.pop(context, _chosen),
+                    child: Text(_chosen.isEmpty
+                        ? 'Tamam'
+                        : '${_chosen.length} Şehri Seç'))),
+          ],
         ]));
   }
 }

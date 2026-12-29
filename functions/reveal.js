@@ -8,6 +8,7 @@ const {hasContact,showsPhoto,wants} = require('./people');
 const {checkPhoto,checkRef} = require('./photo-check');
 const {verifiedAmong} = require('./verification');
 const {findable,mayLook,modeOf} = require('./visibility');
+const {tripOf,elsewhere} = require('./trip');
 const BOOSTED = 5;
 const options = {region:'europe-west1',maxInstances:10,enforceAppCheck:process.env.FUNCTIONS_EMULATOR !== 'true'};
 const db = () => getFirestore();
@@ -125,8 +126,9 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
     const present=(doc,profile,matched=false)=>{
       const p={...doc.data()},age=currentAge(profile,p.age);
       if(age!==undefined) p.age=age;
-      const name=typeof profile?.displayName==='string' ? profile.displayName.trim() : '';
+      const name=typeof profile?.displayName==='string' ? profile.displayName.trim() : '',trip=tripOf(p);
       return {
+        ...(trip ? {trip} : {}),
         ...Object.fromEntries(anonymous.filter(k=>p[k]!==undefined).map(k=>[k,p[k]])),
         ...(name && name.length<=40 && !hasContact(name) ? {displayName:name} : {}),
         ...(matched ? Object.fromEntries(matchedOnly.filter(k=>profile?.[k]!==undefined).map(k=>[k,profile[k]])) : {}),
@@ -164,14 +166,15 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
     const [mine,myPreferences,membership,myCard]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`),db().doc(`memberships/${user}`),db().doc(`publicProfiles/${user}`));
     if(!mayLook(myCard.data(),membership)) return {profiles:[],nextCursor:null};
     const meets=docs=>findable((...refs)=>tx.getAll(...refs),user,docs);
-    const me={gender:mine.data()?.gender},filter=parse(r.data.filter,planOf(membership));
+    const me={gender:mine.data()?.gender},plan=planOf(membership);
+    const from=elsewhere(plan==='deluxe' ? tripOf(myCard.data()) : null,mine.data(),parse(r.data.filter,plan));
     const photos=new Map(),chosen=new Map();
     const suits=f=>{
       const person=present(f.doc,f.profile);
       // Adults-only discovery: legacy profiles without a verified-at-write age stay hidden.
       return f.doc.id!==user && !f.blocked && !f.answered && Number.isInteger(person.age) && person.age>=18 &&
         wants(myPreferences.data(),{gender:f.profile?.gender}) && wants(f.preferences,me) &&
-        passes(filter,mine.data(),{person,profile:f.profile,activeAt:f.activeAt}) ? (chosen.set(f.doc.id,f.profile),showsPhoto(f.preferences,f.profile) && photos.set(f.doc.id,f.profile.photoUrls[0]),person) : null;
+        passes(from.filter,from.mine,{person,profile:f.profile,activeAt:f.activeAt}) ? (chosen.set(f.doc.id,f.profile),showsPhoto(f.preferences,f.profile) && photos.set(f.doc.id,f.profile.photoUrls[0]),person) : null;
     };
     const profiles=[],boosted=[];let last=cursor,more=true;
     if(cursor===null) {

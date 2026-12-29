@@ -1,6 +1,10 @@
 import '../../premium/domain/membership.dart';
 import 'common_ground.dart';
 
+/// How far around another city the server looks unless the member says so;
+/// keep in step with functions/trip.js.
+const tripDistanceKm = 100;
+
 /// What a member narrows discovery to. Each plan adds filters; the server
 /// applies only the ones the member's plan includes.
 class DiscoveryFilter {

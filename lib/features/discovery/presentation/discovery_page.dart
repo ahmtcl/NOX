@@ -23,8 +23,10 @@ import '../../visibility/presentation/deck_closed_view.dart';
 import '../application/discovery_controller.dart';
 import '../application/discovery_filter_controller.dart';
 import '../application/discovery_photo_controller.dart';
+import '../application/trip_controller.dart';
 import '../../profile/application/personal_profile_provider.dart';
 import '../../profile/domain/user_profile.dart';
+import '../domain/cities.dart';
 import '../domain/common_ground.dart';
 import '../domain/member_guess.dart';
 import '../domain/public_profile.dart';
@@ -52,6 +54,7 @@ class _DiscoveryContent extends ConsumerWidget {
         : ref.watch(incomingInterestSummaryProvider(uid));
     final isPremium = ref.watch(incomingAccessProvider);
     final filters = ref.watch(activeFilterCountProvider);
+    final trip = ref.watch(tripProvider);
     final mine = ref.watch(personalProfileProvider).valueOrNull;
     final controller = ref.read(discoveryControllerProvider.notifier);
 
@@ -90,10 +93,20 @@ class _DiscoveryContent extends ConsumerWidget {
             // An empty page may still have people behind it.
             if (controller.hasMore)
               _Message(
-                  filters > 0 ? l.discoveryFilteredEmpty : l.discoveryEmpty,
+                  trip != null
+                      ? l.tripEmpty(turkishCities[trip.city]!)
+                      : filters > 0
+                          ? l.discoveryFilteredEmpty
+                          : l.discoveryEmpty,
                   null,
                   l.discoveryLoadMore,
                   controller.loadMore)
+            else if (trip != null)
+              _Message(
+                  l.tripEmpty(turkishCities[trip.city]!),
+                  l.tripEmptyBody,
+                  l.discoveryChangeFilters,
+                  () => context.push('/discovery/filters'))
             else if (filters > 0)
               _Message(
                   l.discoveryFilteredEmpty,
@@ -379,6 +392,7 @@ class _Header extends ConsumerWidget {
     final left = membership?.left();
     final passed = ref.watch(lastPassedProvider);
     final filters = ref.watch(activeFilterCountProvider);
+    final trip = ref.watch(tripProvider);
     final style = NoxType.style(800, size: 16, color: color);
     return MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
@@ -455,7 +469,10 @@ class _Header extends ConsumerWidget {
                                     style: style))))),
               IconButton(
                   onPressed: () => context.push('/discovery/filters'),
-                  tooltip: l.discoveryFilters(filters),
+                  tooltip: [
+                    l.discoveryFilters(filters),
+                    if (trip != null) l.tripOn(turkishCities[trip.city]!)
+                  ].join('. '),
                   color: color,
                   icon: Badge(
                       isLabelVisible: filters > 0,
@@ -466,7 +483,9 @@ class _Header extends ConsumerWidget {
                               Brightness.dark
                           ? Colors.white
                           : NoxPalette.ground,
-                      child: const Icon(Icons.tune_rounded))),
+                      child: Icon(trip == null
+                          ? Icons.tune_rounded
+                          : Icons.travel_explore_rounded))),
             ])));
   }
 }
@@ -822,7 +841,8 @@ class _PersonCard extends StatelessWidget {
     final person = Semantics(
         container: true,
         button: true,
-        label: '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
+        label:
+            '$text ${l.discoverySemantic(alias, profile.age, profile.placeOr(l.isTurkish), [
               if (profile.verified) l.verifiedLabel,
               if (profile.boosted) l.discoveryBoosted,
               if (common > 0) l.discoveryCommonGround(common)
@@ -864,7 +884,9 @@ class _PersonCard extends StatelessWidget {
                                     color: tone.ink)),
                             Text(
                                 [
-                                  if (profile.city != null) profile.city!,
+                                  if (profile.placeOr(l.isTurkish)
+                                      case final place?)
+                                    place,
                                   if (common > 0)
                                     l.discoveryCommonGround(common)
                                 ].join('\n'),
@@ -1018,10 +1040,11 @@ class _PhotoCardState extends ConsumerState<_PhotoCard> {
                             size: 20,
                             height: 1.2,
                             color: Colors.white)),
-                    if (profile.city != null || common > 0)
+                    if (profile.placeOr(l.isTurkish) != null || common > 0)
                       Text(
                           [
-                            if (profile.city != null) profile.city!,
+                            if (profile.placeOr(l.isTurkish) case final place?)
+                              place,
                             if (common > 0) l.discoveryCommonGround(common)
                           ].join(' · '),
                           style: NoxType.style(600,
@@ -1040,7 +1063,7 @@ class _PhotoCardState extends ConsumerState<_PhotoCard> {
                           container: true,
                           button: true,
                           label:
-                              '$text ${l.discoverySemantic(alias, profile.age, profile.city, [
+                              '$text ${l.discoverySemantic(alias, profile.age, profile.placeOr(l.isTurkish), [
                                 if (photo != null)
                                   l.photoState(photo.clarity.name),
                                 if (profile.verified) l.verifiedLabel,

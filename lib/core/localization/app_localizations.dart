@@ -1355,6 +1355,14 @@ class AppLocalizations {
   String get discoveryBoostOn =>
       isTurkish ? 'NOX, şu an öne çıkıyorsun' : 'NOX, you are boosted now';
   String get discoveryBoosted => isTurkish ? 'Öne çıkan' : 'Boosted';
+  String tripOn(String city) =>
+      isTurkish ? '$city keşfediliyor' : 'Discovering $city';
+  String tripEmpty(String city) => isTurkish
+      ? '$city çevresinde kimse çıkmadı.'
+      : 'Nobody new around $city.';
+  String get tripEmptyBody => isTurkish
+      ? 'Mesafeyi artırabilir ya da kendi şehrine dönebilirsin.'
+      : 'Widen the distance or go back to your own city.';
   String get discoveryFilteredEmpty => isTurkish
       ? 'Bu filtrelere uyan kimse çıkmadı.'
       : 'Nobody matches these filters.';

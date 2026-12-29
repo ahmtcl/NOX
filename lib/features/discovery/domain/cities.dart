@@ -1,3 +1,11 @@
+/// "İzmir’de", "Muş’ta": where something happens, in Turkish.
+String inCity(String name) {
+  final letters = name.toLowerCase();
+  final vowel = RegExp('[aıoueiöüâ]').allMatches(letters).last[0]!;
+  final hard = 'fstkçşhp'.contains(letters[letters.length - 1]);
+  return '$name’${hard ? 't' : 'd'}${'aıouâ'.contains(vowel) ? 'a' : 'e'}';
+}
+
 /// The 81 provinces of Türkiye by id. The ids and the matching below are the
 /// same as in functions/cities.js, which also knows where they are.
 const turkishCities = <String, String>{

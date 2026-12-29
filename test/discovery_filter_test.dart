@@ -101,7 +101,7 @@ void main() {
       (t) async {
     await open(t, MembershipPlan.free);
     expect(find.text('Basic'), findsNWidgets(3));
-    expect(find.text('Deluxe'), findsNWidgets(4));
+    expect(find.text('Deluxe'), findsNWidgets(5));
     expect(find.byType(RangeSlider), findsNothing);
     expect(find.textContaining('İstanbul ile'), findsOneWidget);
     expect(find.text('Tüm Türkiye'), findsNWidgets(2));
@@ -146,7 +146,7 @@ void main() {
   testWidgets('Basic opens age, cities and interests', (t) async {
     await open(t, MembershipPlan.basic);
     expect(find.text('Basic'), findsNothing);
-    expect(find.text('Deluxe'), findsNWidgets(4));
+    expect(find.text('Deluxe'), findsNWidgets(5));
     expect(find.byType(RangeSlider), findsOneWidget);
     t
         .widget<RangeSlider>(find.byType(RangeSlider))

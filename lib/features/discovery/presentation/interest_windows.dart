@@ -332,7 +332,7 @@ class _OpenWindow extends StatelessWidget {
                       verified: p.verified,
                       [
                         '${p.nameOr(l.isTurkish)}${p.age == null ? '' : ', ${p.age}'}',
-                        if (p.city?.isNotEmpty == true) p.city!
+                        if (p.placeOr(l.isTurkish) case final place?) place
                       ].join(' · '),
                       style: NoxType.style(800, size: 18, color: tone.ink)),
                   const SizedBox(height: 20),

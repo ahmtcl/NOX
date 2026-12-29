@@ -45,7 +45,7 @@ async function signUp(uid, email = `${uid}@test.invalid`) {
     {email, password: 'EmulatorPass123!', returnSecureToken: true})).json()).idToken;
 }
 const person = async (uid, name) => {
-  await db.doc(`profiles/${uid}`).set({uid, displayName: name, age: 30, birthDate: Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1))), bio: `${name} bio`});
+  await db.doc(`profiles/${uid}`).set({uid, displayName: name, age: 30, birthDate: Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear() - 30, 0, 1))), bio: `${name} bio`});
   await db.doc(`publicProfiles/${uid}`).set({uid, age: 30, discoveryEnabled: true});
 };
 before(async () => { for (const uid of people) await signUp(uid); });
@@ -95,6 +95,14 @@ test('only the conversation with the person who reported is shown', async () => 
   await report('r1', 'a', 'b', 'harassment');
   const {reporters} = ok(await call('getReport', {uid: 'b'}));
   assert.deepEqual(reporters.map(r => r.messages.map(m => [m.byReported, m.text])), [[[true, 'bir'], [false, 'iki'], [true, 'üç']]]);
+});
+test('what concerns children comes first, whatever else is waiting', async () => {
+  await report('r1', 'a', 'b', 'threat'); await report('r2', 'c', 'b', 'scam');
+  await report('r3', 'a', 'c', 'underage');
+  assert.deepEqual(ok(await call('getReports')).items.map(i => [i.uid, i.urgent, i.reasons]), [['c', true, ['underage']], ['b', true, ['threat', 'scam']]]);
+  await report('r4', 'c', 'a', 'childSafety');
+  ok(await decide('a', 'close', ['r4'], {reason: 'childSafety'}));
+  assert.equal((await standing('a')).reason, 'childSafety');
 });
 test('a dismissed report closes without touching the member, and a newer one stays', async () => {
   await report('r1', 'a', 'b', 'spam'); await report('r2', 'c', 'b', 'spam');

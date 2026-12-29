@@ -225,7 +225,7 @@ class _EditorState extends ConsumerState<_Editor> {
                       ? null
                       : () async {
                           final picked =
-                              await pickAdultBirthDate(context, _birthDate);
+                              await askBirthDate(context, ref, _birthDate);
                           if (picked != null && mounted) {
                             setState(() => _birthDate = picked);
                           }

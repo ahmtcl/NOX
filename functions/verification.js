@@ -4,6 +4,7 @@ const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {getStorage} = require('firebase-admin/storage');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {memberCall: onCall} = require('./standing');
+const {currentAge} = require('./age');
 const {logger} = require('firebase-functions/v2');
 const sharp = require('sharp');
 const {annotate, checkPhoto, checkRef, judge, withinDay} = require('./photo-check');
@@ -115,8 +116,8 @@ module.exports = {
         const page = all.slice(0, PAGE);
         const profiles = page.length ? await db.getAll(...page.map(doc => db.doc(`profiles/${doc.id}`))) : [];
         return {total: all.length, items: page.map((doc, i) => {
-          const {displayName, age} = profiles[i].data() ?? {};
-          return {uid: doc.id, pose: doc.data().pose, name: typeof displayName === 'string' ? displayName : null, age: Number.isInteger(age) ? age : null};
+          const profile = profiles[i].data(), {displayName} = profile ?? {};
+          return {uid: doc.id, pose: doc.data().pose, name: typeof displayName === 'string' ? displayName : null, age: currentAge(profile, null)};
         })};
       }),
       // Everything needed for one comparison; null when it no longer waits.

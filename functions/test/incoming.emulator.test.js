@@ -32,6 +32,7 @@ before(async () => {
 });
 beforeEach(async () => {
   await wipe();
+  await db.doc('profiles/a').set({uid: 'a', birthDate: Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1)))});
   await like('old', 1);
   await like('star', 2, 'specialInterest', {specialInterestReason: 'humor'});
   await like('new', 3);

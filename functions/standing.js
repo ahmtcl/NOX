@@ -10,6 +10,7 @@ const {onCall, HttpsError} = require('firebase-functions/v2/https');
 //   status  warned | suspended | closed
 //   reason  one of the report reasons, shown to the member
 //   seen    whether the member has read the warning
+//   declared  true when the member said to be under 18; see age.js
 // The member may read it, so it names nobody. Rules check the same `until`.
 const FOREVER = Timestamp.fromDate(new Date('9999-01-01T00:00:00Z'));
 const NEVER = Timestamp.fromMillis(0);

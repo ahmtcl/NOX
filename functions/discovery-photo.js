@@ -1,7 +1,8 @@
 'use strict';
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
-const {memberCall: onCall, restricted} = require('./standing');
+const {restricted} = require('./standing');
+const {adultCall} = require('./age');
 const sharp = require('sharp');
 const questions = require('./answer-ids.json');
 const {hasContact, showsPhoto, wants} = require('./people');
@@ -56,7 +57,7 @@ module.exports = ({options, uid, validUid, input}) => {
   return {
     // The first photo of someone in discovery, as clear as the caller's
     // guesses made it. Without a guess it only looks; it never gets clearer.
-    getDiscoveryPhoto: onCall({...options, memory: '512MiB'}, async request => {
+    getDiscoveryPhoto: adultCall({...options, memory: '512MiB'}, async request => {
       const viewer = uid(request), data = request.data;
       input(data, ['uid', 'question', 'option', 'open']);
       const guessing = data.question !== undefined || data.option !== undefined;

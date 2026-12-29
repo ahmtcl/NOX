@@ -9,6 +9,8 @@ enum ReportReason {
   scam,
   inappropriatePhoto,
   spam,
+  underage,
+  childSafety,
   other
 }
 

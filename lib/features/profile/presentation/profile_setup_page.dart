@@ -182,7 +182,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   }
 
   Future<void> _pickBirthDate(DateTime? current) async {
-    final picked = await pickAdultBirthDate(context, current);
+    final picked = await askBirthDate(context, ref, current);
     if (picked == null || !mounted) return;
     await ref
         .read(profileSetupControllerProvider.notifier)

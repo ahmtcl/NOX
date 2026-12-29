@@ -2,6 +2,7 @@
 const {getFirestore,FieldValue,FieldPath,Timestamp} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {memberCall: onCall,restricted} = require('./standing');
+const {currentAge,isAdult} = require('./age');
 const {parse,passes} = require('./filters');
 const {planOf} = require('./membership');
 const {hasContact,showsPhoto,wants} = require('./people');
@@ -54,14 +55,6 @@ async function revealState(r,write) {
 exports.requestProfileReveal=onCall(options,r=>revealState(r,true));
 exports.getProfileRevealState=onCall(options,r=>revealState(r,false));
 
-// The stored age is a snapshot; birthdays pass. Derive it on UTC dates.
-function currentAge(profile,fallback) {
-  const born=profile?.birthDate?.toDate?.();
-  if(!born) return fallback;
-  const now=new Date();
-  const before=now.getUTCMonth()<born.getUTCMonth() || (now.getUTCMonth()===born.getUTCMonth() && now.getUTCDate()<born.getUTCDate());
-  return now.getUTCFullYear()-born.getUTCFullYear()-(before ? 1 : 0);
-}
 // Same lists and default as member_avatar.dart; firestore.rules has the ids too.
 const womanAvatars=['womanBun','womanLong','womanBob','womanCurls','womanPonytail','womanFringe','womanWaves','womanScarf'];
 const manAvatars=['manQuiff','manBeard','manShort','manCurls','manGlasses','manCap','manLong','manMoustache'];
@@ -123,6 +116,9 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
   const limit=r.data.limit ?? 10,cursor=r.data.cursor ?? null,ids=r.data.uids;
   if(!Number.isInteger(limit)||limit<1||limit>30 || (cursor!==null && !validId(cursor)) || (ids!==undefined && (!Array.isArray(ids)||ids.length>10||ids.some(id=>!validId(id))))) throw new HttpsError('invalid-argument','Invalid page');
   return db().runTransaction(async tx=>{
+    // Nobody looks at people before giving an adult birth date.
+    const mine=await tx.get(db().doc(`profiles/${user}`));
+    if(!isAdult(mine.data())) return {profiles:[],nextCursor:null};
     const present=(doc,profile,matched=false)=>{
       const p={...doc.data()},age=currentAge(profile,p.age);
       if(age!==undefined) p.age=age;
@@ -163,7 +159,7 @@ exports.getAnonymousProfiles=onCall(options,async r=>{
       const marked=await verifiedAmong((...refs)=>tx.getAll(...refs),found.filter(f=>!f.blocked).map(f=>[f.doc.id,f.profile]));
       return {profiles:found.map((f,i)=>f.blocked ? null : {...present(f.doc,f.profile,matched(i)),...(matched(i) && modeOf(f.doc.data())==='away' ? {away:true} : {}),...(marked.has(f.doc.id) ? {verified:true} : {})}).filter(Boolean),nextCursor:null};
     }
-    const [mine,myPreferences,membership,myCard]=await tx.getAll(db().doc(`profiles/${user}`),db().doc(`preferences/${user}`),db().doc(`memberships/${user}`),db().doc(`publicProfiles/${user}`));
+    const [myPreferences,membership,myCard]=await tx.getAll(db().doc(`preferences/${user}`),db().doc(`memberships/${user}`),db().doc(`publicProfiles/${user}`));
     if(!mayLook(myCard.data(),membership)) return {profiles:[],nextCursor:null};
     const meets=docs=>findable((...refs)=>tx.getAll(...refs),user,docs);
     const me={gender:mine.data()?.gender},plan=planOf(membership);

@@ -2,6 +2,7 @@
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {memberCall: onCall} = require('./standing');
+const {adultCall} = require('./age');
 
 // Use the existing authenticated/App Check callable configuration.
 module.exports = ({options, uid, validUid, input, membership}) => {
@@ -96,7 +97,7 @@ module.exports = ({options, uid, validUid, input, membership}) => {
     });
   }
   return {
-    submitDiscoveryInteraction: onCall(options, async request => {
+    submitDiscoveryInteraction: adultCall(options, async request => {
       const caller = uid(request), data = request.data;
       input(data, ['fromUid', 'toUid', 'type', 'specialInterestReason']);
       const reasons = ['personality', 'humor', 'music', 'lifestyle', 'profileEnergy', 'overall'];

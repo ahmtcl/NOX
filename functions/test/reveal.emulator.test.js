@@ -37,7 +37,7 @@ before(async()=>{
 beforeEach(async()=>{
   await wipe();
   await ref.set(fresh);
-  await db.doc('profiles/a').set({uid:'a',displayName:'Ece',photoUrls:[]});
+  await db.doc('profiles/a').set({uid:'a',displayName:'Ece',photoUrls:[],birthDate:born});
   await db.doc('profiles/b').set({uid:'b',displayName:'Deniz',age:28,city:'İstanbul',bio:'Kitap ve müzik',photoUrls:[`gs://${project}.appspot.com/users/b/photo.png`],birthDate:born,personalAnswer:'secret'});
   await db.doc('publicProfiles/b').set({uid:'b',displayName:'Deniz',bio:'private bio',photoUrls:['https://secret-token.invalid'],age:28,discoveryEnabled:true});
 });

@@ -40,7 +40,7 @@ beforeEach(async () => {
   await wipe();
   await setAdmin(auth, 'boss@test.invalid', true);
   await save('1', await draw(7)); await save('2', await draw(11));
-  await db.doc('profiles/b').set({uid: 'b', displayName: 'Deniz', age: 30, birthDate: Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1))),
+  await db.doc('profiles/b').set({uid: 'b', displayName: 'Deniz', age: 30, birthDate: Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear() - 30, 0, 1))),
     photoUrls: ['1', '2'].map(name => `gs://${project}.appspot.com/users/b/${name}.jpg`)});
   await vision('VERY_LIKELY');
   assert.deepEqual(await own(), ['review', 'review']);

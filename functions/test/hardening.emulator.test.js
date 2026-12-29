@@ -158,6 +158,14 @@ test('identity texts, gender, preferences and report details are bounded', async
   await report('x'.repeat(500));
 });
 
+test('every reason in the app can be reported, and no other', async () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../lib/features/safety/domain/safety_models.dart'), 'utf8');
+  const reasons = /enum ReportReason \{([^}]+)\}/.exec(source)[1].split(',').map(name => name.trim()).filter(Boolean);
+  assert.ok(reasons.includes('underage') && reasons.includes('childSafety'));
+  const report = reason => setDoc(doc(clients.a.db, `reports/${reason}`), {reporterUid: 'a', reportedUid: 'b', reason, status: 'pending', createdAt: serverTimestamp()});
+  for (const reason of reasons) await report(reason);
+  await forbidden(report('madeUp'));
+});
 test('storage accepts only owner images up to 2 MB', async () => {
   const s = clients.a.storage, png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
   await uploadBytes(ref(s, 'users/a/photo.png'), png, {contentType: 'image/png'});

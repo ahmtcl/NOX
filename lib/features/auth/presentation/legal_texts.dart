@@ -72,12 +72,12 @@ const termsTr = <LegalSection>[
   (
     title: 'Kimler kullanabilir',
     body:
-        'NOX yalnızca 18 yaş ve üzeri kişiler içindir. Doğru yaş bilgisi vermeyi ve tek bir kişisel hesap kullanmayı kabul edersin.'
+        'NOX yalnızca 18 yaş ve üzeri kişiler içindir. Doğru yaş bilgisi vermeyi ve tek bir kişisel hesap kullanmayı kabul edersin. Girdiğin doğum tarihine göre 18 yaşından küçüksen hesabın o yaşa gireceğin güne kadar kapalı kalır; bunun için yalnızca o tarih tutulur.'
   ),
   (
     title: 'Birbirimize nasıl davranırız',
     body:
-        'Taciz, tehdit, nefret söylemi, dolandırıcılık, istenmeyen cinsel içerik, sahte profil ve reklam yasaktır. Yalnızca sana ait olan ve paylaşma hakkına sahip olduğun fotoğrafları yükleyebilirsin. Bir kişinin mesajlarını veya fotoğraflarını izni olmadan paylaşma.'
+        'Taciz, tehdit, nefret söylemi, dolandırıcılık, istenmeyen cinsel içerik, sahte profil ve reklam yasaktır. Yalnızca sana ait olan ve paylaşma hakkına sahip olduğun fotoğrafları yükleyebilirsin. Bir kişinin mesajlarını veya fotoğraflarını izni olmadan paylaşma. Çocukların cinsel istismarına ilişkin her içerik ve davranış yasaktır; hesabı kalıcı olarak kapatır, durumu yetkili makamlara bildiririz.'
   ),
   (
     title: 'Bildirme ve engelleme',
@@ -100,12 +100,12 @@ const termsEn = <LegalSection>[
   (
     title: 'Who can use NOX',
     body:
-        'NOX is only for people aged 18 and over. You agree to give your correct age and to use one personal account.'
+        'NOX is only for people aged 18 and over. You agree to give your correct age and to use one personal account. If the birth date you give makes you younger than 18, your account stays closed until the day you turn 18; only that date is kept for this.'
   ),
   (
     title: 'How we treat each other',
     body:
-        'Harassment, threats, hate speech, scams, unwanted sexual content, fake profiles and advertising are not allowed. Upload only photos that are yours and that you may share. Do not share anyone’s messages or photos without permission.'
+        'Harassment, threats, hate speech, scams, unwanted sexual content, fake profiles and advertising are not allowed. Upload only photos that are yours and that you may share. Do not share anyone’s messages or photos without permission. Any content or conduct involving child sexual abuse is forbidden; we close the account for good and report it to the authorities.'
   ),
   (
     title: 'Reporting and blocking',

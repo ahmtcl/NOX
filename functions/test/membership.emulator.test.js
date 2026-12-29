@@ -31,6 +31,7 @@ before(async () => {
 });
 beforeEach(async () => {
   await wipe();
+  await db.doc('profiles/a').set({uid: 'a', birthDate: Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1)))});
   await db.doc('serverSecurity/normalChat').set({canonicalBlocksReady: true});
   for (let i = 0; i < 25; i++) await db.doc(`publicProfiles/p${i}`).set({uid: `p${i}`, discoveryEnabled: true, age: 30});
 });

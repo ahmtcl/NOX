@@ -75,6 +75,16 @@ class AppLocalizations {
   String get profileBirthDateEditHelp => isTurkish
       ? 'Keşifte görünmek için doğum tarihini eklemelisin. Kaydettikten sonra değiştiremezsin. Diğerleri yalnızca yaşını görür.'
       : "Add your birth date to appear in discovery. You can't change it after saving. Others only see your age.";
+  String birthDateConfirmTitle(String date) =>
+      isTurkish ? 'Doğum tarihin $date mi?' : 'Were you born on $date?';
+  String get birthDateConfirmBody => isTurkish
+      ? 'Onayladıktan sonra değiştiremezsin.'
+      : "You can't change it once you confirm.";
+  String get birthDateConfirm => isTurkish ? 'Evet, doğru' : 'Yes, correct';
+  String get birthDateCorrect => isTurkish ? 'Düzelt' : 'Change it';
+  String get birthDateFailed => isTurkish
+      ? 'Doğum tarihin onaylanamadı. Bağlantını kontrol edip tekrar dene.'
+      : 'Your birth date could not be confirmed. Check your connection and try again.';
   String get profileUnderage => isTurkish
       ? "NOX'u kullanmak için 18 yaşında veya daha büyük olmalısın."
       : 'You must be 18 or older to use NOX.';
@@ -938,6 +948,12 @@ class AppLocalizations {
         StandingStatus.closed =>
           isTurkish ? 'Hesabın kapatıldı' : 'Your account is closed',
       };
+  String get standingUnderageTitle => isTurkish
+      ? 'NOX 18 yaş ve üzeri içindir'
+      : 'NOX is for people aged 18 and over';
+  String get standingUnderageBody => isTurkish
+      ? 'Hesabın 18 yaşına gireceğin güne kadar kapalı kalır ve kimse seni göremez. Bir yanlışlık olduğunu düşünüyorsan uygulama mağazasındaki NOX sayfasında yer alan destek adresine yaz.'
+      : 'Your account stays closed until the day you turn 18, and nobody can see you. If you think this is a mistake, write to the support address on the NOX page in the app store.';
   String get standingReason => isTurkish ? 'Neden' : 'Reason';
   String get standingUntil => isTurkish ? 'Açılacağı zaman' : 'Opens again';
   String standingBody(StandingStatus status) => status == StandingStatus.warned
@@ -1487,6 +1503,11 @@ class AppLocalizations {
         ReportReason.inappropriatePhoto =>
           isTurkish ? 'Uygunsuz fotoğraf' : 'Inappropriate photo',
         ReportReason.spam => isTurkish ? 'Spam' : 'Spam',
+        ReportReason.underage =>
+          isTurkish ? '18 yaşından küçük' : 'Under 18 years old',
+        ReportReason.childSafety => isTurkish
+            ? 'Çocuk istismarı veya çocuğa zarar'
+            : 'Child abuse or harm to a child',
         ReportReason.other => isTurkish ? 'Diğer' : 'Other'
       };
 

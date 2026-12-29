@@ -107,6 +107,7 @@ beforeEach(async () => {
   }
   await wipe();
   await db.doc('serverSecurity/normalChat').set({canonicalBlocksReady: true});
+  for (const uid of ['a', 'b', 'x']) await db.doc(`profiles/${uid}`).set({uid, birthDate: Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1)))});
   for (const uid of ['a', 'b', 'x']) await db.doc(`publicProfiles/${uid}`).set({uid, discoveryEnabled: true, age: 30});
   // The open chat exists only after the mutual reveal.
   await db.doc('discoverySessions/a_b').set({userAUid: 'a', userBUid: 'b', status: 'revealed',

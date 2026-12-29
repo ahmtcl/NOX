@@ -5,16 +5,21 @@ import '../../safety/domain/safety_models.dart';
 
 enum StandingStatus { warned, suspended, closed }
 
-/// What an administrator decided about this account. No document means that
+/// What an administrator decided about this account, or that its owner is too
+/// young. No document means that
 /// nothing ever happened.
 class Standing {
-  const Standing(this.status, this.reason, {this.until, this.seen = false});
+  const Standing(this.status, this.reason,
+      {this.until, this.seen = false, this.declared = false});
   final StandingStatus status;
   final ReportReason reason;
 
   /// Only for a suspension; a closed account has no date.
   final DateTime? until;
   final bool seen;
+
+  /// The member said to be under 18; nobody decided this.
+  final bool declared;
 
   /// The server refuses everything as long as this is true.
   bool restrictsAt(DateTime now) => switch (status) {
@@ -36,7 +41,8 @@ class Standing {
         until: status == StandingStatus.suspended && until is Timestamp
             ? until.toDate()
             : null,
-        seen: data['seen'] == true);
+        seen: data['seen'] == true,
+        declared: data['declared'] == true);
   }
 }
 

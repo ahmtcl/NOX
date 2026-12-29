@@ -2,6 +2,7 @@
 const {getFirestore, FieldPath, Timestamp} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {memberCall: onCall, restricted} = require('./standing');
+const {adultCall} = require('./age');
 const {planOf} = require('./membership');
 
 const LIKES = ['like', 'specialInterest'];
@@ -52,7 +53,7 @@ module.exports = ({options, uid, validUid, input}) => {
       const [likes, specialInterests] = await Promise.all(LIKES.map(count));
       return {likes, specialInterests};
     }),
-    getIncomingInterests: onCall(options, async request => {
+    getIncomingInterests: adultCall(options, async request => {
       const user = uid(request), data = request.data ?? {};
       input(data, ['limit', 'cursor']);
       const limit = data.limit ?? 10;

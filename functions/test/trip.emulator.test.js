@@ -22,7 +22,7 @@ const names = async (filter, extra) => (await list(filter, extra)).result.profil
 const plan = name => db.doc('memberships/a').set({plan: name, expiresAt: at(DAY)});
 async function person(uid, age, city, open = {}, own = {}) {
   await db.doc(`publicProfiles/${uid}`).set({uid, discoveryEnabled: true, age, city, ...open});
-  await db.doc(`profiles/${uid}`).set({uid, age, city, ...own});
+  await db.doc(`profiles/${uid}`).set({uid, age, city, birthDate: Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear() - age, 0, 1))), ...own});
 }
 before(async () => {
   try { await getAuth(admin).createUser({uid: 'a', email: 'a@test.invalid', password: 'EmulatorPass123!'}); }

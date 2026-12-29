@@ -43,8 +43,10 @@ class _StandingPageState extends ConsumerState<StandingPage> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final warned = standing.status == StandingStatus.warned;
+    final young = standing.declared;
     return AuthScaffold(
-        title: l.standingTitle(standing.status),
+        title:
+            young ? l.standingUnderageTitle : l.standingTitle(standing.status),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           NoxCard(
@@ -66,7 +68,7 @@ class _StandingPageState extends ConsumerState<StandingPage> {
                 ],
               ])),
           const SizedBox(height: 16),
-          Text(l.standingBody(standing.status),
+          Text(young ? l.standingUnderageBody : l.standingBody(standing.status),
               style: const TextStyle(height: 1.45)),
           const SizedBox(height: 20),
           if (warned)

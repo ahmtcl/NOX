@@ -57,11 +57,18 @@
   },
   "hosting": {
     "public": "site",
+    "predeploy": [
+      "node functions/scripts/check-site.js"
+    ],
     "cleanUrls": true,
     "rewrites": [
       {
         "source": "/delete-account",
         "destination": "/hesap-sil.html"
+      },
+      {
+        "source": "/child-safety",
+        "destination": "/cocuk-guvenligi.html"
       }
     ],
     "headers": [

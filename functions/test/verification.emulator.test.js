@@ -49,7 +49,7 @@ before(async () => {
 beforeEach(async () => {
   await wipe();
   await bucket.file('verifications/b.jpg').delete({ignoreNotFound: true});
-  const birthDate = Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1)));
+  const birthDate = Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear() - 30, 0, 1)));
   await save('1', await draw(7)); await save('2', await draw(11));
   await db.doc('profiles/a').set({uid: 'a', gender: 'man', birthDate});
   await db.doc('profiles/b').set({uid: 'b', displayName: 'Deniz', age: 30, gender: 'woman', birthDate, photoUrls: [url('1'), url('2')]});

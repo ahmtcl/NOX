@@ -267,6 +267,21 @@ void main() {
       standing.set(null);
       await t.pump();
     });
+    testWidgets('someone too young reads until when, not a decision',
+        (t) async {
+      final standing = FakeStanding(Standing(
+          StandingStatus.suspended, ReportReason.underage,
+          until: DateTime.now().add(const Duration(days: 500)),
+          declared: true));
+      final c = await app(t, standing);
+      c.read(appRouterProvider).go('/home');
+      await t.pumpAndSettle();
+      expect(location(c), '/standing');
+      expect(find.text('NOX 18 yaş ve üzeri içindir'), findsOneWidget);
+      expect(find.text('Hesabın askıya alındı'), findsNothing);
+      standing.set(null);
+      await t.pumpWidget(const SizedBox());
+    });
     testWidgets('a warning goes away once it is read', (t) async {
       final standing = FakeStanding(
           const Standing(StandingStatus.warned, ReportReason.spam));

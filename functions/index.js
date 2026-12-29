@@ -102,3 +102,4 @@ Object.assign(exports, require('./trip').callables({options, uid, input}));
 Object.assign(exports, require('./voice').callables({options, uid, input}));
 Object.assign(exports, require('./push').callables({options, uid, input}));
 Object.assign(exports, require('./standing').callables({options, uid, input}));
+Object.assign(exports, require('./age').callables({options, uid, input}));

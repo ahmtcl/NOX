@@ -4,6 +4,7 @@ const {getFirestore, FieldValue, Timestamp} = require('firebase-admin/firestore'
 const {HttpsError} = require('firebase-functions/v2/https');
 const {administrator} = require('./photo-review');
 const {checkRef} = require('./photo-check');
+const {currentAge} = require('./age');
 const {FOREVER, memberCall, restricted, standingRef} = require('./standing');
 
 // What an administrator can do with any member, reported or not. Everything
@@ -49,8 +50,8 @@ module.exports = ({options, uid, validUid, input, erase}) => {
       }
       const docs = ids.length ? await db.getAll(...ids.flatMap(id => [db.doc(`profiles/${id}`), standingRef(id)])) : [];
       return {items: ids.map((id, i) => {
-        const {displayName, age, city} = docs[i * 2].data() ?? {};
-        return {uid: id, name: typeof displayName === 'string' ? displayName : null, age: Number.isInteger(age) ? age : null,
+        const profile = docs[i * 2].data(), {displayName, city} = profile ?? {};
+        return {uid: id, name: typeof displayName === 'string' ? displayName : null, age: currentAge(profile, null),
           city: typeof city === 'string' ? city : null, restricted: restricted(docs[i * 2 + 1])};
       })};
     }),

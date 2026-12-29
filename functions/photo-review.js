@@ -4,6 +4,7 @@ const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {memberCall: onCall} = require('./standing');
+const {currentAge} = require('./age');
 const {checkPhoto} = require('./photo-check');
 
 // Photos waiting for a person, shown in the app to administrators only
@@ -56,8 +57,8 @@ module.exports = {
         const db = getFirestore(), all = await waiting(db), page = all.slice(0, PAGE);
         const profiles = page.length ? await db.getAll(...page.map(item => db.doc(`profiles/${item.uid}`))) : [];
         return {total: all.length, items: page.map((item, i) => {
-          const {displayName, age} = profiles[i].data() ?? {};
-          return {id: item.id, reason: item.reason, name: typeof displayName === 'string' ? displayName : null, age: Number.isInteger(age) ? age : null};
+          const profile = profiles[i].data(), {displayName} = profile ?? {};
+          return {id: item.id, reason: item.reason, name: typeof displayName === 'string' ? displayName : null, age: currentAge(profile, null)};
         })};
       }),
       // Null when the photo no longer waits: deleted, replaced or decided.

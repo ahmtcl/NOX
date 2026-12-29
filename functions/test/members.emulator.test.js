@@ -47,7 +47,7 @@ async function signUp(uid, email = `${uid}@test.invalid`) {
     {email, password: 'EmulatorPass123!', returnSecureToken: true})).json()).idToken;
 }
 const person = async (uid, name) => {
-  await db.doc(`profiles/${uid}`).set({uid, displayName: name, age: 30, birthDate: Timestamp.fromDate(new Date(Date.UTC(1995, 0, 1))), bio: `${name} bio`});
+  await db.doc(`profiles/${uid}`).set({uid, displayName: name, age: 30, birthDate: Timestamp.fromDate(new Date(Date.UTC(new Date().getUTCFullYear() - 30, 0, 1))), bio: `${name} bio`});
   await db.doc(`publicProfiles/${uid}`).set({uid, age: 30, discoveryEnabled: true});
 };
 before(async () => { for (const uid of people) await signUp(uid); });

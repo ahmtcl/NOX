@@ -6,6 +6,7 @@ import {
   GoogleAuthProvider, OAuthProvider, revokeAccessToken, sendPasswordResetEmail, signInWithEmailAndPassword,
   signInWithPopup, signOut,
 } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
+import './dil.js';
 
 const $ = id => document.getElementById(id);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -46,15 +47,6 @@ const CODES = {
 
 let step = 'signIn', shown = ['', false], appleToken = null, auth, config;
 
-for (const node of document.querySelectorAll('[data-en]')) node.dataset.tr = node.textContent;
-function speak(language) {
-  document.documentElement.lang = language;
-  for (const node of document.querySelectorAll('[data-en]')) node.textContent = node.dataset[language];
-  $('language').textContent = language === 'tr' ? 'English' : 'Türkçe';
-  $('language').lang = language === 'tr' ? 'en' : 'tr';
-  if (auth) auth.languageCode = language;
-  render();
-}
 const words = () => TEXT[document.documentElement.lang];
 function render() {
   $('title').textContent = document.title = words().title[step];
@@ -182,5 +174,8 @@ $('cancel').addEventListener('click', () => run('', async auth => {
   say('kept');
 }));
 
-$('language').addEventListener('click', () => speak(document.documentElement.lang === 'tr' ? 'en' : 'tr'));
-speak(location.pathname.startsWith('/delete-account') || !navigator.language.startsWith('tr') ? 'en' : 'tr');
+addEventListener('language', () => {
+  if (auth) auth.languageCode = document.documentElement.lang;
+  render();
+});
+render();

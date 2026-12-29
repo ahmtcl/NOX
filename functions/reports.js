@@ -8,6 +8,7 @@ const {checkPhoto} = require('./photo-check');
 const {administrator} = require('./photo-review');
 const {planOf} = require('./membership');
 const {readVoice, validMessage, validSession} = require('./voice');
+const {currentAge} = require('./age');
 const {FOREVER, NEVER, letIn, memberCall, restricted, standingRef} = require('./standing');
 
 // Reports for administrators, one entry per reported member: a decision is
@@ -15,8 +16,10 @@ const {FOREVER, NEVER, letIn, memberCall, restricted, standingRef} = require('./
 // `moderation`; the member only ever sees `standing`.
 const DAY = 24 * 60 * 60 * 1000, DAYS = [1, 7, 30];
 const PAGE = 30, SHOWN = 20, MESSAGES = 30;
-// The dangerous ones come first, however few people wrote them.
-const URGENT = ['threat', 'scam', 'sexualContent', 'harassment'];
+// Whatever concerns children comes before everything, then the other dangerous
+// ones, however few people wrote them.
+const CHILDREN = ['childSafety', 'underage'];
+const URGENT = [...CHILDREN, 'threat', 'scam', 'sexualContent', 'harassment'];
 const REASONS = [...URGENT, 'inappropriateMessages', 'fakeProfile', 'inappropriatePhoto', 'spam', 'other'];
 const refuse = reason => { throw new HttpsError('failed-precondition', reason, {reason}); };
 const time = value => value?.toMillis?.() ?? 0;
@@ -25,7 +28,7 @@ const text = value => typeof value === 'string' && value.trim() ? value.trim() :
 module.exports = ({options, uid, validUid, input}) => {
   const db = getFirestore();
   const pendingOf = user => db.collection('reports').where('reportedUid', '==', user).where('status', '==', 'pending');
-  const card = profile => ({name: text(profile?.displayName), age: Number.isInteger(profile?.age) ? profile.age : null});
+  const card = profile => ({name: text(profile?.displayName), age: currentAge(profile, null)});
 
   async function reviewer(request, keys) {
     const user = uid(request);
@@ -60,8 +63,8 @@ module.exports = ({options, uid, validUid, input}) => {
         one.by.add(reporterUid); one.reasons.add(reason); one.since = Math.min(one.since, time(createdAt));
         people.set(user, one);
       }
-      const urgent = one => URGENT.some(reason => one.reasons.has(reason));
-      const all = [...people.values()].sort((a, b) => urgent(b) - urgent(a) || b.by.size - a.by.size || a.since - b.since);
+      const has = (one, reasons) => reasons.some(reason => one.reasons.has(reason)), urgent = one => has(one, URGENT);
+      const all = [...people.values()].sort((a, b) => has(b, CHILDREN) - has(a, CHILDREN) || urgent(b) - urgent(a) || b.by.size - a.by.size || a.since - b.since);
       const page = all.slice(0, PAGE);
       const profiles = page.length ? await db.getAll(...page.map(one => db.doc(`profiles/${one.uid}`))) : [];
       return {total: all.length, items: page.map((one, i) => ({uid: one.uid, ...card(profiles[i].data()),
@@ -146,7 +149,9 @@ module.exports = ({options, uid, validUid, input}) => {
 
     getRestricted: memberCall(options, async request => {
       await reviewer(request, []);
-      const docs = (await db.collection('standing').where('until', '>', Timestamp.now()).orderBy('until').limit(100).get()).docs;
+      const docs = (await db.collection('standing').where('until', '>', Timestamp.now()).orderBy('until').limit(300).get()).docs
+        // Not a decision of ours: someone said themselves they are under 18.
+        .filter(doc => doc.data().declared !== true).slice(0, 100);
       const profiles = docs.length ? await db.getAll(...docs.map(doc => db.doc(`profiles/${doc.id}`))) : [];
       return {items: docs.map((doc, i) => ({uid: doc.id, ...card(profiles[i].data()), status: doc.data().status, reason: doc.data().reason,
         until: doc.data().status === 'closed' ? null : time(doc.data().until)}))};

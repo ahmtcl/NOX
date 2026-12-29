@@ -18,10 +18,12 @@ import 'package:nox/features/profile/application/profile_completion_provider.dar
 import 'package:nox/features/profile/application/personal_profile_provider.dart';
 import 'package:nox/features/profile/application/profile_setup_controller.dart';
 import 'package:nox/features/profile/domain/profile_repository.dart';
+import 'package:nox/features/profile/data/birth_date_api.dart';
 import 'package:nox/features/profile/domain/profile_setup_draft.dart';
 import 'package:nox/features/profile/domain/profile_setup_catalog.dart';
 import 'package:nox/features/profile/domain/user_profile.dart';
 import 'package:nox/features/profile/presentation/account_settings_page.dart';
+import 'package:nox/features/profile/presentation/birth_date_picker.dart';
 import 'package:nox/features/profile/presentation/personal_profile_page.dart';
 import 'package:nox/features/profile/presentation/profile_edit_page.dart';
 import 'package:nox/features/safety/application/safety_controller.dart';
@@ -100,6 +102,18 @@ class Repository implements ProfileRepository {
   Future<UserPreferences?> getPreferences(String uid) async => null;
   @override
   Future<void> updatePreferences(UserPreferences p) async {}
+}
+
+class BirthDates implements BirthDateApi {
+  BirthDates({this.fails = false});
+  final bool fails;
+  final declared = <DateTime>[];
+  @override
+  Future<bool> declareAdult(DateTime birthDate) async {
+    if (fails) throw StateError('offline');
+    declared.add(birthDate);
+    return isAdultBirthDate(birthDate);
+  }
 }
 
 class Safety implements SafetyRepository {
@@ -348,23 +362,70 @@ void main() {
   });
   testWidgets('member without a birth date can add one from the editor',
       (t) async {
-    final repo = Repository();
-    await open(t, path: '/profile/edit', repo: repo);
+    final repo = Repository(), dates = BirthDates();
+    await open(t, path: '/profile/edit', repo: repo, extra: [
+      birthDateApiProvider.overrideWithValue(dates),
+    ]);
     await t.pumpAndSettle();
     final button = find.byKey(const Key('profileBirthDateButton'));
     await t.ensureVisible(button);
     await t.pumpAndSettle();
     await t.tap(button);
     await t.pumpAndSettle();
+    // Nothing in the question gives away which answer is needed.
     final picker = t.widget<DatePickerDialog>(find.byType(DatePickerDialog));
-    expect(isAdultBirthDate(picker.lastDate), isTrue);
-    expect(isAdultBirthDate(picker.lastDate.add(const Duration(days: 2))),
-        isFalse);
+    expect(picker.initialDate, isNull);
+    expect(isAdultBirthDate(picker.lastDate), isFalse);
+    final year = '${DateTime.now().toUtc().year - 30}';
+    await t.scrollUntilVisible(find.text(year), -200,
+        scrollable: find.descendant(
+            of: find.byType(YearPicker), matching: find.byType(Scrollable)));
+    await t.tap(find.text(year));
+    await t.pumpAndSettle();
+    await t.tap(find.text('10'));
     await t.tap(find.text('Tamam'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Doğum tarihin'), findsWidgets);
+    await t.tap(find.text('Evet, doğru'));
     await t.pumpAndSettle();
     await tap(t, 'Kaydet');
     expect(isAdultBirthDate(repo.writes.single.birthDate), isTrue);
-    expect(repo.writes.single.age, minimumUserAge);
+    expect(repo.writes.single.age, anyOf(29, 30));
+  });
+  testWidgets('only a confirmed adult birth date is taken over', (t) async {
+    final now = DateTime.now().toUtc();
+    for (final (years, answer, fails, told, taken) in [
+      (30, 'Düzelt', false, 0, false),
+      (30, 'Evet, doğru', true, 0, false),
+      (10, 'Evet, doğru', false, 1, false),
+      (30, 'Evet, doğru', false, 1, true),
+    ]) {
+      final dates = BirthDates(fails: fails);
+      DateTime? result;
+      await t.pumpWidget(ProviderScope(
+          key: UniqueKey(),
+          overrides: [birthDateApiProvider.overrideWithValue(dates)],
+          child: MaterialApp(
+              locale: const Locale('tr'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: Scaffold(
+                  body: Consumer(
+                      builder: (context, ref, _) => TextButton(
+                          onPressed: () async => result = await askBirthDate(
+                              context, ref, DateTime.utc(now.year - years)),
+                          child: const Text('sor')))))));
+      await t.pumpAndSettle();
+      await t.tap(find.text('sor'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Tamam'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('18'), findsNothing);
+      await t.tap(find.text(answer));
+      await t.pumpAndSettle();
+      expect((dates.declared.length, result != null), (told, taken));
+      expect(find.byType(SnackBar), fails ? findsOneWidget : findsNothing);
+    }
   });
   testWidgets('a recorded birth date is not editable', (t) async {
     final repo = Repository()
